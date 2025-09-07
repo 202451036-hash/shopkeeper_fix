@@ -42,7 +42,7 @@ export default function WelcomeScreen() {
           textAlign: 'center',
           letterSpacing: -1,
         }}>
-          NexKirana
+          NexKirana 
         </Text>
 
         {/* CTA Buttons */}

@@ -97,7 +97,7 @@ export default function SignInScreen() {
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: width * 0.06, paddingVertical: width * 0.08 }}>
           {/* Inline Title */}
           <Text style={{ fontSize: width * 0.1, fontWeight: '800', color: colors.heading, textAlign: 'center', marginBottom: width * 0.06, letterSpacing: -1 }}>
-            NexKirana
+            NexKirana 
           </Text>
           {/* Heading */}
           <Text style={{ fontSize: width * 0.07, fontWeight: '700', color: colors.text, textAlign: 'center', marginBottom: width * 0.08, letterSpacing: -0.5 }}>
