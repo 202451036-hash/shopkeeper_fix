@@ -33,26 +33,36 @@ export default function SignUp() {
   };
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [shopName, setShopName] = useState("");
+
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   // You can replace this with your actual backend URL logic
   const BACKEND_URL =
-    process.env.BACKEND_URL ||
     Constants.expoConfig.extra.BACKEND_URL;
 
   const handleSignUp = async () => {
-    if (!name || !email || !password) {
-      Alert.alert("Error", "Please fill all fields");
+    if (!name || !email || !phone || !shopName || !address || !password) {
+      Alert.alert("Please fill all fields");
       // alert("Please fill all fields");
       return;
     }
     setLoading(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/auth/signup`, {
+      const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          phone,
+          address,
+          shop_name: shopName,
+        }),
       });
       // console.log(response);
       const data = await response.json();
@@ -67,10 +77,10 @@ export default function SignUp() {
       }
     } catch (error) {
       console.error(error);
-      Alert.alert("Error", error.message || "Something went wrong");
+      Alert.alert(error.message || "Something went wrong");
       // alert(error.message || "Something went wrong");
     } finally {
-      setLoading(false); 
+      setLoading(false);
     }
   };
 
@@ -90,7 +100,7 @@ export default function SignUp() {
           {/* Inline Title */}
           <Text
             style={{
-              marginTop:90,
+              marginTop: 90,
               fontSize: width * 0.1,
               fontWeight: "800",
               color: colors.heading,
@@ -164,6 +174,78 @@ export default function SignUp() {
             keyboardType="email-address"
             autoCapitalize="none"
           />
+
+          <TextInput
+            placeholder="Phone Number"
+            placeholderTextColor={colors.placeholder}
+            value={phone}
+            onChangeText={setPhone}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 14,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            keyboardType="phone-pad"
+          />
+
+          <TextInput
+            placeholder="Shop Name"
+            placeholderTextColor={colors.placeholder}
+            value={shopName}
+            onChangeText={setShopName}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 14,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+          />
+
+          <TextInput
+            placeholder="Address"
+            placeholderTextColor={colors.placeholder}
+            value={address}
+            onChangeText={setAddress}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 14,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            multiline
+          />
+
           <TextInput
             placeholder="Password"
             placeholderTextColor={colors.placeholder}

@@ -73,7 +73,7 @@ const handleSave = async () => {
       });
     }
 
-    const res = await fetch(`${BACKEND_URL}/api/auth/profile/${userId}`, {
+    const res = await fetch(`${BACKEND_URL}/api/shopkeeper/profile/${userId}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'multipart/form-data',
@@ -102,7 +102,7 @@ const handleSave = async () => {
           return;
         }
   // State for save button loading
-        const res = await fetch(`${BACKEND_URL}/api/auth/profile/${userId}`);
+        const res = await fetch(`${BACKEND_URL}/api/shopkeeper/profile/${userId}`);
         if (!res.ok) throw new Error('Network response was not ok');
         const data = await res.json();
         console.log('Fetched profile data:', data);

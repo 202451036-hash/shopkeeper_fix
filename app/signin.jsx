@@ -12,7 +12,7 @@ import {
   View,
   useColorScheme,
 } from "react-native";
-// import Constants from "expo-constants";
+import Constants from "expo-constants";
 
 
 export default function SignInScreen() {
@@ -37,9 +37,9 @@ export default function SignInScreen() {
     footer: isDark ? '#18181b' : '#f1f5f9',
     shadow: isDark ? '#000' : '#cbd5e1',
   };
-  // const BACKEND_URL =
-  //   Constants.expoConfig.extra.BACKEND_URL ||
-  //   process.env.BACKEND_URL 
+  const BACKEND_URL =
+    Constants.expoConfig.extra.BACKEND_URL ||
+    process.env.BACKEND_URL 
 
   const handleSignIn = async () => {
     if (!email || !password) {
@@ -49,13 +49,13 @@ export default function SignInScreen() {
 
     setLoading(true);
     try {
-      // const response = await fetch(`${BACKEND_URL}/api/auth/signin`, {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify({ email, password }),
-      //  });
+      const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+       });
 
-      // const data = await response.json();
+      const data = await response.json();
       if (email === "test@test.com" && password === "1234") {
         await AsyncStorage.setItem("token", "FAKE_TOKEN_123");
         Alert.alert("Success", "Mock login successful!");
@@ -63,25 +63,25 @@ export default function SignInScreen() {
         return;
       }
 
-      //   if (response.ok) {
-      //     Alert.alert("Success", "Login successful!");
-      //     // alert("Login successful!");
-      //     console.log("User:", data);
+        if (response.ok) {
+          Alert.alert("Success", "Login successful!");
+          // alert("Login successful!");
+          console.log("User:", data);
 
-      //     await AsyncStorage.setItem("token", data.token);
-      //     if (data.user && data.user.id) {
-      //       await AsyncStorage.setItem("userId", String(data.user.id));
-      //     }
+          await AsyncStorage.setItem("token", data.token);
+          if (data.user && data.user.id) {
+            await AsyncStorage.setItem("userId", String(data.user.id));
+          }
 
-      //     router.replace("/(tabs)/shop");
-      //   } else {
-      //     Alert.alert("Login Failed", data.message || "Invalid credentials");
-      //     // alert(data.message || "Invalid credentials");
-      //   }
-      // } catch (error) {
-      //   console.error(error);
-      //   Alert.alert("Error", "Something went wrong");
-      //   // alert(error.message || "Something went wrong");
+          router.replace("/(tabs)/orders");
+        } else {
+          Alert.alert("Login Failed", data.message || "Invalid credentials");
+          // alert(data.message || "Invalid credentials");
+        }
+      } catch (error) {
+        console.error(error);
+        Alert.alert("Error", "Something went wrong");
+        // alert(error.message || "Something went wrong");
     } 
     finally {
       setLoading(false);
