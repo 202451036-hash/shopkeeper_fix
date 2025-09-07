@@ -1,0 +1,199 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import {
+  Alert,
+  Dimensions,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  useColorScheme,
+} from "react-native";
+// import Constants from "expo-constants";
+
+
+export default function SignInScreen() {
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { width } = Dimensions.get("window");
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const colors = {
+    background: isDark ? '#101014' : '#f8fafc',
+    card: isDark ? '#23232a' : '#fff',
+    text: isDark ? '#f3f4f6' : '#1e293b',
+    heading: isDark ? '#60a5fa' : '#2563eb',
+    border: isDark ? '#27272a' : '#e5e7eb',
+    placeholder: isDark ? '#a1a1aa' : '#94a3b8',
+    subtext: isDark ? '#a1a1aa' : '#64748b',
+    accent: isDark ? '#38bdf8' : '#2563eb',
+    button: isDark ? '#38bdf8' : '#2563eb',
+    buttonText: isDark ? '#18181b' : '#fff',
+    footer: isDark ? '#18181b' : '#f1f5f9',
+    shadow: isDark ? '#000' : '#cbd5e1',
+  };
+  // const BACKEND_URL =
+  //   Constants.expoConfig.extra.BACKEND_URL ||
+  //   process.env.BACKEND_URL 
+
+  const handleSignIn = async () => {
+    if (!email || !password) {
+      Alert.alert("Error", "Please fill all fields");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // const response = await fetch(`${BACKEND_URL}/api/auth/signin`, {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   body: JSON.stringify({ email, password }),
+      //  });
+
+      // const data = await response.json();
+      if (email === "test@test.com" && password === "1234") {
+        await AsyncStorage.setItem("token", "FAKE_TOKEN_123");
+        Alert.alert("Success", "Mock login successful!");
+        router.replace("/(tabs)/orders");
+        return;
+      }
+
+      //   if (response.ok) {
+      //     Alert.alert("Success", "Login successful!");
+      //     // alert("Login successful!");
+      //     console.log("User:", data);
+
+      //     await AsyncStorage.setItem("token", data.token);
+      //     if (data.user && data.user.id) {
+      //       await AsyncStorage.setItem("userId", String(data.user.id));
+      //     }
+
+      //     router.replace("/(tabs)/shop");
+      //   } else {
+      //     Alert.alert("Login Failed", data.message || "Invalid credentials");
+      //     // alert(data.message || "Invalid credentials");
+      //   }
+      // } catch (error) {
+      //   console.error(error);
+      //   Alert.alert("Error", "Something went wrong");
+      //   // alert(error.message || "Something went wrong");
+    } 
+    finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: width * 0.06, paddingVertical: width * 0.08 }}>
+          {/* Inline Title */}
+          <Text style={{ fontSize: width * 0.1, fontWeight: '800', color: colors.heading, textAlign: 'center', marginBottom: width * 0.06, letterSpacing: -1 }}>
+            NexKirana
+          </Text>
+          {/* Heading */}
+          <Text style={{ fontSize: width * 0.07, fontWeight: '700', color: colors.text, textAlign: 'center', marginBottom: width * 0.08, letterSpacing: -0.5 }}>
+            Sign In
+          </Text>
+          {/* Input Fields */}
+          <TextInput
+            placeholder="Email"
+            placeholderTextColor={colors.placeholder}
+            value={email}
+            onChangeText={setEmail}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 14,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <TextInput
+            placeholder="Password"
+            placeholderTextColor={colors.placeholder}
+            value={password}
+            onChangeText={setPassword}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 20,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          {/* Sign In Button */}
+          <TouchableOpacity
+            style={{
+              paddingVertical: 16,
+              borderRadius: 18,
+              backgroundColor: colors.button,
+              marginBottom: 0,
+              alignItems: 'center',
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.22 : 0.12,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 3,
+              opacity: loading ? 0.7 : 1,
+            }}
+            onPress={handleSignIn}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            <Text style={{ color: colors.buttonText, textAlign: 'center', fontWeight: '700', fontSize: width * 0.052, letterSpacing: 0.5 }}>
+              {loading ? "Signing In..." : "Sign In"}
+            </Text>
+          </TouchableOpacity>
+          {/* Redirect to Sign Up */}
+          <TouchableOpacity onPress={() => router.push("/signup")}
+            activeOpacity={0.7}
+          >
+            <Text style={{ color: colors.subtext, textAlign: 'center', marginTop: 20, fontSize: width * 0.045 }}>
+              Don’t have an account?{' '}
+              <Text style={{ fontWeight: '700', color: colors.accent, textDecorationLine: 'underline' }}>
+                Sign Up
+              </Text>
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+      {/* Inline Footer */}
+      <View style={{ paddingVertical: 18, backgroundColor: colors.footer, borderTopWidth: 1, borderColor: colors.border }}>
+        <Text style={{ textAlign: 'center', color: colors.subtext, fontSize: width * 0.035, letterSpacing: 0.2 }}>
+          © {new Date().getFullYear()} NexKirana. All rights reserved.
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}

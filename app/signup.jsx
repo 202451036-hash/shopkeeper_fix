@@ -1,0 +1,271 @@
+import Constants from "expo-constants";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import {
+  Alert,
+  Dimensions,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  useColorScheme,
+} from "react-native";
+export default function SignUp() {
+  const { width } = Dimensions.get("window");
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  // Modern color palette
+  const colors = {
+    background: isDark ? "#101014" : "#f8fafc",
+    card: isDark ? "#23232a" : "#fff",
+    text: isDark ? "#f3f4f6" : "#1e293b",
+    heading: isDark ? "#60a5fa" : "#2563eb",
+    border: isDark ? "#27272a" : "#e5e7eb",
+    placeholder: isDark ? "#a1a1aa" : "#94a3b8",
+    subtext: isDark ? "#a1a1aa" : "#64748b",
+    accent: isDark ? "#38bdf8" : "#2563eb",
+    button: isDark ? "#38bdf8" : "#2563eb",
+    buttonText: isDark ? "#18181b" : "#fff",
+    footer: isDark ? "#18181b" : "#f1f5f9",
+    shadow: isDark ? "#000" : "#cbd5e1",
+  };
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // You can replace this with your actual backend URL logic
+  const BACKEND_URL =
+    process.env.BACKEND_URL ||
+    Constants.expoConfig.extra.BACKEND_URL;
+
+  const handleSignUp = async () => {
+    if (!name || !email || !password) {
+      Alert.alert("Error", "Please fill all fields");
+      // alert("Please fill all fields");
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/auth/signup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password }),
+      });
+      // console.log(response);
+      const data = await response.json();
+      if (response.ok) {
+        Alert.alert("Success", "Account created!");
+        // alert("Account created!");
+        console.log("User:", data);
+        router.replace("/(tabs)/orders");
+      } else {
+        Alert.alert("Signup Failed", data.message || "Try again");
+        // alert(data.message || "Try again");
+      }
+    } catch (error) {
+      console.error(error);
+      Alert.alert("Error", error.message || "Something went wrong");
+      // alert(error.message || "Something went wrong");
+    } finally {
+      setLoading(false); 
+    }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View
+          style={{
+            justifyContent: "center",
+            paddingHorizontal: width * 0.06,
+            paddingVertical: width * 0.08,
+          }}
+        >
+          {/* Inline Title */}
+          <Text
+            style={{
+              marginTop:90,
+              fontSize: width * 0.1,
+              fontWeight: "800",
+              color: colors.heading,
+              textAlign: "center",
+              marginBottom: width * 0.05,
+              letterSpacing: -1,
+            }}
+          >
+            NexKirana
+          </Text>
+
+          {/* Heading */}
+          <Text
+            style={{
+              fontSize: Math.min(Math.max(width * 0.06, 20), 28),
+              fontWeight: "700",
+              color: colors.text,
+              textAlign: "center",
+              marginBottom: width * 0.08,
+              letterSpacing: -0.5,
+            }}
+          >
+            Create Account
+          </Text>
+
+          {/* Input Fields */}
+          <TextInput
+            placeholder="Full Name"
+            placeholderTextColor={colors.placeholder}
+            value={name}
+            onChangeText={setName}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 14,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            autoCapitalize="words"
+          />
+          <TextInput
+            placeholder="Email Address"
+            placeholderTextColor={colors.placeholder}
+            value={email}
+            onChangeText={setEmail}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 14,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <TextInput
+            placeholder="Password"
+            placeholderTextColor={colors.placeholder}
+            value={password}
+            onChangeText={setPassword}
+            style={{
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1.5,
+              borderRadius: 18,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              marginBottom: 20,
+              fontSize: width * 0.048,
+              color: colors.text,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.18 : 0.08,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+            }}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          {/* Sign Up Button */}
+          <TouchableOpacity
+            style={{
+              paddingVertical: 16,
+              borderRadius: 18,
+              backgroundColor: colors.button,
+              marginBottom: 0,
+              alignItems: "center",
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.22 : 0.12,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 3,
+              opacity: loading ? 0.7 : 1,
+            }}
+            onPress={handleSignUp}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            <Text
+              style={{
+                color: colors.buttonText,
+                textAlign: "center",
+                fontWeight: "700",
+                fontSize: width * 0.052,
+                letterSpacing: 0.5,
+              }}
+            >
+              {loading ? "Signing Up..." : "Sign Up"}
+            </Text>
+          </TouchableOpacity>
+          {/* Sign In Redirect */}
+          <TouchableOpacity
+            onPress={() => router.push("/signin")}
+            activeOpacity={0.7}
+          >
+            <Text
+              style={{
+                color: colors.subtext,
+                textAlign: "center",
+                marginTop: 20,
+                fontSize: width * 0.045,
+              }}
+            >
+              Already have an account?{" "}
+              <Text
+                style={{
+                  fontWeight: "700",
+                  color: colors.accent,
+                  textDecorationLine: "underline",
+                }}
+              >
+                Sign In
+              </Text>
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+      {/* Footer fixed at bottom */}
+      <View
+        style={{
+          paddingVertical: 18,
+          backgroundColor: colors.footer,
+          borderTopWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <Text
+          style={{
+            textAlign: "center",
+            color: colors.subtext,
+            fontSize: width * 0.035,
+            letterSpacing: 0.2,
+          }}
+        >
+          © {new Date().getFullYear()} NexKirana. All rights reserved.
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}
