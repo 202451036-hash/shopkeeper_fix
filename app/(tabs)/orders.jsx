@@ -1,67 +1,127 @@
-import React from "react";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from "expo-constants";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   SafeAreaView,
   StyleSheet,
   Text,
   useColorScheme,
 } from "react-native";
-import OrderCard from "../components/orderscard";
-
-// Demo data
-const ORDERS = [
-  {
-    id: "1",
-    customer: "John Doe",
-    address: "123 Main St, Springfield, USA",
-    date: "2025-09-07",
-    status: "Pending",
-    total: "$120.00",
-    productPhoto: require("../../assets/images/react-logo.png"),
-    productName: "React T-Shirt",
-    quantity: 2,
-  },
-  {
-    id: "2",
-    customer: "Jane Smith",
-    address: "456 Oak Ave, Metropolis, USA",
-    date: "2025-09-06",
-    status: "Completed",
-    total: "$80.50",
-    productPhoto: require("../../assets/images/partial-react-logo.png"),
-    productName: "React Mug",
-    quantity: 1,
-  },
-  {
-    id: "3",
-    customer: "Alice Johnson",
-    address: "789 Pine Rd, Gotham, USA",
-    date: "2025-09-05",
-    status: "Cancelled",
-    total: "$45.00",
-    productPhoto: require("../../assets/images/icon.png"),
-    productName: "React Sticker Pack",
-    quantity: 3,
-  },
-];
+import OrderCard from "../components/orderscard"; // your OrderCard component
 
 const Orders = () => {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
 
-  const handleStatusChange = (id, newStatus) => {
-    console.log(`Order ${id} status changed to: ${newStatus}`);
-    // 👉 Call backend API here
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || "http://localhost:5000";
+
+
+  // Retrieve token from AsyncStorage
+  const [token, setToken] = useState("");
+
+  useEffect(() => {
+    const getToken = async () => {
+      try {
+        const storedToken = await AsyncStorage.getItem('token');
+        if (storedToken) setToken(storedToken);
+      } catch (e) {
+        console.error('Failed to load token:', e);
+      }
+    };
+    getToken();
+  }, []);
+
+  const fetchOrders = useCallback(async () => {
+    if (!token) return;
+    try {
+      const url = `${BACKEND_URL}/api/orders`;
+      console.log('Fetching orders from:', url);
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+        },
+      });
+      if (!response.ok) {
+        const text = await response.text();
+        console.error('Fetch failed:', response.status, text);
+        Alert.alert("Error", `Failed to fetch orders: ${response.status}`);
+        setOrders([]);
+        return;
+      }
+      const data = await response.json();
+      if (data.success) {
+        setOrders(data.orders);
+      } else {
+        console.error('API error:', data);
+        Alert.alert("Error", data.message || "Failed to fetch orders");
+        setOrders([]);
+      }
+    } catch (error) {
+      console.error('Network or parsing error:', error);
+      Alert.alert("Error", "Cannot fetch orders. Check server connection.");
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [BACKEND_URL, token]);
+
+  // Handle status change
+  const handleStatusChange = async (id, newStatus) => {
+    if (!token) return;
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/orders/${id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setOrders((prevOrders) =>
+          prevOrders.map((order) =>
+            order.id === id ? { ...order, status: newStatus } : order
+          )
+        );
+      } else {
+        Alert.alert("Error", data.message || "Failed to update status");
+      }
+    } catch (error) {
+      console.error(error);
+      Alert.alert("Error", "Cannot update order status");
+    }
   };
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders, token]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ActivityIndicator size="large" color="#007bff" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Orders</Text>
+      <Text style={styles.title}>Shopkeeper Orders</Text>
 
       <FlatList
-        data={ORDERS}
-        keyExtractor={(item) => item.id}
+        data={orders}
+        keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
           <OrderCard order={item} onStatusChange={handleStatusChange} />
         )}
@@ -76,7 +136,7 @@ const getStyles = (isDark) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: isDark ? "#0f172a" : "#f9fafb", // dark blue-gray vs light gray
+      backgroundColor: isDark ? "#0f172a" : "#f9fafb",
       paddingTop: 20,
       paddingHorizontal: 16,
     },
@@ -85,7 +145,7 @@ const getStyles = (isDark) =>
       fontWeight: "bold",
       marginBottom: 16,
       alignSelf: "center",
-      color: isDark ? "#f1f5f9" : "#111827", // white vs black
+      color: isDark ? "#f1f5f9" : "#111827",
     },
     listContent: {
       paddingBottom: 24,
