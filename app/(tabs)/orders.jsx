@@ -6,7 +6,7 @@ import {
   Text,
   useColorScheme,
 } from "react-native";
-import OrderCard from "../components/oderscard";
+import OrderCard from "../components/orderscard";
 
 // Demo data
 const ORDERS = [
