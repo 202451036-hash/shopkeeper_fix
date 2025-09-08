@@ -12,8 +12,12 @@ import {
   View,
   useColorScheme,
 } from "react-native";
+
+import { Ionicons } from '@expo/vector-icons';
+
 export default function SignUp() {
   const { width } = Dimensions.get("window");
+  const [showPassword, setShowPassword] = useState(false);
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   // Modern color palette
@@ -21,12 +25,12 @@ export default function SignUp() {
     background: isDark ? "#101014" : "#f8fafc",
     card: isDark ? "#23232a" : "#fff",
     text: isDark ? "#f3f4f6" : "#1e293b",
-    heading: isDark ? "#60a5fa" : "#2563eb",
+    heading: isDark ? "#fff" : "#000",
     border: isDark ? "#27272a" : "#e5e7eb",
-    placeholder: isDark ? "#a1a1aa" : "#94a3b8",
+    placeholder: isDark ? "#e3e4e6" : "#272829",
     subtext: isDark ? "#a1a1aa" : "#64748b",
-    accent: isDark ? "#38bdf8" : "#2563eb",
-    button: isDark ? "#38bdf8" : "#2563eb",
+    accent: isDark ? "#fff" : "#000",
+    button: isDark ? "#fff" : "#000",
     buttonText: isDark ? "#18181b" : "#fff",
     footer: isDark ? "#18181b" : "#f1f5f9",
     shadow: isDark ? "#000" : "#cbd5e1",
@@ -100,7 +104,7 @@ export default function SignUp() {
           {/* Inline Title */}
           <Text
             style={{
-              marginTop: 90,
+              marginTop:80,
               fontSize: width * 0.1,
               fontWeight: "800",
               color: colors.heading,
@@ -109,7 +113,7 @@ export default function SignUp() {
               letterSpacing: -1,
             }}
           >
-            NexKirana
+            Welcome 
           </Text>
 
           {/* Heading */}
@@ -246,30 +250,46 @@ export default function SignUp() {
             multiline
           />
 
-          <TextInput
-            placeholder="Password"
-            placeholderTextColor={colors.placeholder}
-            value={password}
-            onChangeText={setPassword}
+                    <View
             style={{
+              flexDirection: "row",
+              alignItems: "center",
               backgroundColor: colors.card,
               borderColor: colors.border,
               borderWidth: 1.5,
               borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
+              paddingHorizontal: 12,
               marginBottom: 20,
-              fontSize: width * 0.048,
-              color: colors.text,
               shadowColor: colors.shadow,
               shadowOpacity: isDark ? 0.18 : 0.08,
               shadowRadius: 8,
               shadowOffset: { width: 0, height: 2 },
               elevation: 2,
             }}
-            secureTextEntry
-            autoCapitalize="none"
-          />
+          >
+            <TextInput
+              placeholder="Password"
+              placeholderTextColor={colors.placeholder}
+              value={password}
+              onChangeText={setPassword}
+              style={{
+                flex: 1,
+                paddingVertical: 16,
+                fontSize: width * 0.048,
+                color: colors.text,
+              }}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+              <Ionicons
+                name={showPassword ? "eye-off" : "eye"}
+                size={22}
+                color={colors.subtext}
+              />
+            </TouchableOpacity>
+          </View>
+
           {/* Sign Up Button */}
           <TouchableOpacity
             style={{

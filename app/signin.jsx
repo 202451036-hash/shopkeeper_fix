@@ -13,12 +13,14 @@ import {
   useColorScheme,
 } from "react-native";
 import Constants from "expo-constants";
+import { Ionicons } from '@expo/vector-icons';
 
 
 export default function SignInScreen() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const { width } = Dimensions.get("window");
   const colorScheme = useColorScheme();
@@ -27,12 +29,12 @@ export default function SignInScreen() {
     background: isDark ? '#101014' : '#f8fafc',
     card: isDark ? '#23232a' : '#fff',
     text: isDark ? '#f3f4f6' : '#1e293b',
-    heading: isDark ? '#60a5fa' : '#2563eb',
+    heading: isDark ? '#fff' : '#000',
     border: isDark ? '#27272a' : '#e5e7eb',
-    placeholder: isDark ? '#a1a1aa' : '#94a3b8',
+    placeholder: isDark ? '#e3e4e6' : '#272829',
     subtext: isDark ? '#a1a1aa' : '#64748b',
-    accent: isDark ? '#38bdf8' : '#2563eb',
-    button: isDark ? '#38bdf8' : '#2563eb',
+    accent: isDark ? '#fff' : '#000',
+    button: isDark ? '#fff' : '#000',
     buttonText: isDark ? '#18181b' : '#fff',
     footer: isDark ? '#18181b' : '#f1f5f9',
     shadow: isDark ? '#000' : '#cbd5e1',
@@ -97,7 +99,7 @@ export default function SignInScreen() {
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: width * 0.06, paddingVertical: width * 0.08 }}>
           {/* Inline Title */}
           <Text style={{ fontSize: width * 0.1, fontWeight: '800', color: colors.heading, textAlign: 'center', marginBottom: width * 0.06, letterSpacing: -1 }}>
-            NexKirana 
+            Welcome Back
           </Text>
           {/* Heading */}
           <Text style={{ fontSize: width * 0.07, fontWeight: '700', color: colors.text, textAlign: 'center', marginBottom: width * 0.08, letterSpacing: -0.5 }}>
@@ -128,31 +130,47 @@ export default function SignInScreen() {
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          <TextInput
-            placeholder="Password"
-            placeholderTextColor={colors.placeholder}
-            value={password}
-            onChangeText={setPassword}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1.5,
-              borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              marginBottom: 20,
-              fontSize: width * 0.048,
-              color: colors.text,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.18 : 0.08,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-            secureTextEntry
-            autoCapitalize="none"
-          />
-          {/* Sign In Button */}
+          <View style={{ position: "relative" }}>
+            <TextInput
+              placeholder="Password"
+              placeholderTextColor={colors.placeholder}
+              value={password}
+              onChangeText={setPassword}
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1.5,
+                borderRadius: 18,
+                paddingHorizontal: 18,
+                paddingVertical: 16,
+                marginBottom: 20,
+                fontSize: width * 0.048,
+                color: colors.text,
+                shadowColor: colors.shadow,
+                shadowOpacity: isDark ? 0.18 : 0.08,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 2 },
+                elevation: 2,
+                paddingRight: 45, // space for eye icon
+              }}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity
+              style={{
+                position: "absolute",
+                right: 15,
+                top: "35%",
+              }}
+              onPress={() => setShowPassword(!showPassword)}
+            >
+              <Ionicons
+                name={showPassword ? "eye-off" : "eye"}
+                size={22}
+                color={colors.subtext}
+              />
+            </TouchableOpacity>
+          </View>          {/* Sign In Button */}
           <TouchableOpacity
             style={{
               paddingVertical: 16,
