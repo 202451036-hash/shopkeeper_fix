@@ -29,24 +29,12 @@ const OrderCard = ({ order, onStatusChange }) => {
       <View style={styles.info}>
         <Text style={styles.customer}>{order.customer || order.customer_name}</Text>
 
-        {order.productName && (
-          <Text style={styles.productDetail}>
-            Product: <Text style={styles.productName}>{order.productName || order.product_name}</Text>
-            {order.quantity !== undefined && (
-              <Text style={styles.productQty}>  |  Qty: {order.quantity}</Text>
-            )}
-          </Text>
-        )}
-
         <Text style={styles.address}>{order.address}</Text>
         <Text style={styles.date}>{order.date || order.created_at}</Text>
-        <Text style={styles.total}>${order.total_amount || order.total}</Text>
+        <Text style={styles.total}>₹{order.total_amount || order.total}</Text>
 
         <Text
-          style={[
-            styles.status,
-            { backgroundColor: statusColors[status] || "#9ca3af" },
-          ]}
+          style={[styles.status, { backgroundColor: statusColors[status] || "#9ca3af" }]}
         >
           {status}
         </Text>
@@ -87,9 +75,6 @@ const getStyles = (isDark) =>
     date: { fontSize: 12, color: isDark ? "#6b7280" : "#9ca3af" },
     total: { fontSize: 14, fontWeight: "600", color: "#0ea5e9", marginVertical: 4 },
     status: { color: "#fff", fontSize: 12, fontWeight: "bold", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignSelf: "flex-start" },
-    productDetail: { fontSize: 13, color: isDark ? "#fbbf24" : "#1e293b", marginBottom: 2, fontWeight: "500" },
-    productName: { color: isDark ? "#38bdf8" : "#2563eb", fontWeight: "bold" },
-    productQty: { color: isDark ? "#f87171" : "#ef4444", fontWeight: "bold" },
     picker: { height: 40, width: 150, color: isDark ? "#fff" : "#000", marginTop: 8 },
   });
 

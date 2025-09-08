@@ -10,65 +10,54 @@ import {
   Text,
   useColorScheme,
 } from "react-native";
-import OrderCard from "../components/orderscard"; // your OrderCard component
+import { io } from "socket.io-client";
+import OrderCard from "../components/orderscard";
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(null);
+  const [socket, setSocket] = useState(null);
 
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
 
-  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || "http://localhost:5000";
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL; // Your backend IP
 
-
-  // Retrieve token from AsyncStorage
-  const [token, setToken] = useState("");
-
+  // Load token from AsyncStorage
   useEffect(() => {
     const getToken = async () => {
       try {
-        const storedToken = await AsyncStorage.getItem('token');
+        const storedToken = await AsyncStorage.getItem("token");
         if (storedToken) setToken(storedToken);
       } catch (e) {
-        console.error('Failed to load token:', e);
+        console.error("Failed to load token:", e);
       }
     };
     getToken();
   }, []);
 
+  // Fetch initial live orders
   const fetchOrders = useCallback(async () => {
     if (!token) return;
     try {
-      const url = `${BACKEND_URL}/api/orders`;
-      console.log('Fetching orders from:', url);
-      const response = await fetch(url, {
+      const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
       });
-      if (!response.ok) {
-        const text = await response.text();
-        console.error('Fetch failed:', response.status, text);
-        Alert.alert("Error", `Failed to fetch orders: ${response.status}`);
-        setOrders([]);
-        return;
-      }
-      const data = await response.json();
+      const data = await res.json();
       if (data.success) {
         setOrders(data.orders);
       } else {
-        console.error('API error:', data);
         Alert.alert("Error", data.message || "Failed to fetch orders");
-        setOrders([]);
       }
-    } catch (error) {
-      console.error('Network or parsing error:', error);
+    } catch (err) {
+      console.error(err);
       Alert.alert("Error", "Cannot fetch orders. Check server connection.");
-      setOrders([]);
     } finally {
       setLoading(false);
     }
@@ -78,39 +67,73 @@ const Orders = () => {
   const handleStatusChange = async (id, newStatus) => {
     if (!token) return;
     try {
-      const response = await fetch(`${BACKEND_URL}/api/orders/${id}/status`, {
+      const res = await fetch(`${BACKEND_URL}/api/orders/${id}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ status: newStatus }),
       });
-
-      const data = await response.json();
+      const data = await res.json();
       if (data.success) {
-        setOrders((prevOrders) =>
-          prevOrders.map((order) =>
+        setOrders((prev) =>
+          prev.map((order) =>
             order.id === id ? { ...order, status: newStatus } : order
           )
         );
+        socket?.emit("orderStatusUpdate", { orderId: id, status: newStatus });
       } else {
         Alert.alert("Error", data.message || "Failed to update status");
       }
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
       Alert.alert("Error", "Cannot update order status");
     }
   };
 
+  // Setup Socket.IO connection
+  useEffect(() => {
+    if (!token) return;
+    const newSocket = io(BACKEND_URL, {
+      transports: ["websocket"],
+      auth: { token },
+    });
+    setSocket(newSocket);
+
+    // Listen for new orders
+    newSocket.on("newOrder", (order) => {
+      setOrders((prev) => [order, ...prev]);
+    });
+
+    // Listen for order status updates
+    newSocket.on("orderStatusUpdate", ({ orderId, status }) => {
+      setOrders((prev) =>
+        prev.map((order) => (order.id === orderId ? { ...order, status } : order))
+      );
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, [BACKEND_URL, token]);
+
   useEffect(() => {
     fetchOrders();
-  }, [fetchOrders, token]);
+  }, [fetchOrders]);
 
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color="#007bff" />
+        <ActivityIndicator size="large" color={isDark ? "#38bdf8" : "#2563eb"} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!orders.length) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={[styles.title, { marginTop: 40 }]}>No live orders yet.</Text>
       </SafeAreaView>
     );
   }
@@ -118,10 +141,9 @@ const Orders = () => {
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Shopkeeper Orders</Text>
-
       <FlatList
         data={orders}
-        keyExtractor={(item) => item.id.toString()}
+        keyExtractor={(item, idx) => (item?.id ? item.id.toString() : idx.toString())}
         renderItem={({ item }) => (
           <OrderCard order={item} onStatusChange={handleStatusChange} />
         )}
