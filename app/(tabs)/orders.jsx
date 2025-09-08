@@ -50,6 +50,7 @@ const Orders = () => {
         },
       });
       const data = await res.json();
+      console.log(data)
       if (data.success) {
         setOrders(data.orders);
       } else {
@@ -143,7 +144,7 @@ const Orders = () => {
       <Text style={styles.title}>Shopkeeper Orders</Text>
       <FlatList
         data={orders}
-        keyExtractor={(item, idx) => (item?.id ? item.id.toString() : idx.toString())}
+  keyExtractor={(item, idx) => (item?.order_id ? item.order_id.toString() : idx.toString())}
         renderItem={({ item }) => (
           <OrderCard order={item} onStatusChange={handleStatusChange} />
         )}

@@ -20,19 +20,20 @@ const OrderCard = ({ order, onStatusChange }) => {
     onStatusChange(order.id, newStatus);
   };
 
+  // Get first product info from items array (if exists)
+  const firstItem = Array.isArray(order.items) && order.items.length > 0 ? order.items[0] : {};
   return (
     <View style={styles.card}>
       <Image
-        source={{ uri: order.productPhoto || order.product_photo_url }}
+        source={{ uri: firstItem.image || order.productPhoto || order.product_photo_url }}
         style={styles.image}
       />
       <View style={styles.info}>
-        <Text style={styles.customer}>{order.customer || order.customer_name}</Text>
-
-        <Text style={styles.address}>{order.address}</Text>
-        <Text style={styles.date}>{order.date || order.created_at}</Text>
+        <Text style={styles.customer}>{order.customer_name || order.customer}</Text>
+        <Text style={styles.address}>{order.delivery_address || order.address}</Text>
+        <Text style={styles.date}>{order.created_at || order.date}</Text>
         <Text style={styles.total}>₹{order.total_amount || order.total}</Text>
-
+        <Text style={styles.quantity}>Qty: {firstItem.quantity || ''}</Text>
         <Text
           style={[styles.status, { backgroundColor: statusColors[status] || "#9ca3af" }]}
         >
@@ -73,7 +74,8 @@ const getStyles = (isDark) =>
     customer: { fontSize: 16, fontWeight: "bold", color: isDark ? "#f9fafb" : "#111827" },
     address: { fontSize: 13, color: isDark ? "#9ca3af" : "#6b7280", marginBottom: 4 },
     date: { fontSize: 12, color: isDark ? "#6b7280" : "#9ca3af" },
-    total: { fontSize: 14, fontWeight: "600", color: "#0ea5e9", marginVertical: 4 },
+  total: { fontSize: 14, fontWeight: "600", color: "#0ea5e9", marginVertical: 4 },
+  quantity: { fontSize: 13, color: isDark ? "#fbbf24" : "#b45309", marginBottom: 2 },
     status: { color: "#fff", fontSize: 12, fontWeight: "bold", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignSelf: "flex-start" },
     picker: { height: 40, width: 150, color: isDark ? "#fff" : "#000", marginTop: 8 },
   });
