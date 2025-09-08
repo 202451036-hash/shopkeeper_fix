@@ -42,22 +42,28 @@ const OrderCard = ({ order, onStatusChange }) => {
             </View>
           </View>
         ))}
-        <Text
-          style={[styles.status, { backgroundColor: statusColors[status] || "#9ca3af" }]}
-        >
-          {status}
-        </Text>
-        <Picker
-          selectedValue={status}
-          onValueChange={handleChange}
-          style={styles.picker}
-          dropdownIconColor={isDark ? "#fff" : "#000"}
-        >
-          <Picker.Item label="Pending" value="Pending" />
-          <Picker.Item label="Processing" value="Processing" />
-          <Picker.Item label="Delivered" value="Delivered" />
-          <Picker.Item label="Cancelled" value="Cancelled" />
-        </Picker>
+        <View style={styles.statusRow}>
+          <Text
+            style={[styles.status, { backgroundColor: statusColors[status] || "#9ca3af" }]}
+          >
+            {status}
+          </Text>
+          <View style={styles.pickerWrapper}>
+            <Picker
+              selectedValue={status}
+              onValueChange={handleChange}
+              style={styles.picker}
+              dropdownIconColor={isDark ? "#fff" : "#000"}
+              itemStyle={styles.pickerItem}
+              mode="dropdown"
+            >
+              <Picker.Item label="Pending" value="Pending" />
+              <Picker.Item label="Processing" value="Processing" />
+              <Picker.Item label="Delivered" value="Delivered" />
+              <Picker.Item label="Cancelled" value="Cancelled" />
+            </Picker>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -76,7 +82,10 @@ const getStyles = (isDark) =>
       shadowRadius: 5,
       elevation: 2,
     },
+  statusRow: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 10, flexWrap: 'wrap' },
+  pickerWrapper: { flexShrink: 1, minWidth: 120, maxWidth: 200, marginLeft: 10, borderWidth: 1, borderColor: isDark ? '#334155' : '#cbd5e1', borderRadius: 8, backgroundColor: isDark ? '#1e293b' : '#f1f5f9', overflow: 'hidden', justifyContent: 'center' },
   productRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
+  pickerItem: { fontSize: 14, color: isDark ? '#f9fafb' : '#111827', textAlign: 'left' },
   image: { width: 50, height: 50, borderRadius: 10, marginRight: 12 },
   productName: { fontSize: 15, fontWeight: "500", color: isDark ? "#f9fafb" : "#111827" },
   price: { fontSize: 13, color: isDark ? "#38bdf8" : "#0ea5e9" },
@@ -87,7 +96,7 @@ const getStyles = (isDark) =>
   total: { fontSize: 14, fontWeight: "600", color: "#0ea5e9", marginVertical: 4 },
   quantity: { fontSize: 13, color: isDark ? "#fbbf24" : "#b45309", marginBottom: 2 },
     status: { color: "#fff", fontSize: 12, fontWeight: "bold", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignSelf: "flex-start" },
-    picker: { height: 40, width: 150, color: isDark ? "#fff" : "#000", marginTop: 8 },
+    picker: { height: 40, width: '100%', color: isDark ? "#fff" : "#000" },
   });
 
 export default OrderCard;
