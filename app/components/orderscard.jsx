@@ -20,25 +20,33 @@ const OrderCard = ({ order, onStatusChange }) => {
     onStatusChange(order.id, newStatus);
   };
 
+  // Show all products for this order
+  const items = Array.isArray(order.items) ? order.items : [];
   return (
     <View style={styles.card}>
-      <Image
-        source={{ uri: order.productPhoto || order.product_photo_url }}
-        style={styles.image}
-      />
-      <View style={styles.info}>
-        <Text style={styles.customer}>{order.customer || order.customer_name}</Text>
-
-        <Text style={styles.address}>{order.address}</Text>
-        <Text style={styles.date}>{order.date || order.created_at}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.customer}>{order.customer_name || order.customer}</Text>
+        <Text style={styles.address}>{order.delivery_address || order.address}</Text>
+        <Text style={styles.date}>{order.created_at || order.date}</Text>
         <Text style={styles.total}>₹{order.total_amount || order.total}</Text>
-
+        {items.map((item, idx) => (
+          <View key={idx} style={styles.productRow}>
+            <Image
+              source={{ uri: item.image || order.productPhoto || order.product_photo_url }}
+              style={styles.image}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.productName}>{item.name}</Text>
+              <Text style={styles.quantity}>Qty: {item.quantity || ''}</Text>
+              <Text style={styles.price}>₹{item.price}</Text>
+            </View>
+          </View>
+        ))}
         <Text
           style={[styles.status, { backgroundColor: statusColors[status] || "#9ca3af" }]}
         >
           {status}
         </Text>
-
         <Picker
           selectedValue={status}
           onValueChange={handleChange}
@@ -68,12 +76,16 @@ const getStyles = (isDark) =>
       shadowRadius: 5,
       elevation: 2,
     },
-    image: { width: 70, height: 70, borderRadius: 10, marginRight: 12 },
+  productRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
+  image: { width: 50, height: 50, borderRadius: 10, marginRight: 12 },
+  productName: { fontSize: 15, fontWeight: "500", color: isDark ? "#f9fafb" : "#111827" },
+  price: { fontSize: 13, color: isDark ? "#38bdf8" : "#0ea5e9" },
     info: { flex: 1 },
     customer: { fontSize: 16, fontWeight: "bold", color: isDark ? "#f9fafb" : "#111827" },
     address: { fontSize: 13, color: isDark ? "#9ca3af" : "#6b7280", marginBottom: 4 },
     date: { fontSize: 12, color: isDark ? "#6b7280" : "#9ca3af" },
-    total: { fontSize: 14, fontWeight: "600", color: "#0ea5e9", marginVertical: 4 },
+  total: { fontSize: 14, fontWeight: "600", color: "#0ea5e9", marginVertical: 4 },
+  quantity: { fontSize: 13, color: isDark ? "#fbbf24" : "#b45309", marginBottom: 2 },
     status: { color: "#fff", fontSize: 12, fontWeight: "bold", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignSelf: "flex-start" },
     picker: { height: 40, width: 150, color: isDark ? "#fff" : "#000", marginTop: 8 },
   });
