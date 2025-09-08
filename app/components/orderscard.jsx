@@ -17,7 +17,9 @@ const OrderCard = ({ order, onStatusChange }) => {
 
   const handleChange = (newStatus) => {
     setStatus(newStatus);
-    onStatusChange(order.id, newStatus);
+    // ✅ Use order_id consistently
+    const orderId = order.order_id || order.id;
+    onStatusChange(orderId, newStatus);
   };
 
   return (
@@ -25,41 +27,74 @@ const OrderCard = ({ order, onStatusChange }) => {
       <View style={{ flex: 1 }}>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.customer}>{order.customer_name || order.customer}</Text>
-            {(order.phone || order.customer_phone) && (
-              <Text style={styles.phone}>+91{order.phone || order.customer_phone}</Text>
+            <Text style={styles.customer}>
+              {typeof order.customer_name === "object"
+                ? order.customer_name?.name
+                : order.customer_name || (typeof order.customer === "object" ? order.customer?.name : order.customer)}
+            </Text>
+            {(order.customer_phone || order.phone) && (
+              <Text style={styles.phone}>+91{order.customer_phone || order.phone}</Text>
             )}
           </View>
-          <Text style={styles.date}>{order.created_at ? new Date(order.created_at).toLocaleString() : order.date}</Text>
+          <Text style={styles.date}>
+            {order.created_at
+              ? new Date(order.created_at).toLocaleString()
+              : order.date}
+          </Text>
         </View>
+
         <Text style={styles.address}>{order.delivery_address || order.address}</Text>
-        <Text style={styles.total}>Total: <Text style={styles.totalAmount}>₹{order.total_amount || order.total}</Text></Text>
+
+        <Text style={styles.total}>
+          Total:{" "}
+          <Text style={styles.totalAmount}>
+            ₹{order.total_amount || order.total}
+          </Text>
+        </Text>
+
+        {/* Items */}
         <View style={styles.productsContainer}>
-          {Array.isArray(order.items) && order.items.map((item, idx) => (
-            <React.Fragment key={idx}>
-              <View style={styles.productRow}>
-                <Image
-                  source={{ uri: item.image || order.productPhoto || order.product_photo_url }}
-                  style={styles.image}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.productName}>{item.name}</Text>
-                  <Text style={styles.quantity}>Qty: {item.quantity || ""}</Text>
-                  <Text style={styles.price}>₹{item.price}</Text>
+          {Array.isArray(order.items) &&
+            order.items.map((item, idx) => (
+              <React.Fragment key={idx}>
+                <View style={styles.productRow}>
+                  <Image
+                    source={{
+                      uri:
+                        item.image ||
+                        order.productPhoto ||
+                        order.product_photo_url,
+                    }}
+                    style={styles.image}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.productName}>{item.name}</Text>
+                    <Text style={styles.quantity}>
+                      Qty: {item.quantity || ""}
+                    </Text>
+                    <Text style={styles.price}>₹{item.price}</Text>
+                  </View>
                 </View>
-              </View>
-              {idx < order.items.length - 1 && <View style={styles.divider} />}
-            </React.Fragment>
-          ))}
+                {idx < order.items.length - 1 && (
+                  <View style={styles.divider} />
+                )}
+              </React.Fragment>
+            ))}
         </View>
+
+        {/* Status + Picker */}
         <View style={styles.statusRow}>
           <Text
             style={[
               styles.status,
               {
-                backgroundColor: statusColors[status] || (isDark ? "#334155" : "#9ca3af"),
+                backgroundColor:
+                  statusColors[status] ||
+                  (isDark ? "#334155" : "#9ca3af"),
                 color: isDark ? "#fff" : "#1e293b",
-                borderColor: isDark ? "#fbbf24" : statusColors[status] || "#9ca3af",
+                borderColor: isDark
+                  ? "#fbbf24"
+                  : statusColors[status] || "#9ca3af",
                 borderWidth: 1,
               },
             ]}
@@ -74,10 +109,26 @@ const OrderCard = ({ order, onStatusChange }) => {
               dropdownIconColor={isDark ? "#fbbf24" : "#0ea5e9"}
               mode="dropdown"
             >
-              <Picker.Item label="Pending" value="Pending" color={isDark ? "#fbbf24" : "#b45309"} />
-              <Picker.Item label="Processing" value="Processing" color={isDark ? "#38bdf8" : "#2563eb"} />
-              <Picker.Item label="Delivered" value="Delivered" color={isDark ? "#22c55e" : "#16a34a"} />
-              <Picker.Item label="Cancelled" value="Cancelled" color={isDark ? "#ef4444" : "#b91c1c"} />
+              <Picker.Item
+                label="Pending"
+                value="Pending"
+                color={isDark ? "#fbbf24" : "#b45309"}
+              />
+              <Picker.Item
+                label="Processing"
+                value="Processing"
+                color={isDark ? "#38bdf8" : "#2563eb"}
+              />
+              <Picker.Item
+                label="Delivered"
+                value="Delivered"
+                color={isDark ? "#22c55e" : "#16a34a"}
+              />
+              <Picker.Item
+                label="Cancelled"
+                value="Cancelled"
+                color={isDark ? "#ef4444" : "#b91c1c"}
+              />
             </Picker>
           </View>
         </View>
@@ -95,16 +146,16 @@ const getStyles = (isDark) =>
       padding: 16,
       marginBottom: 18,
       shadowColor: isDark ? "#000" : "#94a3b8",
-      shadowOpacity: 0.10,
+      shadowOpacity: 0.1,
       shadowRadius: 8,
       elevation: 4,
       borderWidth: 1,
       borderColor: isDark ? "#334155" : "#e2e8f0",
     },
     headerRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: 2,
     },
     productsContainer: {
@@ -112,7 +163,7 @@ const getStyles = (isDark) =>
     },
     divider: {
       height: 1,
-      backgroundColor: isDark ? '#334155' : '#e5e7eb',
+      backgroundColor: isDark ? "#334155" : "#e5e7eb",
       marginVertical: 4,
       borderRadius: 1,
     },
@@ -142,19 +193,67 @@ const getStyles = (isDark) =>
       fontSize: 15,
       paddingHorizontal: 4,
     },
-    productRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
-  image: { width: 54, height: 54, borderRadius: 12, marginRight: 14, backgroundColor: isDark ? '#1e293b' : '#e0e7ef' },
-  productName: { fontSize: 16, fontWeight: "600", color: isDark ? "#f9fafb" : "#0f172a", marginBottom: 2 },
-  price: { fontSize: 14, color: isDark ? "#38bdf8" : "#ed7709", fontWeight: '500' },
-  info: { flex: 1 },
-  customer: { fontSize: 17, fontWeight: "bold", color: isDark ? "#ffffff" : "#000000", marginBottom: 2 },
-  phone: { fontSize: 13, color: isDark ? '#fff' : '#000', marginBottom: 2 },
-  address: { fontSize: 14, color: isDark ? "#9ca3af" : "#64748b", marginBottom: 6 },
-  date: { fontSize: 12, color: isDark ? "#6b7280" : "#94a3b8", fontWeight: '500' },
-  total: { fontSize: 15, fontWeight: "500", color: isDark ? "#fbbf24" : "#ed7709", marginBottom: 2 },
-  totalAmount: { fontWeight: 'bold', color: isDark ? '#fbbf24' : '#ed7709' },
-  quantity: { fontSize: 13, color: isDark ? "#fbbf24" : "#b45309", marginBottom: 2 },
-  status: {
+    productRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    image: {
+      width: 54,
+      height: 54,
+      borderRadius: 12,
+      marginRight: 14,
+      backgroundColor: isDark ? "#1e293b" : "#e0e7ef",
+    },
+    productName: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: isDark ? "#f9fafb" : "#0f172a",
+      marginBottom: 2,
+    },
+    price: {
+      fontSize: 14,
+      color: isDark ? "#38bdf8" : "#ed7709",
+      fontWeight: "500",
+    },
+    info: { flex: 1 },
+    customer: {
+      fontSize: 17,
+      fontWeight: "bold",
+      color: isDark ? "#ffffff" : "#000000",
+      marginBottom: 2,
+    },
+    phone: {
+      fontSize: 13,
+      color: isDark ? "#fff" : "#000",
+      marginBottom: 2,
+    },
+    address: {
+      fontSize: 14,
+      color: isDark ? "#9ca3af" : "#64748b",
+      marginBottom: 6,
+    },
+    date: {
+      fontSize: 12,
+      color: isDark ? "#6b7280" : "#94a3b8",
+      fontWeight: "500",
+    },
+    total: {
+      fontSize: 15,
+      fontWeight: "500",
+      color: isDark ? "#fbbf24" : "#ed7709",
+      marginBottom: 2,
+    },
+    totalAmount: {
+      fontWeight: "bold",
+      color: isDark ? "#fbbf24" : "#ed7709",
+    },
+    quantity: {
+      fontSize: 13,
+      color: isDark ? "#fbbf24" : "#b45309",
+      marginBottom: 2,
+    },
+    status: {
       fontSize: 13,
       fontWeight: "bold",
       borderRadius: 8,
@@ -162,7 +261,7 @@ const getStyles = (isDark) =>
       paddingVertical: 4,
       alignSelf: "flex-start",
       marginBottom: 2,
-      textTransform: 'uppercase',
+      textTransform: "uppercase",
       letterSpacing: 0.5,
     },
   });
