@@ -45,6 +45,7 @@ const CustomerOrders = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
+      console.log("Fetched orders:", data);
       if (data.success) {
         // Normalize each order to ensure it has a valid id and customer fields
         const normalizedOrders = Array.isArray(data.orders)
