@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -13,17 +13,16 @@ import {
 import { io } from "socket.io-client";
 import OrderCard from "../components/orderscard";
 
-const Orders = () => {
+const CustomerOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(null);
-  const [socket, setSocket] = useState(null);
 
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
 
-  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL; // Your backend IP
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
 
   // Load token from AsyncStorage
   useEffect(() => {
@@ -38,85 +37,57 @@ const Orders = () => {
     getToken();
   }, []);
 
-  // Fetch initial live orders
+  // Fetch initial orders
   const fetchOrders = useCallback(async () => {
     if (!token) return;
     try {
       const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      console.log(data)
-      if (data.success) {
-        setOrders(data.orders);
-      } else {
-        Alert.alert("Error", data.message || "Failed to fetch orders");
-      }
+      if (data.success) setOrders(data.orders);
     } catch (err) {
       console.error(err);
-      Alert.alert("Error", "Cannot fetch orders. Check server connection.");
+      Alert.alert("Error", "Cannot fetch orders from server.");
     } finally {
       setLoading(false);
     }
   }, [BACKEND_URL, token]);
 
-  // Handle status change
-  const handleStatusChange = async (id, newStatus) => {
-    if (!token) return;
-    try {
-      const res = await fetch(`${BACKEND_URL}/api/orders/${id}/status`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setOrders((prev) =>
-          prev.map((order) =>
-            order.id === id ? { ...order, status: newStatus } : order
-          )
-        );
-        socket?.emit("orderStatusUpdate", { orderId: id, status: newStatus });
-      } else {
-        Alert.alert("Error", data.message || "Failed to update status");
-      }
-    } catch (err) {
-      console.error(err);
-      Alert.alert("Error", "Cannot update order status");
-    }
-  };
-
   // Setup Socket.IO connection
   useEffect(() => {
     if (!token) return;
-    const newSocket = io(BACKEND_URL, {
-      transports: ["websocket"],
-      auth: { token },
-    });
-    setSocket(newSocket);
+    const socket = io(BACKEND_URL, { transports: ["websocket"], auth: { token } });
 
-    // Listen for new orders
-    newSocket.on("newOrder", (order) => {
-      setOrders((prev) => [order, ...prev]);
+    socket.on("newOrder", (order) => {
+      // Map orderId to id for consistency
+      // Also normalize product fields in items
+      const normalizedOrder = {
+        ...order,
+        id: order.id !== undefined ? order.id : order.orderId,
+        items: Array.isArray(order.items)
+          ? order.items.map((item) => ({
+              ...item,
+              name: item.name || item.product_name,
+              image: item.image || item.product_image,
+            }))
+          : [],
+      };
+      setOrders((prev) => [normalizedOrder, ...prev]);
+      console.log("New order received:", normalizedOrder);
     });
 
-    // Listen for order status updates
-    newSocket.on("orderStatusUpdate", ({ orderId, status }) => {
+    socket.on("orderStatusUpdate", ({ orderId, status }) => {
       setOrders((prev) =>
-        prev.map((order) => (order.id === orderId ? { ...order, status } : order))
+        prev.map((o) =>
+          Number(o.id) === Number(orderId) ? { ...o, status } : o
+        )
       );
     });
 
-    return () => {
-      newSocket.disconnect();
-    };
+    socket.on("connect_error", (err) => console.error("Socket error:", err));
+
+    return () => socket.disconnect();
   }, [BACKEND_URL, token]);
 
   useEffect(() => {
@@ -134,20 +105,59 @@ const Orders = () => {
   if (!orders.length) {
     return (
       <SafeAreaView style={styles.container}>
-        <Text style={[styles.title, { marginTop: 40 }]}>No live orders yet.</Text>
+        <Text style={[styles.title, { marginTop: 40 }]}>No orders yet.</Text>
       </SafeAreaView>
     );
   }
 
+  // Handler for status change from OrderCard
+  const handleStatusChange = async (orderId, newStatus) => {
+    // Ensure orderId is a valid positive integer
+    const numericId = Number(orderId);
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      console.warn("Invalid order ID: ", orderId);
+      Alert.alert("Error", `Invalid order ID: ${orderId}`);
+      return;
+    }
+    setOrders((prev) =>
+      prev.map((o) =>
+        Number(o.id) === numericId ? { ...o, status: newStatus } : o
+      )
+    );
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/orders/${numericId}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        Alert.alert("Error", data.message || "Failed to update status");
+      }
+    } catch (err) {
+      console.error(err);
+      Alert.alert("Error", "Failed to update status");
+    }
+  };
+
+  const renderItem = ({ item }) => (
+    <OrderCard order={item} onStatusChange={handleStatusChange} />
+  );
+
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Shopkeeper Orders</Text>
+      <Text style={styles.title}>My Orders</Text>
       <FlatList
         data={orders}
-  keyExtractor={(item, idx) => (item?.order_id ? item.order_id.toString() : idx.toString())}
-        renderItem={({ item }) => (
-          <OrderCard order={item} onStatusChange={handleStatusChange} />
-        )}
+        keyExtractor={(item, idx) =>
+          (item && item.id !== undefined && item.id !== null)
+            ? item.id.toString()
+            : `order-${idx}`
+        }
+        renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       />
@@ -157,22 +167,9 @@ const Orders = () => {
 
 const getStyles = (isDark) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: isDark ? "#0f172a" : "#f9fafb",
-      paddingTop: 20,
-      paddingHorizontal: 16,
-    },
-    title: {
-      fontSize: 26,
-      fontWeight: "bold",
-      marginBottom: 16,
-      alignSelf: "center",
-      color: isDark ? "#f1f5f9" : "#111827",
-    },
-    listContent: {
-      paddingBottom: 24,
-    },
+    container: { flex: 1, backgroundColor: isDark ? "#0f172a" : "#f9fafb", paddingTop: 20, paddingHorizontal: 16 },
+    title: { fontSize: 26, fontWeight: "bold", marginBottom: 16, alignSelf: "center", color: isDark ? "#f1f5f9" : "#111827" },
+    listContent: { paddingBottom: 24 },
   });
 
-export default Orders;
+export default CustomerOrders;
