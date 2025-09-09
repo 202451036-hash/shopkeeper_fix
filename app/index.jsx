@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   useColorScheme,
   View,
+  Image,
 } from "react-native";
 import './globals.css';
 export default function WelcomeScreen() {
@@ -18,11 +19,11 @@ export default function WelcomeScreen() {
     background: isDark ? '#101014' : '#f8fafc',
     card: isDark ? '#23232a' : '#fff',
     text: isDark ? '#f3f4f6' : '#1e293b',
-    heading: isDark ? '#60a5fa' : '#2563eb',
+    heading: isDark ? '#fff' : '#000',
     border: isDark ? '#27272a' : '#e5e7eb',
     subtext: isDark ? '#a1a1aa' : '#64748b',
     accent: isDark ? '#38bdf8' : '#2563eb',
-    button: isDark ? '#38bdf8' : '#2563eb',
+    button: isDark ? '#fff' : '#000',
     buttonText: isDark ? '#18181b' : '#fff',
     shadow: isDark ? '#000' : '#cbd5e1',
   };
@@ -30,19 +31,22 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: width * 0.06 }}>
+               <View style={{ alignItems: 'center', marginTop: width * 0.10, marginBottom: 8 }}>
+          <Image
+            source={isDark ? require("../assets/images/icon.png") : require("../assets/images/light_icon.png")}
+            style={{ width: width * 0.32, height: width * 0.32, resizeMode: 'contain', marginBottom: 8, borderRadius: 50 }}
+          />
+        </View>
+
         {/* Logo / Hero Title */}
         <Text style={{
-          width: width * 0.7,
-          height: width * 0.7,
-          marginBottom: 8,
-          marginTop: width * 0.12,
           color: colors.heading,
           fontSize: width * 0.13,
           fontWeight: 'bold',
           textAlign: 'center',
           letterSpacing: -1,
         }}>
-          NexKirana 
+          ShopKeeper
         </Text>
 
         {/* CTA Buttons */}
@@ -89,7 +93,7 @@ export default function WelcomeScreen() {
         </View>
 
         {/* Footer */}
-        <Text style={{ color: colors.subtext, fontSize: width * 0.035, marginTop: width * 0.08, textAlign: 'center', letterSpacing: 0.2 }}>
+        <Text style={{ color: colors.subtext, fontSize: width * 0.035, marginTop: width * 0.12, textAlign: 'center', letterSpacing: 0.2 }}>
           © {new Date().getFullYear()} NexKirana. All rights reserved.
         </Text>
       </View>
