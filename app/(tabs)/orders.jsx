@@ -45,7 +45,41 @@ const CustomerOrders = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      if (data.success) setOrders(data.orders);
+      if (data.success) {
+        // Normalize each order to ensure it has a valid id and customer fields
+        const normalizedOrders = Array.isArray(data.orders)
+          ? data.orders.map((order) => {
+              let fallbackId = null;
+              if (order.id !== undefined && order.id !== null) {
+                fallbackId = order.id;
+              } else if (order.orderId !== undefined && order.orderId !== null) {
+                fallbackId = order.orderId;
+              } else if (order.order_id !== undefined && order.order_id !== null) {
+                fallbackId = order.order_id;
+              } else {
+                fallbackId = `tmp-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+              }
+              return {
+                ...order,
+                id: fallbackId,
+                customer: {
+                  ...order.customer,
+                  address: order.customer?.address || order.address,
+                  phone: order.customer?.phone || order.phone,
+                  name: order.customer?.name || order.customer_name,
+                },
+                items: Array.isArray(order.items)
+                  ? order.items.map((item) => ({
+                      ...item,
+                      name: item.name || item.product_name,
+                      image: item.image || item.product_image,
+                    }))
+                  : [],
+              };
+            })
+          : [];
+        setOrders(normalizedOrders);
+      }
     } catch (err) {
       console.error(err);
       Alert.alert("Error", "Cannot fetch orders from server.");
@@ -60,11 +94,27 @@ const CustomerOrders = () => {
     const socket = io(BACKEND_URL, { transports: ["websocket"], auth: { token } });
 
     socket.on("newOrder", (order) => {
-      // Map orderId to id for consistency
-      // Also normalize product fields in items
+      // Generate a fallback unique id if both id and orderId are missing
+      let fallbackId = null;
+      if (order.id !== undefined && order.id !== null) {
+        fallbackId = order.id;
+      } else if (order.orderId !== undefined && order.orderId !== null) {
+        fallbackId = order.orderId;
+      } else if (order.order_id !== undefined && order.order_id !== null) {
+        fallbackId = order.order_id;
+      } else {
+        // Use timestamp + random for uniqueness
+        fallbackId = `tmp-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+      }
       const normalizedOrder = {
         ...order,
-        id: order.id !== undefined ? order.id : order.orderId,
+        id: fallbackId,
+        customer: {
+          ...order.customer,
+          address: order.customer?.address || order.address,
+          phone: order.customer?.phone || order.phone,
+          name: order.customer?.name || order.customer_name,
+        },
         items: Array.isArray(order.items)
           ? order.items.map((item) => ({
               ...item,

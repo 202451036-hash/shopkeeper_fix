@@ -40,8 +40,8 @@ export default function SignInScreen() {
     shadow: isDark ? '#000' : '#cbd5e1',
   };
   const BACKEND_URL =
-    Constants.expoConfig.extra.BACKEND_URL ||
-    process.env.BACKEND_URL 
+    Constants.expoConfig.extra.BACKEND_URL
+    
 
   const handleSignIn = async () => {
     if (!email || !password) {
@@ -58,12 +58,12 @@ export default function SignInScreen() {
        });
 
       const data = await response.json();
-      if (email === "test@test.com" && password === "1234") {
-        await AsyncStorage.setItem("token", "FAKE_TOKEN_123");
-        Alert.alert("Success", "Mock login successful!");
-        router.replace("/(tabs)/orders");
-        return;
-      }
+      // if (email === "test@test.com" && password === "1234") {
+      //   await AsyncStorage.setItem("token", "FAKE_TOKEN_123");
+      //   Alert.alert("Success", "Mock login successful!");
+      //   router.replace("/(tabs)/orders");
+      //   return;
+      // }
 
         if (response.ok) {
           Alert.alert("Success", "Login successful!");

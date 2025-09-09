@@ -58,33 +58,6 @@ export default function TabLayout() {
           ),
         }}
       />
-      {/* <Tabs.Screen
-        name="products"
-        options={{
-          title: "Products",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="pricetags" size={size} color={color} />
-          ),
-        }}
-      /> */}
-      {/* <Tabs.Screen
-        name="reports"
-        options={{
-          title: "Reports",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bar-chart" size={size} color={color} />
-          ),
-        }}
-      /> */}
-      {/* <Tabs.Screen
-        name="feedback"
-        options={{
-          title: "Feedback",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles" size={size} color={color} />
-          ),
-        }}
-      /> */}
       <Tabs.Screen
         name="notifications"
         options={{
