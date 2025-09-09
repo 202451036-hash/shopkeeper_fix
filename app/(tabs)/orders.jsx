@@ -218,8 +218,8 @@ const CustomerOrders = () => {
 
 const getStyles = (isDark) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: isDark ? "#0f172a" : "#f9fafb", paddingTop: 20, paddingHorizontal: 16 },
-    title: { fontSize: 26, fontWeight: "bold", marginBottom: 16, alignSelf: "center", color: isDark ? "#f1f5f9" : "#111827" },
+    container: { flex: 1, backgroundColor: isDark ? "#0a0a0a" : "#fff", paddingTop: 20, paddingHorizontal: 16 },
+    title: { fontSize: 26, fontWeight: "bold", marginBottom: 16, alignSelf: "center", color: isDark ? "#fff" : "#000" },
     listContent: { paddingBottom: 24 },
   });
 
