@@ -40,12 +40,10 @@ const OrderCard = ({ order, onStatusChange }) => {
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.customer}>
-              {typeof order.customer_name === "object"
-                ? order.customer_name?.name
-                : order.customer_name || (typeof order.customer === "object" ? order.customer?.name : order.customer)}
+              {order.customer?.name || order.customer_name || (typeof order.customer === "object" ? order.customer?.name : order.customer)}
             </Text>
-            {(order.customer_phone || order.phone) && (
-              <Text style={styles.phone}>+91{order.customer_phone || order.phone}</Text>
+            {(order.customer?.phone || order.customer_phone || order.phone) && (
+              <Text style={styles.phone}>+91{order.customer?.phone || order.customer_phone || order.phone}</Text>
             )}
           </View>
           <Text style={styles.date}>
@@ -53,7 +51,7 @@ const OrderCard = ({ order, onStatusChange }) => {
           </Text>
         </View>
 
-        <Text style={styles.address}>{order.delivery_address || order.address}</Text>
+  <Text style={styles.address}>{order.customer?.address || order.delivery_address || order.address}</Text>
 
         <Text style={styles.total}>
           Total: <Text style={styles.totalAmount}>₹{order.total_amount || order.total}</Text>
