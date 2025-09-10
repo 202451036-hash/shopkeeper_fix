@@ -88,7 +88,7 @@ const OrderCard = ({ order, onStatusChange }) => {
                 backgroundColor: statusColors[status] || (isDark ? "#334155" : "#9ca3af"),
                 color: isDark ? "#fff" : "#1e293b",
                 borderColor: isDark ? "#fbbf24" : statusColors[status] || "#9ca3af",
-                borderWidth: 1,
+      
               },
             ]}
           >

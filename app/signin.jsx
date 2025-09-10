@@ -33,7 +33,7 @@ export default function SignInScreen() {
     placeholder: isDark ? "#e3e4e6" : "#272829",
     subtext: isDark ? "#a1a1aa" : "#64748b",
     accent: isDark ? "#fff" : "#000",
-    button: isDark ? "#fff" : "#000",
+    button: isDark ? "#00A6CB" : "#000",
     buttonText: isDark ? "#18181b" : "#fff",
     footer: isDark ? "#18181b" : "#f1f5f9",
     shadow: isDark ? "#000" : "#cbd5e1",

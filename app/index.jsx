@@ -23,7 +23,7 @@ export default function WelcomeScreen() {
     border: isDark ? '#27272a' : '#e5e7eb',
     subtext: isDark ? '#a1a1aa' : '#64748b',
     accent: isDark ? '#38bdf8' : '#2563eb',
-    button: isDark ? '#fff' : '#000',
+    button: isDark ? '#00A6CB' : '#000',
     buttonText: isDark ? '#18181b' : '#fff',
     shadow: isDark ? '#000' : '#cbd5e1',
   };
