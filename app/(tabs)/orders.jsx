@@ -5,12 +5,13 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   useColorScheme,
 } from "react-native";
 import { io } from "socket.io-client";
+import { SafeAreaView } from "react-native-safe-area-context";
+
 import OrderCard from "../components/orderscard";
 
 const CustomerOrders = () => {

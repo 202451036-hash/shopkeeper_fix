@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import {
   Alert,
   Dimensions,
-  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
@@ -12,8 +11,12 @@ import {
   View,
   useColorScheme,
 } from "react-native";
+import * as SecureStore from "expo-secure-store";
+
 
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from "react-native-safe-area-context";
+
 
 export default function SignUp() {
   const { width } = Dimensions.get("window");
@@ -71,6 +74,7 @@ export default function SignUp() {
       // console.log(response);
       const data = await response.json();
       if (response.ok) {
+        await SecureStore.setItemAsync("userToken", String(data.token));
         Alert.alert("Success", "Account created!");
         // alert("Account created!");
         console.log("User:", data);

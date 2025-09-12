@@ -1,6 +1,8 @@
 
 import { router } from "expo-router";
-import React from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import React,{useEffect} from "react";
 import {
   Dimensions,
   SafeAreaView,
@@ -28,12 +30,24 @@ export default function WelcomeScreen() {
     shadow: isDark ? '#000' : '#cbd5e1',
   };
 
+
+    // Auto-redirect if already logged in
+  useEffect(() => {
+    (async () => {
+      const token = await AsyncStorage.getItem("token");
+      if (token) {
+        router.replace("/(tabs)/orders");
+      }
+    })();
+  }, []);
+
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: width * 0.06 }}>
                <View style={{ alignItems: 'center', marginTop: width * 0.10, marginBottom: 8 }}>
           <Image
-            source={isDark ? require("../assets/images/icon.png") : require("../assets/images/light_icon.png")}
+            source={isDark ? require("../assets/images/icon.png") : require("../assets/images/lighticon.png")}
             style={{ width: width * 0.32, height: width * 0.32, resizeMode: 'contain', marginBottom: 8, borderRadius: 50 }}
           />
         </View>

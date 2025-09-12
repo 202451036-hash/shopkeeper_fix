@@ -1,5 +1,6 @@
 import React from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, View, useColorScheme } from "react-native";
+import {  ScrollView, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 // Summary Card Component
 const SummaryCard = ({ title, value, color, theme }) => {

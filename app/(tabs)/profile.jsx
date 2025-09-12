@@ -8,13 +8,15 @@ import {
   Alert,
   Dimensions,
   Image,
-  SafeAreaView,
   Text,
   TextInput,
   TouchableOpacity,
   useColorScheme,
   View,
 } from "react-native";
+
+import { SafeAreaView } from "react-native-safe-area-context";
+
 
 const Profile = () => {
   const { width } = Dimensions.get("window");

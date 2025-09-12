@@ -2,6 +2,7 @@ import { Picker } from "@react-native-picker/picker";
 import React, { useState } from "react";
 import { ActivityIndicator, Image, Platform, StyleSheet, Text, View, useColorScheme } from "react-native";
 
+
 const statusColors = {
   Pending: "#fbbf24",
   Processing: "#3b82f6",

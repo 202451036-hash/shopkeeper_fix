@@ -14,7 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#18181b"
       },
       "edgeToEdgeEnabled": true
     },
@@ -28,22 +28,23 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/light_icon.png",
+          "image": "./assets/images/lighticon.png",
           "dark": {
             "image": "./assets/images/icon.png",
             "backgroundColor": "#000000"
           },
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#18181b"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
-      "BACKEND_URL": "http://10.60.26.149:5000"
+      "BACKEND_URL": "https://nexbackend-jyg5.onrender.com"
     }
   }
 }

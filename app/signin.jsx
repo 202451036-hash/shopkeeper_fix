@@ -2,11 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useState } from "react";  t
 import {
   Alert,
   Dimensions,
-  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
@@ -14,6 +13,9 @@ import {
   View,
   useColorScheme,
 } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import { SafeAreaView } from "react-native-safe-area-context";
+ 
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -61,10 +63,12 @@ export default function SignInScreen() {
         Alert.alert("Success", "Login successful!");
         console.log("User:", data);
 
-        await AsyncStorage.setItem("token", data.token);
+        await AsyncStorage.setItem("token", String(data.token));
         if (data.user && data.user.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
         }
+                await SecureStore.setItemAsync("userToken", String(data.token));
+
 
         router.replace("/(tabs)/orders");
       } else {
