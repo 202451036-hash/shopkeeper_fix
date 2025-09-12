@@ -16,7 +16,8 @@
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#18181b"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.frontedninjas.shopkeeper"
     },
     "web": {
       "bundler": "metro",
@@ -44,7 +45,11 @@
       "typedRoutes": true
     },
     "extra": {
-      "BACKEND_URL": "https://nexbackend-jyg5.onrender.com"
+      "BACKEND_URL": "https://nexbackend-jyg5.onrender.com",
+      "router": {},
+      "eas": {
+        "projectId": "38c68139-a715-4c3a-a15b-0f2b42643ec1"
+      }
     }
   }
 }
