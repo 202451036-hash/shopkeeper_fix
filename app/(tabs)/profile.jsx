@@ -17,7 +17,6 @@ import {
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
-
 const Profile = () => {
   const { width } = Dimensions.get("window");
   const router = useRouter();
@@ -89,11 +88,14 @@ const Profile = () => {
         });
       }
 
-      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/profile/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "multipart/form-data" },
-        body: formData,
-      });
+      const res = await fetch(
+        `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "multipart/form-data" },
+          body: formData,
+        }
+      );
 
       if (!res.ok) throw new Error("Failed to update profile");
       Alert.alert("Success", "Profile updated successfully!");
@@ -115,7 +117,9 @@ const Profile = () => {
           return;
         }
 
-        const res = await fetch(`${BACKEND_URL}/api/shopkeeper/profile/${userId}`);
+        const res = await fetch(
+          `${BACKEND_URL}/api/shopkeeper/profile/${userId}`
+        );
         if (!res.ok) throw new Error("Failed to fetch profile");
 
         const data = await res.json();
