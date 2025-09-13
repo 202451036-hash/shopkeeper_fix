@@ -4,10 +4,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect, useState } from "react";
-
-
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 export default function TabLayout() {  
     const [loading, setLoading] = useState(true);
+    const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -25,10 +25,6 @@ export default function TabLayout() {
   if (loading) return null; 
   const tabBarActiveTintColor = isDark ? "#fff" : "#222";
   const tabBarInactiveTintColor = isDark ? "#aaa" : "#888";
-  const tabBarStyle = {
-    backgroundColor: isDark ? "#18181b" : "#fff",
-    borderTopColor: isDark ? "#27272a" : "#e5e7eb",
-  };
 
 
   return (
@@ -37,7 +33,12 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor,
         tabBarInactiveTintColor,
-        tabBarStyle,
+        tabBarStyle: {
+          backgroundColor: isDark ? "#18181b" : "#fff",
+          borderTopColor: isDark ? "#27272a" : "#e5e7eb",
+          height: 55 + insets.bottom, // ✅ adjusts for notch/small screen
+          paddingBottom: insets.bottom || 6, // ✅ safe padding
+        },
       }}
     >
       <Tabs.Screen
