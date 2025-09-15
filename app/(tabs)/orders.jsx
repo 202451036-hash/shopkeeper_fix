@@ -9,8 +9,8 @@ import {
   Text,
   useColorScheme,
 } from "react-native";
-import { io } from "socket.io-client";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { io } from "socket.io-client";
 
 import OrderCard from "../components/orderscard";
 
@@ -145,6 +145,14 @@ const CustomerOrders = () => {
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
+
+  if (!token) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={[styles.title, { marginTop: 40, color: 'red' }]}>You are not logged in. Please sign in to view your orders.</Text>
+      </SafeAreaView>
+    );
+  }
 
   if (loading) {
     return (
