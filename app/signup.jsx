@@ -50,24 +50,53 @@ export default function SignUp() {
   const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
   // Fetch user's location on mount
-  useEffect(() => {
-    (async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted") {
-          Alert.alert("Permission denied", "Location permission is required");
-          return;
-        }
-        const loc = await Location.getCurrentPositionAsync({});
-        setLocation({
-          latitude: loc.coords.latitude,
-          longitude: loc.coords.longitude,
-        });
-      } catch (error) {
-        console.error("Location error:", error);
+  // useEffect(() => {
+  //   (async () => {
+  //     try {
+  //       const { status } = await Location.requestForegroundPermissionsAsync();
+  //       if (status !== "granted") {
+  //         Alert.alert("Permission denied", "Location permission is required");
+  //         return;
+  //       }
+  //       const loc = await Location.getCurrentPositionAsync({});
+  //       setLocation({
+  //         latitude: loc.coords.latitude,
+  //         longitude: loc.coords.longitude,
+  //       });
+  //     } catch (error) {
+  //       console.error("Location error:", error);
+  //     }
+  //   })();
+  // }, []);
+// Inside your useEffect for fetching location
+useEffect(() => {
+  (async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission denied", "Location permission is required");
+        return;
       }
-    })();
-  }, []);
+
+      const loc = await Location.getCurrentPositionAsync({});
+      const { latitude, longitude } = loc.coords;
+
+      // Reverse geocode to get human-readable address
+      const geocode = await Location.reverseGeocodeAsync({ latitude, longitude });
+      let humanAddress = "";
+      if (geocode.length > 0) {
+        const place = geocode[0];
+        humanAddress = `${place.name || ""} ${place.street || ""}, ${place.city || ""}, ${place.region || ""}, ${place.postalCode || ""}, ${place.country || ""}`;
+      }
+
+      setLocation({ latitude, longitude });
+      setAddress(humanAddress); // Set the address field automatically
+    } catch (error) {
+      console.error("Location error:", error);
+      Alert.alert("Error", "Unable to fetch location");
+    }
+  })();
+}, []);
 
   const handleSignUp = async () => {
     if (!name || !email || !phone || !shopName || !address || !password) {
