@@ -176,30 +176,46 @@ export default function ProductCustomize() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ paddingHorizontal: width < 500 ? 12 : 32, paddingTop: 16, paddingBottom: 8 }}>
-        <View style={{ flexDirection: 'row', marginBottom: 12, borderRadius: 12, backgroundColor: colors.card, overflow: 'hidden', alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', marginBottom: 16, alignSelf: 'center', backgroundColor: 'transparent', borderRadius: 16, overflow: 'visible' }}>
           <TouchableOpacity
             onPress={() => setActiveTab('all')}
             style={{
               flex: 1,
-              paddingVertical: width < 500 ? 10 : 14,
+              paddingVertical: width < 500 ? 12 : 16,
               backgroundColor: activeTab === 'all' ? colors.button : colors.card,
               alignItems: 'center',
-              borderRightWidth: 1,
-              borderRightColor: colors.border,
+              borderTopLeftRadius: 16,
+              borderBottomLeftRadius: 16,
+              borderWidth: 1.5,
+              borderColor: activeTab === 'all' ? colors.button : colors.border,
+              marginRight: -1.5,
+              shadowColor: activeTab === 'all' ? colors.shadow : 'transparent',
+              shadowOpacity: activeTab === 'all' ? 0.12 : 0,
+              shadowRadius: activeTab === 'all' ? 6 : 0,
+              elevation: activeTab === 'all' ? 2 : 0,
             }}
           >
-            <Text style={{ color: activeTab === 'all' ? colors.buttonText : colors.text, fontWeight: '700', fontSize: width < 500 ? 15 : 17 }}>All Products</Text>
+            <Text style={{ color: activeTab === 'all' ? colors.buttonText : colors.text, fontWeight: '700', fontSize: width < 500 ? 16 : 18 }}>All Products</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setActiveTab('my')}
             style={{
               flex: 1,
-              paddingVertical: width < 500 ? 10 : 14,
+              paddingVertical: width < 500 ? 12 : 16,
               backgroundColor: activeTab === 'my' ? colors.button : colors.card,
               alignItems: 'center',
+              borderTopRightRadius: 16,
+              borderBottomRightRadius: 16,
+              borderWidth: 1.5,
+              borderColor: activeTab === 'my' ? colors.button : colors.border,
+              marginLeft: -1.5,
+              shadowColor: activeTab === 'my' ? colors.shadow : 'transparent',
+              shadowOpacity: activeTab === 'my' ? 0.12 : 0,
+              shadowRadius: activeTab === 'my' ? 6 : 0,
+              elevation: activeTab === 'my' ? 2 : 0,
             }}
           >
-            <Text style={{ color: activeTab === 'my' ? colors.buttonText : colors.text, fontWeight: '700', fontSize: width < 500 ? 15 : 17 }}>My Products</Text>
+            <Text style={{ color: activeTab === 'my' ? colors.buttonText : colors.text, fontWeight: '700', fontSize: width < 500 ? 16 : 18 }}>My Products</Text>
           </TouchableOpacity>
         </View>
         <TextInput
