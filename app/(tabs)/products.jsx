@@ -1,6 +1,7 @@
+// SecureStore import removed, now using AsyncStorage only
+// import * as SecureStore from "expo-secure-store"; // No longer used
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
-import * as SecureStore from "expo-secure-store";
-import { jwtDecode } from "jwt-decode";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,18 +19,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
 export default function ProductCustomize() {
+  const [activeTab, setActiveTab] = useState('all'); // 'all' or 'my'
+  const { width } = require('react-native').Dimensions.get('window');
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
 
-  // Colors...
   const colors = {
-    background: isDark ? '#1c1c1e' : '#ffffff',
-    text: isDark ? '#ffffff' : '#000000',
-    subtext: isDark ? '#8e8e93' : '#6e6e73',
-    accent: '#007aff',
+    background: isDark ? '#18181b' : '#f8fafc',
+    card: isDark ? '#23232a' : '#fff',
+    text: isDark ? '#fff' : '#1e293b',
+    subtext: isDark ? '#a1a1aa' : '#64748b',
+    accent: isDark ? '#00A6CB' : '#007aff',
     placeholder: isDark ? '#48484a' : '#c7c7cc',
     border: isDark ? '#38383a' : '#d1d1d6',
-    buttonText: '#ffffff'
+    button: isDark ? '#00A6CB' : '#007aff',
+    buttonText: isDark ? '#18181b' : '#fff',
+    shadow: isDark ? '#000' : '#cbd5e1',
   };
 
   const [loading, setLoading] = useState(true);
@@ -42,14 +47,22 @@ export default function ProductCustomize() {
   const [prices, setPrices] = useState({});
   const [stocks, setStocks] = useState({});
 
-  // Load shopkeeper ID from token
+  // Load token and shopId from AsyncStorage
   useEffect(() => {
     async function loadAuth() {
-      const savedToken = await SecureStore.getItemAsync("token");
-      if (savedToken) {
-        setToken(savedToken);
-        const decoded = jwtDecode(savedToken);
-        setShopId(decoded.id);
+      try {
+        const savedToken = await AsyncStorage.getItem("token");
+        let savedShopId = await AsyncStorage.getItem("shopId");
+        if (!savedShopId) {
+          // fallback to userId for compatibility
+          savedShopId = await AsyncStorage.getItem("userId");
+        }
+        if (savedToken && savedShopId) {
+          setToken(savedToken);
+          setShopId(Number(savedShopId));
+        }
+      } catch (err) {
+        console.error("Failed to load token/shopId from AsyncStorage:", err);
       }
     }
     loadAuth();
@@ -58,31 +71,18 @@ export default function ProductCustomize() {
   // Fetch products
   useEffect(() => {
     if (!shopId || !token) return;
+
     async function fetchData() {
       try {
+        // Fetch global products
         const res1 = await fetch(`${BACKEND_URL}/api/shopkeeper/shop-products`);
-        let data1;
-        let text1 = await res1.text();
-        try {
-          data1 = JSON.parse(text1);
-        } catch (_e) {
-          Alert.alert("Error", "Shop products API did not return JSON. Raw response: " + text1);
-          throw new Error(text1);
-        }
-        console.log("Fetched shop products:", data1);
+        const data1 = await res1.json();
 
-        const res2 = await fetch(
-          `${BACKEND_URL}/api/shopkeeper/shops/${shopId}/products`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        let data2;
-        let text2 = await res2.text();
-        try {
-          data2 = JSON.parse(text2);
-        } catch (_e) {
-          Alert.alert("Error", "Shop custom products API did not return JSON. Raw response: " + text2);
-          throw new Error(text2);
-        }
+        // Fetch shop-specific products
+        const res2 = await fetch(`${BACKEND_URL}/api/shopkeeper/shops/${shopId}/products`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data2 = await res2.json();
 
         const spMap = {};
         data2.products?.forEach((p) => {
@@ -93,17 +93,24 @@ export default function ProductCustomize() {
         setShopProducts(spMap);
       } catch (err) {
         Alert.alert("Error", "Failed to load products: " + (err.message || err));
-        console.error("Failed to fetch products:", err);
+        console.error("Fetch products error:", err);
       } finally {
         setLoading(false);
       }
     }
+
     fetchData();
   }, [shopId, token]);
 
   const filtered = useMemo(
-    () => masterProducts.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())),
-    [search, masterProducts]
+    () => {
+      let products = masterProducts.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+      if (activeTab === 'my') {
+        products = products.filter((p) => shopProducts[p.id]);
+      }
+      return products;
+    },
+    [search, masterProducts, activeTab, shopProducts]
   );
 
   async function saveProduct(productId, price, stock) {
@@ -111,26 +118,55 @@ export default function ProductCustomize() {
       const res = await fetch(`${BACKEND_URL}/api/shopkeeper/shop-products`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ product_id: productId, price, stock }), // shop_id is not needed, backend gets it from token
+        body: JSON.stringify({ product_id: productId, price, stock }),
       });
-      let text = await res.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (_e) {
-        Alert.alert("Error", "Product save API did not return JSON. Raw response: " + text);
-        throw new Error(text);
+      const data = await res.json();
+      if (data.success) {
+        Alert.alert("Success", "Product saved successfully!");
+      } else {
+        Alert.alert("Failed", data.message || "Could not save product");
       }
-      if (data.success) Alert.alert("Success", "Product saved successfully!");
-      else Alert.alert("Failed", data.message || "Could not save product");
     } catch (err) {
       Alert.alert("Error", "Something went wrong: " + (err.message || err));
+      console.error("Product save error:", err);
     }
   }
 
-  if (loading || !shopId) {
+  if (!token || !shopId) {
+    console.log("DEBUG: Not logged in - token:", token, "shopId:", shopId);
     return (
-      <SafeAreaView style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.background }}>
+      <SafeAreaView
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: colors.background,
+          padding: 32,
+        }}
+      >
+        <Text style={{ fontSize: 48, marginBottom: 16, color: colors.accent }}>🔒</Text>
+        <Text style={{ color: colors.subtext, fontSize: 20, textAlign: "center", marginBottom: 16 }}>
+          You are not logged in. Please sign in to view products.
+        </Text>
+        <TouchableOpacity
+          onPress={() => { console.log('DEBUG: Sign In button pressed'); /* TODO: navigation to sign-in screen if available */ }}
+          style={{ backgroundColor: colors.accent, paddingVertical: 12, paddingHorizontal: 32, borderRadius: 8 }}
+        >
+          <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: 16 }}>Sign In</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+  if (loading) {
+    return (
+      <SafeAreaView
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: colors.background,
+        }}
+      >
         <ActivityIndicator size="large" color={colors.accent} />
         <Text style={{ marginTop: 12, color: colors.subtext }}>Loading products...</Text>
       </SafeAreaView>
@@ -139,53 +175,160 @@ export default function ProductCustomize() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <TextInput
-        placeholder="Search products..."
-        placeholderTextColor={colors.placeholder}
-        value={search}
-        onChangeText={setSearch}
-        style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: colors.border, color: colors.text }}
-      />
+      <View style={{ paddingHorizontal: width < 500 ? 12 : 32, paddingTop: 16, paddingBottom: 8 }}>
+        <View style={{ flexDirection: 'row', marginBottom: 12, borderRadius: 12, backgroundColor: colors.card, overflow: 'hidden', alignSelf: 'center' }}>
+          <TouchableOpacity
+            onPress={() => setActiveTab('all')}
+            style={{
+              flex: 1,
+              paddingVertical: width < 500 ? 10 : 14,
+              backgroundColor: activeTab === 'all' ? colors.button : colors.card,
+              alignItems: 'center',
+              borderRightWidth: 1,
+              borderRightColor: colors.border,
+            }}
+          >
+            <Text style={{ color: activeTab === 'all' ? colors.buttonText : colors.text, fontWeight: '700', fontSize: width < 500 ? 15 : 17 }}>All Products</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setActiveTab('my')}
+            style={{
+              flex: 1,
+              paddingVertical: width < 500 ? 10 : 14,
+              backgroundColor: activeTab === 'my' ? colors.button : colors.card,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: activeTab === 'my' ? colors.buttonText : colors.text, fontWeight: '700', fontSize: width < 500 ? 15 : 17 }}>My Products</Text>
+          </TouchableOpacity>
+        </View>
+        <TextInput
+          placeholder="Search products..."
+          placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
+          value={search}
+          onChangeText={setSearch}
+          style={{
+            padding: width < 500 ? 12 : 18,
+            borderRadius: 16,
+            borderWidth: 1.5,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+            color: colors.text,
+            fontSize: width < 500 ? 16 : 18,
+            marginBottom: 18,
+            shadowColor: colors.shadow,
+            shadowOpacity: 0.08,
+            shadowRadius: 6,
+            elevation: 2,
+          }}
+        />
+      </View>
 
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id.toString()}
+        extraData={{ prices, stocks }}
+        contentContainerStyle={{ paddingHorizontal: width < 500 ? 8 : 32, paddingBottom: 24 }}
         renderItem={({ item }) => {
           const custom = shopProducts[item.id] || {};
           const price = prices[item.id] ?? custom.price ?? "";
           const stock = stocks[item.id] ?? custom.stock ?? "";
-
+          const isSavedByShopkeeper = !!shopProducts[item.id];
           return (
-            <View style={{ flexDirection: 'row', padding: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Image source={{ uri: item.image }} style={{ width: 60, height: 60, borderRadius: 8, marginRight: 12 }} />
+            <View
+              style={{
+                flexDirection: width < 500 ? "column" : "row",
+                alignItems: width < 500 ? "flex-start" : "center",
+                backgroundColor: colors.card,
+                borderRadius: 18,
+                marginBottom: 18,
+                padding: width < 500 ? 12 : 20,
+                shadowColor: colors.shadow,
+                shadowOpacity: 0.09,
+                shadowRadius: 8,
+                elevation: 3,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Image
+                source={{ uri: item.image }}
+                style={{ width: width < 500 ? 56 : 80, height: width < 500 ? 56 : 80, borderRadius: 12, marginRight: width < 500 ? 0 : 18, marginBottom: width < 500 ? 10 : 0 }}
+              />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: "600", fontSize: 16, color: colors.text }}>{item.name}</Text>
-                <Text style={{ fontSize: 13, color: colors.subtext }}>{item.category}</Text>
+                <Text style={{ fontWeight: "700", fontSize: width < 500 ? 17 : 20, color: colors.text, marginBottom: 2 }}>{item.name}</Text>
+                <Text style={{ fontSize: width < 500 ? 13 : 15, color: colors.subtext, marginBottom: 8 }}>{item.category}</Text>
 
-                <View style={{ flexDirection: "row", marginTop: 8 }}>
+                {isSavedByShopkeeper && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14, marginRight: 6 }}>✔ Saved for your shop</Text>
+                  </View>
+                )}
+
+                <View style={{ flexDirection: "row", gap: 10, marginBottom: 8 }}>
                   <TextInput
                     placeholder="Price"
-                    value={price.toString()}
-                    onChangeText={(text) => setPrices({ ...prices, [item.id]: text })}
+                    placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
+                    value={String(price)}
+                    onChangeText={(text) => setPrices((prev) => ({ ...prev, [item.id]: text }))}
                     keyboardType="numeric"
-                    style={{ flex: 1, marginRight: 8, padding: 8, borderWidth: 1, borderRadius: 4, borderColor: colors.border }}
+                    style={{
+                      flex: 1,
+                      padding: width < 500 ? 8 : 12,
+                      borderWidth: 1,
+                      borderRadius: 8,
+                      borderColor: colors.border,
+                      backgroundColor: colors.background,
+                      color: colors.text,
+                      fontSize: width < 500 ? 15 : 17,
+                      marginRight: 8,
+                    }}
                   />
                   <TextInput
                     placeholder="Stock"
-                    value={stock.toString()}
-                    onChangeText={(text) => setStocks({ ...stocks, [item.id]: text })}
+                    placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
+                    value={String(stock)}
+                    onChangeText={(text) => setStocks((prev) => ({ ...prev, [item.id]: text }))}
                     keyboardType="numeric"
-                    style={{ flex: 1, padding: 8, borderWidth: 1, borderRadius: 4, borderColor: colors.border }}
+                    style={{
+                      flex: 1,
+                      padding: width < 500 ? 8 : 12,
+                      borderWidth: 1,
+                      borderRadius: 8,
+                      borderColor: colors.border,
+                      backgroundColor: colors.background,
+                      color: colors.text,
+                      fontSize: width < 500 ? 15 : 17,
+                    }}
                   />
                 </View>
 
-                <TouchableOpacity onPress={() => saveProduct(item.id, price, stock)} style={{ backgroundColor: colors.accent, padding: 8, borderRadius: 4, marginTop: 8, alignItems: 'center' }}>
-                  <Text style={{ color: colors.buttonText, fontWeight: "700" }}>Save</Text>
+                <TouchableOpacity
+                  onPress={() => saveProduct(item.id, price, stock)}
+                  style={{
+                    backgroundColor: colors.button,
+                    paddingVertical: width < 500 ? 10 : 14,
+                    borderRadius: 10,
+                    marginTop: 2,
+                    alignItems: "center",
+                    shadowColor: colors.shadow,
+                    shadowOpacity: 0.12,
+                    shadowRadius: 6,
+                    elevation: 2,
+                    width:350 ,
+                  }}
+                >
+                  <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: width < 500 ? 15 : 17 }}>Save</Text>
                 </TouchableOpacity>
               </View>
             </View>
           );
         }}
+        ListEmptyComponent={
+          <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32 }}>
+            <Text style={{ color: colors.subtext }}>No products found.</Text>
+          </View>
+        }
       />
     </SafeAreaView>
   );
