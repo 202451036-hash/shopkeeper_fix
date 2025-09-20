@@ -52,17 +52,13 @@ export default function ProductCustomize() {
     async function loadAuth() {
       try {
         const savedToken = await AsyncStorage.getItem("token");
-        let savedShopId = await AsyncStorage.getItem("shopId");
-        if (!savedShopId) {
-          // fallback to userId for compatibility
-          savedShopId = await AsyncStorage.getItem("userId");
-        }
-        if (savedToken && savedShopId) {
+        const savedUserId = await AsyncStorage.getItem("userId");
+        if (savedToken && savedUserId) {
           setToken(savedToken);
-          setShopId(Number(savedShopId));
+          setShopId(Number(savedUserId));
         }
       } catch (err) {
-        console.error("Failed to load token/shopId from AsyncStorage:", err);
+        console.error("Failed to load token/userId from AsyncStorage:", err);
       }
     }
     loadAuth();
