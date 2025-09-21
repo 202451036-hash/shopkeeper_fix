@@ -4,16 +4,15 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
-  Dimensions,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useColorScheme,
+    Alert,
+    Dimensions,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+    useColorScheme,
 } from "react-native";
-// import * as SecureStore from "expo-secure-store"; // No longer used
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignInScreen() {

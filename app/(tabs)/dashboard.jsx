@@ -29,7 +29,7 @@ const SummaryCard = ({ title, value, color, theme }) => {
   );
 };
 
-export default function Dashboard({ navigation }) {
+export default function Dashboard() {
   const theme = useColorScheme();
   const isDark = theme === "dark";
 
@@ -68,8 +68,6 @@ export default function Dashboard({ navigation }) {
       if (res.status === 401) {
         setError("Session expired or invalid token. Please sign in again.");
         setLoading(false);
-        // Optional: redirect to login
-        // navigation.replace("Login");
         return;
       }
 

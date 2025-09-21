@@ -1,16 +1,16 @@
 
-import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 
-import React,{useEffect} from "react";
+import React, { useEffect } from "react";
 import {
-  Dimensions,
-  SafeAreaView,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-  Image,
+    Dimensions,
+    Image,
+    SafeAreaView,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    View,
 } from "react-native";
 import './globals.css';
 export default function WelcomeScreen() {

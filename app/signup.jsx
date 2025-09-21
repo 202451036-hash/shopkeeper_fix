@@ -1,7 +1,9 @@
+import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Location from "expo-location";
 import { router } from "expo-router";
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Dimensions,
@@ -12,8 +14,6 @@ import {
   View,
   useColorScheme,
 } from "react-native";
-import * as SecureStore from "expo-secure-store";
-import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignUp() {
@@ -50,31 +50,30 @@ export default function SignUp() {
   const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
   // Fetch user's location on mount
-  // useEffect(() => {
-  //   (async () => {
-  //     try {
-  //       const { status } = await Location.requestForegroundPermissionsAsync();
-  //       if (status !== "granted") {
-  //         Alert.alert("Permission denied", "Location permission is required");
-  //         return;
-  //       }
-  //       const loc = await Location.getCurrentPositionAsync({});
-  //       setLocation({
-  //         latitude: loc.coords.latitude,
-  //         longitude: loc.coords.longitude,
-  //       });
-  //     } catch (error) {
-  //       console.error("Location error:", error);
-  //     }
-  //   })();
-  // }, []);
-// Inside your useEffect for fetching location
 useEffect(() => {
   (async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission denied", "Location permission is required");
+        Alert.alert(
+          "Location Permission Required", 
+          "Location permission is required to set your shop location. You can still sign up and set your location manually.",
+          [
+            { text: "Continue", style: "default" },
+            { text: "Grant Permission", style: "default", onPress: () => {
+              // Try to request permission again
+              Location.requestForegroundPermissionsAsync().then(({ status }) => {
+                if (status === "granted") {
+                  // Retry location fetch
+                  Location.getCurrentPositionAsync({}).then((loc) => {
+                    const { latitude, longitude } = loc.coords;
+                    setLocation({ latitude, longitude });
+                  }).catch(console.error);
+                }
+              });
+            }}
+          ]
+        );
         return;
       }
 
@@ -93,7 +92,11 @@ useEffect(() => {
       setAddress(humanAddress); // Set the address field automatically
     } catch (error) {
       console.error("Location error:", error);
-      Alert.alert("Error", "Unable to fetch location");
+      Alert.alert(
+        "Location Error", 
+        "Unable to fetch your location automatically. Please enter your address manually.",
+        [{ text: "OK", style: "default" }]
+      );
     }
   })();
 }, []);
@@ -123,7 +126,11 @@ useEffect(() => {
 
       const data = await response.json();
       if (response.ok) {
-        await SecureStore.setItemAsync("userToken", String(data.token));
+        await AsyncStorage.setItem("token", String(data.token));
+        if (data.user && data.user.id) {
+          await AsyncStorage.setItem("userId", String(data.user.id));
+          await AsyncStorage.setItem("shopId", String(data.user.id));
+        }
         Alert.alert("Success", "Account created!");
         router.replace("/(tabs)/orders");
       } else {

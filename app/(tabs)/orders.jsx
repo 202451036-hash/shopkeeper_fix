@@ -2,12 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  useColorScheme,
+    ActivityIndicator,
+    Alert,
+    FlatList,
+    StyleSheet,
+    Text,
+    useColorScheme,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { io } from "socket.io-client";
@@ -18,6 +18,7 @@ const CustomerOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(null);
+  const [userId, setUserId] = useState(null);
 
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
@@ -27,22 +28,24 @@ const CustomerOrders = () => {
 
   // Load token from AsyncStorage
   useEffect(() => {
-    const getToken = async () => {
+    const getAuth = async () => {
       try {
         const storedToken = await AsyncStorage.getItem("token");
+        const storedUserId = await AsyncStorage.getItem("userId");
         if (storedToken) setToken(storedToken);
+        if (storedUserId) setUserId(storedUserId);
       } catch (e) {
-        console.error("Failed to load token:", e);
+        console.error("Failed to load token/userId:", e);
       }
     };
-    getToken();
+    getAuth();
   }, []);
 
   // Fetch initial orders
   const fetchOrders = useCallback(async () => {
-    if (!token) return;
+    if (!token || !userId) return;
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
+      const res = await fetch(`${BACKEND_URL}/api/orders/live?userId=${userId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -88,7 +91,7 @@ const CustomerOrders = () => {
     } finally {
       setLoading(false);
     }
-  }, [BACKEND_URL, token]);
+  }, [BACKEND_URL, token, userId]);
 
   // Setup Socket.IO connection
   useEffect(() => {
@@ -146,7 +149,7 @@ const CustomerOrders = () => {
     fetchOrders();
   }, [fetchOrders]);
 
-  if (!token) {
+  if (!token || !userId) {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={[styles.title, { marginTop: 40, color: 'red' }]}>You are not logged in. Please sign in to view your orders.</Text>

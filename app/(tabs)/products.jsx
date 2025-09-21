@@ -1,11 +1,11 @@
-// SecureStore import removed, now using AsyncStorage only
-// import * as SecureStore from "expo-secure-store"; // No longer used
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   FlatList,
   Image,
   Text,
@@ -20,7 +20,7 @@ const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
 export default function ProductCustomize() {
   const [activeTab, setActiveTab] = useState('all'); // 'all' or 'my'
-  const { width } = require('react-native').Dimensions.get('window');
+  const { width } = Dimensions.get('window');
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
 
@@ -145,7 +145,7 @@ export default function ProductCustomize() {
           You are not logged in. Please sign in to view products.
         </Text>
         <TouchableOpacity
-          onPress={() => { console.log('DEBUG: Sign In button pressed'); /* TODO: navigation to sign-in screen if available */ }}
+          onPress={() => router.replace("/signin")}
           style={{ backgroundColor: colors.accent, paddingVertical: 12, paddingHorizontal: 32, borderRadius: 8 }}
         >
           <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: 16 }}>Sign In</Text>
@@ -327,7 +327,7 @@ export default function ProductCustomize() {
                     shadowOpacity: 0.12,
                     shadowRadius: 6,
                     elevation: 2,
-                    width:350 ,
+                    width: "100%",
                   }}
                 >
                   <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: width < 500 ? 15 : 17 }}>Save</Text>
