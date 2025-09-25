@@ -2,12 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    StyleSheet,
-    Text,
-    useColorScheme,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  useColorScheme,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { io } from "socket.io-client";
@@ -45,48 +45,35 @@ const CustomerOrders = () => {
   const fetchOrders = useCallback(async () => {
     if (!token || !userId) return;
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders/live?userId=${userId}`, {
+      const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
       console.log("Fetched orders:", data);
       if (data.success) {
-        // Normalize each order to ensure it has a valid id and customer fields
+        // Normalize each order to match backend response structure
         const normalizedOrders = Array.isArray(data.orders)
           ? data.orders.map((order) => {
-              let fallbackId = null;
-              if (order.id !== undefined && order.id !== null) {
-                fallbackId = order.id;
-              } else if (order.orderId !== undefined && order.orderId !== null) {
-                fallbackId = order.orderId;
-              } else if (order.order_id !== undefined && order.order_id !== null) {
-                fallbackId = order.order_id;
-              } else {
-                fallbackId = `tmp-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-              }
               return {
                 ...order,
-                id: fallbackId,
+                id: order.order_id || order.id,
                 customer: {
-                  ...order.customer,
-                  address: order.customer?.address || order.address,
-                  phone: order.customer?.phone || order.phone,
-                  name: order.customer?.name || order.customer_name,
+                  name: order.customer_name,
+                  phone: order.customer_phone,
+                  email: order.customer_email,
+                  address: order.delivery_address,
                 },
-                items: Array.isArray(order.items)
-                  ? order.items.map((item) => ({
-                      ...item,
-                      name: item.name || item.product_name,
-                      image: item.image || item.product_image,
-                    }))
-                  : [],
+                // Parse items if it's a JSON string, otherwise use as array
+                items: typeof order.items === 'string' 
+                  ? JSON.parse(order.items) 
+                  : Array.isArray(order.items) ? order.items : [],
               };
             })
           : [];
         setOrders(normalizedOrders);
       }
     } catch (err) {
-      console.error(err);
+      console.error("Fetch orders error:", err);
       Alert.alert("Error", "Cannot fetch orders from server.");
     } finally {
       setLoading(false);
@@ -99,34 +86,19 @@ const CustomerOrders = () => {
     const socket = io(BACKEND_URL, { transports: ["websocket"], auth: { token } });
 
     socket.on("newOrder", (order) => {
-      // Generate a fallback unique id if both id and orderId are missing
-      let fallbackId = null;
-      if (order.id !== undefined && order.id !== null) {
-        fallbackId = order.id;
-      } else if (order.orderId !== undefined && order.orderId !== null) {
-        fallbackId = order.orderId;
-      } else if (order.order_id !== undefined && order.order_id !== null) {
-        fallbackId = order.order_id;
-      } else {
-        // Use timestamp + random for uniqueness
-        fallbackId = `tmp-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-      }
       const normalizedOrder = {
         ...order,
-        id: fallbackId,
+        id: order.order_id || order.id,
         customer: {
-          ...order.customer,
-          address: order.customer?.address || order.address,
-          phone: order.customer?.phone || order.phone,
-          name: order.customer?.name || order.customer_name,
+          name: order.customer_name,
+          phone: order.customer_phone,
+          email: order.customer_email,
+          address: order.delivery_address,
         },
-        items: Array.isArray(order.items)
-          ? order.items.map((item) => ({
-              ...item,
-              name: item.name || item.product_name,
-              image: item.image || item.product_image,
-            }))
-          : [],
+        // Parse items if it's a JSON string, otherwise use as array
+        items: typeof order.items === 'string' 
+          ? JSON.parse(order.items) 
+          : Array.isArray(order.items) ? order.items : [],
       };
       setOrders((prev) => [normalizedOrder, ...prev]);
       console.log("New order received:", normalizedOrder);

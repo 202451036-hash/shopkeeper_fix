@@ -43,8 +43,7 @@ const Profile = () => {
 
   // Pick Image
   const handlePickImage = async () => {
-    const permissionResult =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permissionResult.granted) {
       Alert.alert(
         "Permission required",
@@ -61,7 +60,7 @@ const Profile = () => {
     });
 
     if (!pickerResult.canceled && pickerResult.assets?.length > 0) {
-      setUser({ ...userData, avatar: pickerResult.assets[0].uri });
+      setUser((prev) => ({ ...prev, avatar: pickerResult.assets[0].uri }));
     }
   };
 
@@ -75,16 +74,16 @@ const Profile = () => {
       if (!token) throw new Error("Authentication token not found");
 
       const formData = new FormData();
-      formData.append("name", userData.name);
-      formData.append("phone", userData.phone);
-      formData.append("address", userData.address);
+      formData.append("name", user?.name ?? "");
+      formData.append("phone", user?.phone ?? "");
+      formData.append("address", user?.address ?? "");
 
-      if (userData.avatar && !userData.avatar.startsWith("http")) {
-        const filename = userData.avatar.split("/").pop();
+      if (user?.avatar && !user.avatar.startsWith("http")) {
+        const filename = user.avatar.split("/").pop();
         const match = /\.(\w+)$/.exec(filename ?? "");
         const type = match ? `image/${match[1]}` : `image`;
         formData.append("img", {
-          uri: userData.avatar,
+          uri: user.avatar,
           name: filename,
           type,
         });
