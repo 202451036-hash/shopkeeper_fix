@@ -249,8 +249,6 @@ export default function ProductCustomize() {
           return (
             <View
               style={{
-                flexDirection: width < 500 ? "column" : "row",
-                alignItems: width < 500 ? "flex-start" : "center",
                 backgroundColor: colors.card,
                 borderRadius: 18,
                 marginBottom: 18,
@@ -263,76 +261,81 @@ export default function ProductCustomize() {
                 borderColor: colors.border,
               }}
             >
-              <Image
-                source={{ uri: item.image }}
-                style={{ width: width < 500 ? 56 : 80, height: width < 500 ? 56 : 80, borderRadius: 12, marginRight: width < 500 ? 0 : 18, marginBottom: width < 500 ? 10 : 0 }}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: "700", fontSize: width < 500 ? 17 : 20, color: colors.text, marginBottom: 2 }}>{item.name}</Text>
-                <Text style={{ fontSize: width < 500 ? 13 : 15, color: colors.subtext, marginBottom: 8 }}>{item.category}</Text>
+              <View style={{
+                flexDirection: width < 500 ? "column" : "row",
+                alignItems: width < 500 ? "flex-start" : "center",
+                marginBottom: 12,
+              }}>
+                <Image
+                  source={{ uri: item.image }}
+                  style={{ width: width < 500 ? 56 : 80, height: width < 500 ? 56 : 80, borderRadius: 12, marginRight: width < 500 ? 0 : 18, marginBottom: width < 500 ? 10 : 0 }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: "700", fontSize: width < 500 ? 17 : 20, color: colors.text, marginBottom: 2 }}>{item.name}</Text>
+                  <Text style={{ fontSize: width < 500 ? 13 : 15, color: colors.subtext, marginBottom: 8 }}>{item.category}</Text>
 
-                {isSavedByShopkeeper && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14, marginRight: 6 }}>✔ Saved for your shop</Text>
+                  {isSavedByShopkeeper && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                      <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14, marginRight: 6 }}>✔ Saved for your shop</Text>
+                    </View>
+                  )}
+
+                  <View style={{ flexDirection: "row", gap: 10, marginBottom: 0 }}>
+                    <TextInput
+                      placeholder="Price"
+                      placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
+                      value={String(price)}
+                      onChangeText={(text) => setPrices((prev) => ({ ...prev, [item.id]: text }))}
+                      keyboardType="numeric"
+                      style={{
+                        flex: 1,
+                        padding: width < 500 ? 8 : 12,
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
+                        color: colors.text,
+                        fontSize: width < 500 ? 15 : 17,
+                        marginRight: 8,
+                      }}
+                    />
+                    <TextInput
+                      placeholder="Stock"
+                      placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
+                      value={String(stock)}
+                      onChangeText={(text) => setStocks((prev) => ({ ...prev, [item.id]: text }))}
+                      keyboardType="numeric"
+                      style={{
+                        flex: 1,
+                        padding: width < 500 ? 8 : 12,
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
+                        color: colors.text,
+                        fontSize: width < 500 ? 15 : 17,
+                      }}
+                    />
                   </View>
-                )}
-
-                <View style={{ flexDirection: "row", gap: 10, marginBottom: 8 }}>
-                  <TextInput
-                    placeholder="Price"
-                    placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
-                    value={String(price)}
-                    onChangeText={(text) => setPrices((prev) => ({ ...prev, [item.id]: text }))}
-                    keyboardType="numeric"
-                    style={{
-                      flex: 1,
-                      padding: width < 500 ? 8 : 12,
-                      borderWidth: 1,
-                      borderRadius: 8,
-                      borderColor: colors.border,
-                      backgroundColor: colors.background,
-                      color: colors.text,
-                      fontSize: width < 500 ? 15 : 17,
-                      marginRight: 8,
-                    }}
-                  />
-                  <TextInput
-                    placeholder="Stock"
-                    placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
-                    value={String(stock)}
-                    onChangeText={(text) => setStocks((prev) => ({ ...prev, [item.id]: text }))}
-                    keyboardType="numeric"
-                    style={{
-                      flex: 1,
-                      padding: width < 500 ? 8 : 12,
-                      borderWidth: 1,
-                      borderRadius: 8,
-                      borderColor: colors.border,
-                      backgroundColor: colors.background,
-                      color: colors.text,
-                      fontSize: width < 500 ? 15 : 17,
-                    }}
-                  />
                 </View>
-
-                <TouchableOpacity
-                  onPress={() => saveProduct(item.id, price, stock)}
-                  style={{
-                    backgroundColor: colors.button,
-                    paddingVertical: width < 500 ? 10 : 14,
-                    borderRadius: 10,
-                    marginTop: 2,
-                    alignItems: "center",
-                    shadowColor: colors.shadow,
-                    shadowOpacity: 0.12,
-                    shadowRadius: 6,
-                    elevation: 2,
-                    width: "100%",
-                  }}
-                >
-                  <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: width < 500 ? 15 : 17 }}>Save</Text>
-                </TouchableOpacity>
               </View>
+
+              <TouchableOpacity
+                onPress={() => saveProduct(item.id, price, stock)}
+                style={{
+                  backgroundColor: colors.button,
+                  paddingVertical: width < 500 ? 12 : 16,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  shadowColor: colors.shadow,
+                  shadowOpacity: 0.12,
+                  shadowRadius: 6,
+                  elevation: 2,
+                  width: "100%",
+                }}
+              >
+                <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: width < 500 ? 16 : 18 }}>Save Product</Text>
+              </TouchableOpacity>
             </View>
           );
         }}
