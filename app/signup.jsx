@@ -1,6 +1,9 @@
+import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import * as Location from "expo-location";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Dimensions,
@@ -11,19 +14,14 @@ import {
   View,
   useColorScheme,
 } from "react-native";
-import * as SecureStore from "expo-secure-store";
-
-
-import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
-
 
 export default function SignUp() {
   const { width } = Dimensions.get("window");
   const [showPassword, setShowPassword] = useState(false);
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
-  // Modern color palette
+
   const colors = {
     background: isDark ? "#101014" : "#f8fafc",
     card: isDark ? "#23232a" : "#fff",
@@ -38,25 +36,88 @@ export default function SignUp() {
     footer: isDark ? "#18181b" : "#f1f5f9",
     shadow: isDark ? "#000" : "#cbd5e1",
   };
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [shopName, setShopName] = useState("");
-
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // You can replace this with your actual backend URL logic
-  const BACKEND_URL =
-    Constants.expoConfig.extra.BACKEND_URL;
+  const [location, setLocation] = useState(null);
+
+  const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
+
+  // Fetch user's location on mount
+useEffect(() => {
+  (async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Location Permission Required", 
+          "Location permission is required to set your shop location. You can still sign up and set your location manually.",
+          [
+            { text: "Continue", style: "default" },
+            { text: "Grant Permission", style: "default", onPress: () => {
+              // Try to request permission again
+              Location.requestForegroundPermissionsAsync().then(({ status }) => {
+                if (status === "granted") {
+                  // Retry location fetch
+                  Location.getCurrentPositionAsync({}).then((loc) => {
+                    const { latitude, longitude } = loc.coords;
+                    setLocation({ latitude, longitude });
+                  }).catch(console.error);
+                }
+              });
+            }}
+          ]
+        );
+        return;
+      }
+
+      const loc = await Location.getCurrentPositionAsync({});
+      const { latitude, longitude } = loc.coords;
+
+      // Reverse geocode to get human-readable address
+      const geocode = await Location.reverseGeocodeAsync({ latitude, longitude });
+      let humanAddress = "";
+      if (geocode.length > 0) {
+        const place = geocode[0];
+        // Build clean address string by filtering out empty values
+        const addressParts = [
+          place.name,
+          place.street,
+          place.city,
+          place.region,
+          place.postalCode,
+          place.country
+        ].filter(part => part && part.trim().length > 0);
+        
+        humanAddress = addressParts.join(", ");
+      }
+
+      setLocation({ latitude, longitude });
+      setAddress(humanAddress); // Set the live human-readable address automatically
+      console.log("✅ Live address set:", humanAddress); // Debug log
+    } catch (error) {
+      console.error("Location error:", error);
+      Alert.alert(
+        "Location Error", 
+        "Unable to fetch your location automatically. Please enter your address manually.",
+        [{ text: "OK", style: "default" }]
+      );
+    }
+  })();
+}, []);
 
   const handleSignUp = async () => {
     if (!name || !email || !phone || !shopName || !address || !password) {
       Alert.alert("Please fill all fields");
-      // alert("Please fill all fields");
       return;
     }
+
     setLoading(true);
     try {
       const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signup`, {
@@ -69,24 +130,26 @@ export default function SignUp() {
           phone,
           address,
           shop_name: shopName,
+          latitude: location?.latitude,
+          longitude: location?.longitude,
         }),
       });
-      // console.log(response);
+
       const data = await response.json();
       if (response.ok) {
-        await SecureStore.setItemAsync("userToken", String(data.token));
+        await AsyncStorage.setItem("token", String(data.token));
+        if (data.user && data.user.id) {
+          await AsyncStorage.setItem("userId", String(data.user.id));
+          await AsyncStorage.setItem("shopId", String(data.user.id));
+        }
         Alert.alert("Success", "Account created!");
-        // alert("Account created!");
-        console.log("User:", data);
         router.replace("/(tabs)/orders");
       } else {
         Alert.alert("Signup Failed", data.message || "Try again");
-        // alert(data.message || "Try again");
       }
     } catch (error) {
       console.error(error);
       Alert.alert(error.message || "Something went wrong");
-      // alert(error.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -94,10 +157,7 @@ export default function SignUp() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <View
           style={{
             justifyContent: "center",
@@ -105,10 +165,10 @@ export default function SignUp() {
             paddingVertical: width * 0.08,
           }}
         >
-          {/* Inline Title */}
+          {/* Title */}
           <Text
             style={{
-              marginTop:80,
+              marginTop: 80,
               fontSize: width * 0.1,
               fontWeight: "800",
               color: colors.heading,
@@ -117,7 +177,7 @@ export default function SignUp() {
               letterSpacing: -1,
             }}
           >
-            Welcome 
+            Welcome
           </Text>
 
           {/* Heading */}
@@ -127,7 +187,7 @@ export default function SignUp() {
               fontWeight: "700",
               color: colors.text,
               textAlign: "center",
-              marginBottom: width * 0.08,
+              marginBottom: width * 0.05,
               letterSpacing: -0.5,
             }}
           >
@@ -135,126 +195,42 @@ export default function SignUp() {
           </Text>
 
           {/* Input Fields */}
-          <TextInput
-            placeholder="Full Name"
-            placeholderTextColor={colors.placeholder}
-            value={name}
-            onChangeText={setName}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1.5,
-              borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              marginBottom: 14,
-              fontSize: width * 0.048,
-              color: colors.text,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.18 : 0.08,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-            autoCapitalize="words"
-          />
-          <TextInput
-            placeholder="Email Address"
-            placeholderTextColor={colors.placeholder}
-            value={email}
-            onChangeText={setEmail}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1.5,
-              borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              marginBottom: 14,
-              fontSize: width * 0.048,
-              color: colors.text,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.18 : 0.08,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
+          {[
+            { placeholder: "Full Name", value: name, setter: setName },
+            { placeholder: "Email Address", value: email, setter: setEmail, keyboard: "email-address" },
+            { placeholder: "Phone Number", value: phone, setter: setPhone, keyboard: "phone-pad" },
+            { placeholder: "Shop Name", value: shopName, setter: setShopName },
+            { placeholder: "Address", value: address, setter: setAddress, multiline: true },
+          ].map((field, idx) => (
+            <TextInput
+              key={idx}
+              placeholder={field.placeholder}
+              placeholderTextColor={colors.placeholder}
+              value={field.value}
+              onChangeText={field.setter}
+              keyboardType={field.keyboard || "default"}
+              multiline={field.multiline || false}
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1.5,
+                borderRadius: 18,
+                paddingHorizontal: 18,
+                paddingVertical: 16,
+                marginBottom: 14,
+                fontSize: width * 0.048,
+                color: colors.text,
+                shadowColor: colors.shadow,
+                shadowOpacity: isDark ? 0.18 : 0.08,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 2 },
+                elevation: 2,
+              }}
+            />
+          ))}
 
-          <TextInput
-            placeholder="Phone Number"
-            placeholderTextColor={colors.placeholder}
-            value={phone}
-            onChangeText={setPhone}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1.5,
-              borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              marginBottom: 14,
-              fontSize: width * 0.048,
-              color: colors.text,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.18 : 0.08,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-            keyboardType="phone-pad"
-          />
-
-          <TextInput
-            placeholder="Shop Name"
-            placeholderTextColor={colors.placeholder}
-            value={shopName}
-            onChangeText={setShopName}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1.5,
-              borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              marginBottom: 14,
-              fontSize: width * 0.048,
-              color: colors.text,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.18 : 0.08,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-          />
-
-          <TextInput
-            placeholder="Address"
-            placeholderTextColor={colors.placeholder}
-            value={address}
-            onChangeText={setAddress}
-            style={{
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1.5,
-              borderRadius: 18,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              marginBottom: 14,
-              fontSize: width * 0.048,
-              color: colors.text,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.18 : 0.08,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-            multiline
-          />
-
-                    <View
+          {/* Password Field */}
+          <View
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -294,6 +270,7 @@ export default function SignUp() {
             </TouchableOpacity>
           </View>
 
+
           {/* Sign Up Button */}
           <TouchableOpacity
             style={{
@@ -325,11 +302,9 @@ export default function SignUp() {
               {loading ? "Signing Up..." : "Sign Up"}
             </Text>
           </TouchableOpacity>
+
           {/* Sign In Redirect */}
-          <TouchableOpacity
-            onPress={() => router.push("/signin")}
-            activeOpacity={0.7}
-          >
+          <TouchableOpacity onPress={() => router.push("/signin")} activeOpacity={0.7}>
             <Text
               style={{
                 color: colors.subtext,
@@ -352,7 +327,8 @@ export default function SignUp() {
           </TouchableOpacity>
         </View>
       </ScrollView>
-      {/* Footer fixed at bottom */}
+
+      {/* Footer */}
       <View
         style={{
           paddingVertical: 18,

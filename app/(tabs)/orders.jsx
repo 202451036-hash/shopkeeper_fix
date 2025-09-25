@@ -18,6 +18,7 @@ const CustomerOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(null);
+  const [userId, setUserId] = useState(null);
 
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
@@ -27,20 +28,22 @@ const CustomerOrders = () => {
 
   // Load token from AsyncStorage
   useEffect(() => {
-    const getToken = async () => {
+    const getAuth = async () => {
       try {
         const storedToken = await AsyncStorage.getItem("token");
+        const storedUserId = await AsyncStorage.getItem("userId");
         if (storedToken) setToken(storedToken);
+        if (storedUserId) setUserId(storedUserId);
       } catch (e) {
-        console.error("Failed to load token:", e);
+        console.error("Failed to load token/userId:", e);
       }
     };
-    getToken();
+    getAuth();
   }, []);
 
   // Fetch initial orders
   const fetchOrders = useCallback(async () => {
-    if (!token) return;
+    if (!token || !userId) return;
     try {
       const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -48,47 +51,34 @@ const CustomerOrders = () => {
       const data = await res.json();
       console.log("Fetched orders:", data);
       if (data.success) {
-        // Normalize each order to ensure it has a valid id and customer fields
+        // Normalize each order to match backend response structure
         const normalizedOrders = Array.isArray(data.orders)
           ? data.orders.map((order) => {
-              let fallbackId = null;
-              if (order.id !== undefined && order.id !== null) {
-                fallbackId = order.id;
-              } else if (order.orderId !== undefined && order.orderId !== null) {
-                fallbackId = order.orderId;
-              } else if (order.order_id !== undefined && order.order_id !== null) {
-                fallbackId = order.order_id;
-              } else {
-                fallbackId = `tmp-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-              }
               return {
                 ...order,
-                id: fallbackId,
+                id: order.order_id || order.id,
                 customer: {
-                  ...order.customer,
-                  address: order.customer?.address || order.address,
-                  phone: order.customer?.phone || order.phone,
-                  name: order.customer?.name || order.customer_name,
+                  name: order.customer_name,
+                  phone: order.customer_phone,
+                  email: order.customer_email,
+                  address: order.delivery_address,
                 },
-                items: Array.isArray(order.items)
-                  ? order.items.map((item) => ({
-                      ...item,
-                      name: item.name || item.product_name,
-                      image: item.image || item.product_image,
-                    }))
-                  : [],
+                // Parse items if it's a JSON string, otherwise use as array
+                items: typeof order.items === 'string' 
+                  ? JSON.parse(order.items) 
+                  : Array.isArray(order.items) ? order.items : [],
               };
             })
           : [];
         setOrders(normalizedOrders);
       }
     } catch (err) {
-      console.error(err);
+      console.error("Fetch orders error:", err);
       Alert.alert("Error", "Cannot fetch orders from server.");
     } finally {
       setLoading(false);
     }
-  }, [BACKEND_URL, token]);
+  }, [BACKEND_URL, token, userId]);
 
   // Setup Socket.IO connection
   useEffect(() => {
@@ -96,34 +86,19 @@ const CustomerOrders = () => {
     const socket = io(BACKEND_URL, { transports: ["websocket"], auth: { token } });
 
     socket.on("newOrder", (order) => {
-      // Generate a fallback unique id if both id and orderId are missing
-      let fallbackId = null;
-      if (order.id !== undefined && order.id !== null) {
-        fallbackId = order.id;
-      } else if (order.orderId !== undefined && order.orderId !== null) {
-        fallbackId = order.orderId;
-      } else if (order.order_id !== undefined && order.order_id !== null) {
-        fallbackId = order.order_id;
-      } else {
-        // Use timestamp + random for uniqueness
-        fallbackId = `tmp-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-      }
       const normalizedOrder = {
         ...order,
-        id: fallbackId,
+        id: order.order_id || order.id,
         customer: {
-          ...order.customer,
-          address: order.customer?.address || order.address,
-          phone: order.customer?.phone || order.phone,
-          name: order.customer?.name || order.customer_name,
+          name: order.customer_name,
+          phone: order.customer_phone,
+          email: order.customer_email,
+          address: order.delivery_address,
         },
-        items: Array.isArray(order.items)
-          ? order.items.map((item) => ({
-              ...item,
-              name: item.name || item.product_name,
-              image: item.image || item.product_image,
-            }))
-          : [],
+        // Parse items if it's a JSON string, otherwise use as array
+        items: typeof order.items === 'string' 
+          ? JSON.parse(order.items) 
+          : Array.isArray(order.items) ? order.items : [],
       };
       setOrders((prev) => [normalizedOrder, ...prev]);
       console.log("New order received:", normalizedOrder);
@@ -146,7 +121,7 @@ const CustomerOrders = () => {
     fetchOrders();
   }, [fetchOrders]);
 
-  if (!token) {
+  if (!token || !userId) {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={[styles.title, { marginTop: 40, color: 'red' }]}>You are not logged in. Please sign in to view your orders.</Text>

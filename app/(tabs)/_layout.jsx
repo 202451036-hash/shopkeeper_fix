@@ -1,15 +1,14 @@
-
-import { Tabs,router } from "expo-router";
+import { Tabs, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-export default function TabLayout() {  
-    const [loading, setLoading] = useState(true);
-    const insets = useSafeAreaInsets();
+export default function TabLayout() {
+  const [loading, setLoading] = useState(true);
+  const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = colorScheme === "dark";
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -22,10 +21,9 @@ export default function TabLayout() {
     checkAuth();
   }, []);
 
-  if (loading) return null; 
+  if (loading) return null;
   const tabBarActiveTintColor = isDark ? "#fff" : "#222";
   const tabBarInactiveTintColor = isDark ? "#aaa" : "#888";
-
 
   return (
     <Tabs
@@ -60,11 +58,11 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="notifications"
+        name="products"
         options={{
-          title: "Notifications",
+          title: "Products",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="notifications" size={size} color={color} />
+            <Ionicons name="cube-outline" size={size} color={color} />
           ),
         }}
       />

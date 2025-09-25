@@ -43,8 +43,7 @@ const Profile = () => {
 
   // Pick Image
   const handlePickImage = async () => {
-    const permissionResult =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permissionResult.granted) {
       Alert.alert(
         "Permission required",
@@ -61,7 +60,7 @@ const Profile = () => {
     });
 
     if (!pickerResult.canceled && pickerResult.assets?.length > 0) {
-      setUser({ ...user, avatar: pickerResult.assets[0].uri });
+      setUser((prev) => ({ ...prev, avatar: pickerResult.assets[0].uri }));
     }
   };
 
@@ -70,14 +69,16 @@ const Profile = () => {
     setSaving(true);
     try {
       const userId = await AsyncStorage.getItem("userId");
+      const token = await AsyncStorage.getItem("token");
       if (!userId) throw new Error("User ID not found");
+      if (!token) throw new Error("Authentication token not found");
 
       const formData = new FormData();
-      formData.append("name", user.name);
-      formData.append("phone", user.phone);
-      formData.append("address", user.address);
+      formData.append("name", user?.name ?? "");
+      formData.append("phone", user?.phone ?? "");
+      formData.append("address", user?.address ?? "");
 
-      if (user.avatar && !user.avatar.startsWith("http")) {
+      if (user?.avatar && !user.avatar.startsWith("http")) {
         const filename = user.avatar.split("/").pop();
         const match = /\.(\w+)$/.exec(filename ?? "");
         const type = match ? `image/${match[1]}` : `image`;
@@ -92,7 +93,10 @@ const Profile = () => {
         `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "multipart/form-data" },
+          headers: { 
+            "Content-Type": "multipart/form-data",
+            "Authorization": `Bearer ${token}`
+          },
           body: formData,
         }
       );
@@ -112,29 +116,45 @@ const Profile = () => {
       try {
         setLoading(true);
         const userId = await AsyncStorage.getItem("userId");
-        if (!userId) {
+        const token = await AsyncStorage.getItem("token");
+        if (!userId || !token) {
           router.replace("/signin");
           return;
         }
 
         const res = await fetch(
-          `${BACKEND_URL}/api/shopkeeper/profile/${userId}`
+          `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
+          {
+            headers: {
+              "Authorization": `Bearer ${token}`
+            }
+          }
         );
         if (!res.ok) throw new Error("Failed to fetch profile");
 
         const data = await res.json();
-        const userData = data.user || {};
+        console.log("Profile API Response:", data); // Debug log
+        const userData = data.user || data || {}; // Handle different response structures
         setUser({
           ...userData,
           name: userData.name || "",
           email: userData.email || "",
           avatar:
-            userData.img || "https://randomuser.me/api/portraits/men/32.jpg",
+            userData.img || userData.avatar || "https://randomuser.me/api/portraits/men/32.jpg",
           phone: userData.phone || "",
           address: userData.address || "",
         });
       } catch (err) {
-        Alert.alert("Error", err.message);
+        console.error("Profile fetch error:", err);
+        Alert.alert("Error", err.message || "Failed to load profile");
+        // Set default user data if API fails
+        setUser({
+          name: "",
+          email: "",
+          avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+          phone: "",
+          address: "",
+        });
       } finally {
         setLoading(false);
       }
@@ -160,6 +180,15 @@ const Profile = () => {
     );
   }
 
+  // Ensure user object exists with default values
+  const userData = user || {
+    name: "",
+    email: "",
+    avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+    phone: "",
+    address: "",
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View
@@ -177,7 +206,7 @@ const Profile = () => {
           style={{ alignSelf: "center" }}
         >
           <Image
-            source={{ uri: user.avatar }}
+            source={{ uri: userData.avatar }}
             style={{
               width: width * 0.28,
               height: width * 0.28,
@@ -215,8 +244,8 @@ const Profile = () => {
 
         {/* Editable Fields */}
         <TextInput
-          value={user.name}
-          onChangeText={(name) => setUser({ ...user, name })}
+          value={userData.name}
+          onChangeText={(name) => setUser({ ...userData, name })}
           placeholder="Full Name"
           placeholderTextColor={colors.subtext}
           style={{
@@ -233,7 +262,7 @@ const Profile = () => {
         />
 
         <TextInput
-          value={user.email}
+          value={userData.email}
           editable={false}
           placeholder="Email"
           placeholderTextColor={colors.subtext}
@@ -251,8 +280,8 @@ const Profile = () => {
         />
 
         <TextInput
-          value={user.phone}
-          onChangeText={(phone) => setUser({ ...user, phone })}
+          value={userData.phone}
+          onChangeText={(phone) => setUser({ ...userData, phone })}
           placeholder="Phone Number"
           placeholderTextColor={colors.subtext}
           style={{
@@ -269,8 +298,8 @@ const Profile = () => {
         />
 
         <TextInput
-          value={user.address}
-          onChangeText={(address) => setUser({ ...user, address })}
+          value={userData.address}
+          onChangeText={(address) => setUser({ ...userData, address })}
           placeholder="Address"
           placeholderTextColor={colors.subtext}
           style={{
@@ -330,7 +359,17 @@ const Profile = () => {
             width: "100%",
           }}
           activeOpacity={0.85}
-          onPress={() => router.replace("/signin")}
+          onPress={async () => {
+            try {
+              await AsyncStorage.removeItem("token");
+              await AsyncStorage.removeItem("userId");
+              await AsyncStorage.removeItem("shopId");
+              router.replace("/signin");
+            } catch (error) {
+              console.error("Logout error:", error);
+              router.replace("/signin");
+            }
+          }}
         >
           <Text
             style={{

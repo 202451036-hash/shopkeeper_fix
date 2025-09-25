@@ -4,16 +4,15 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
-  Dimensions,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useColorScheme,
+    Alert,
+    Dimensions,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+    useColorScheme,
 } from "react-native";
-import * as SecureStore from "expo-secure-store";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignInScreen() {
@@ -65,8 +64,8 @@ export default function SignInScreen() {
         await AsyncStorage.setItem("token", String(data.token));
         if (data.user && data.user.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
+          await AsyncStorage.setItem("shopId", String(data.user.id));
         }
-        await SecureStore.setItemAsync("userToken", String(data.token));
 
         router.replace("/(tabs)/orders");
       } else {
