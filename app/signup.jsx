@@ -85,11 +85,22 @@ useEffect(() => {
       let humanAddress = "";
       if (geocode.length > 0) {
         const place = geocode[0];
-        humanAddress = `${place.name || ""} ${place.street || ""}, ${place.city || ""}, ${place.region || ""}, ${place.postalCode || ""}, ${place.country || ""}`;
+        // Build clean address string by filtering out empty values
+        const addressParts = [
+          place.name,
+          place.street,
+          place.city,
+          place.region,
+          place.postalCode,
+          place.country
+        ].filter(part => part && part.trim().length > 0);
+        
+        humanAddress = addressParts.join(", ");
       }
 
       setLocation({ latitude, longitude });
-      setAddress(humanAddress); // Set the address field automatically
+      setAddress(humanAddress); // Set the live human-readable address automatically
+      console.log("✅ Live address set:", humanAddress); // Debug log
     } catch (error) {
       console.error("Location error:", error);
       Alert.alert(
@@ -259,18 +270,6 @@ useEffect(() => {
             </TouchableOpacity>
           </View>
 
-          {/* Location Status */}
-          <Text
-            style={{
-              textAlign: "center",
-              color: colors.subtext,
-              marginBottom: 16,
-            }}
-          >
-            {location
-              ? `Location captured ✅ (${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)})`
-              : "Fetching your location... ⏳"}
-          </Text>
 
           {/* Sign Up Button */}
           <TouchableOpacity
