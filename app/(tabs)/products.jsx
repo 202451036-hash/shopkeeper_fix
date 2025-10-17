@@ -649,48 +649,56 @@ export default function ProductCustomize() {
         contentContainerStyle={{ paddingHorizontal: width < 500 ? 8 : 32, paddingBottom: 40, paddingTop: 6 }}
         renderItem={({ item }) => {
           const isGlobal = viewMode === "global";
+          // Prefer explicit category fields; fallback to common alternate keys or to first line of description
+          const categoryDisplay =
+            item.category ||
+            item.category_name ||
+            item.type ||
+            item.subcategory ||
+            (typeof item.description === "string" && item.description.trim() ? item.description.split("\n")[0] : "") ||
+            "";
           const rawPrice = isGlobal ? (item.price != null ? String(item.price) : "") : (prices[item.id] ?? (item.price != null ? String(item.price) : ""));
           const rawStock = isGlobal ? "" : (stocks[item.id] ?? (item.stock != null ? String(item.stock) : ""));
           const price = rawPrice != null ? rawPrice : "";
           const stock = rawStock != null ? rawStock : "";
           const isSavedByShopkeeper = viewMode === "my" ? true : !!myProductsMap[item.id];
-          return (
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderRadius: 14,
-                marginBottom: 18,
-                padding: width < 500 ? 12 : 16,
-                shadowColor: colors.shadow,
-                shadowOpacity: 0.08,
-                shadowRadius: 6,
-                elevation: 2,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Image source={{ uri: item.image }} style={{ width: width < 500 ? 64 : 88, height: width < 500 ? 64 : 88, borderRadius: 12 }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '800', fontSize: width < 500 ? 16 : 18, color: colors.text }}>{item.name}</Text>
-                  <Text style={{ color: colors.subtext, marginTop: 4 }}>{item.category || item.description}</Text>
-                  {isGlobal ? (
-                    <Text style={{ color: colors.accent, marginTop: 6, fontWeight: '700' }}>Global product</Text>
-                  ) : (
-                    <Text style={{ color: colors.accent, marginTop: 6, fontWeight: '700' }}>Saved for your shop</Text>
-                  )}
-                  {viewMode === "my" && myProductsMap[item.id] && (
-                    <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={{ backgroundColor: isDark ? '#1f2937' : '#eef2ff', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 }}>
-                        <Text style={{ color: isDark ? '#9ca3af' : '#4338ca', fontSize: 12, fontWeight: '700' }}>Owner</Text>
-                      </View>
-                    </View>
-                  )}
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
+           return (
+             <View
+               style={{
+                 backgroundColor: colors.card,
+                 borderRadius: 14,
+                 marginBottom: 18,
+                 padding: width < 500 ? 12 : 16,
+                 shadowColor: colors.shadow,
+                 shadowOpacity: 0.08,
+                 shadowRadius: 6,
+                 elevation: 2,
+                 borderWidth: 1,
+                 borderColor: colors.border,
+               }}
+             >
+               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                 <Image source={{ uri: item.image }} style={{ width: width < 500 ? 64 : 88, height: width < 500 ? 64 : 88, borderRadius: 12 }} />
+                 <View style={{ flex: 1 }}>
+                   <Text style={{ fontWeight: '800', fontSize: width < 500 ? 16 : 18, color: colors.text }}>{item.name}</Text>
+                   <Text style={{ color: colors.subtext, marginTop: 4 }}>{categoryDisplay || item.description || ""}</Text>
+                   {isGlobal ? (
+                     <Text style={{ color: colors.accent, marginTop: 6, fontWeight: '700' }}>Global product</Text>
+                   ) : (
+                     <Text style={{ color: colors.accent, marginTop: 6, fontWeight: '700' }}>Saved for your shop</Text>
+                   )}
+                   {viewMode === "my" && myProductsMap[item.id] && (
+                     <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                       <View style={{ backgroundColor: isDark ? '#1f2937' : '#eef2ff', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 }}>
+                         <Text style={{ color: isDark ? '#9ca3af' : '#4338ca', fontSize: 12, fontWeight: '700' }}>Owner</Text>
+                       </View>
+                     </View>
+                   )}
+                 </View>
+                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={{ color: colors.subtext }}>ID: {item.id}</Text>
                 </View>
-              </View>
+               </View>
 
               {/* Owner edit only shown when viewing my products */}
               {!isGlobal && editing[item.id] && myProductsMap[item.id] ? (
