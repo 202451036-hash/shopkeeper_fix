@@ -13,12 +13,12 @@ const SummaryCard = ({ title, value, color, theme }) => {
   const valueColor = isDark ? '#f1f5f9' : '#1e293b';
   // Icon mapping for each card
   const icons = {
-    "Top Selling": "🔥",
-    "Total Sales": "💰",
-    "Delivered": "📦",
-    "Pending": "⏳",
-    "Completed": "✅",
-    "Cancelled": "❌"
+    "Top Selling": " ",
+    "Total Sales": " ",
+    "Delivered": " ",
+    "Pending": " ",
+    "Completed": " ",
+    "Cancelled": " "
   };
   return (
     <View style={[styles.card, { backgroundColor: cardBg }, isDark && styles.cardDark]}>
