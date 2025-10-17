@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -40,27 +41,71 @@ const Profile = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [hasImagePermission, setHasImagePermission] = useState(false);
 
-  // Pick Image
+  // Request permissions on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        setHasImagePermission(status === "granted");
+      } catch (err) {
+        console.warn("Image permission error:", err);
+      }
+    })();
+  }, []);
+
+  // Pick Image (avatar)
   const handlePickImage = async () => {
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permissionResult.granted) {
-      Alert.alert(
-        "Permission required",
-        "Permission to access camera roll is required!"
-      );
+    if (!hasImagePermission) {
+      Alert.alert("Permission required", "Permission to access photos is required");
       return;
     }
+    try {
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      const canceled = pickerResult.hasOwnProperty("cancelled")
+        ? pickerResult.cancelled
+        : pickerResult.hasOwnProperty("canceled")
+        ? pickerResult.canceled
+        : false;
+      const uri = pickerResult.uri || (pickerResult.assets && pickerResult.assets[0] && pickerResult.assets[0].uri);
+      if (!canceled && uri) {
+        setUser((prev) => ({ ...prev, avatar: uri }));
+      }
+    } catch (err) {
+      console.error("Pick avatar error:", err);
+    }
+  };
 
-    const pickerResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
-    });
-
-    if (!pickerResult.canceled && pickerResult.assets?.length > 0) {
-      setUser((prev) => ({ ...prev, avatar: pickerResult.assets[0].uri }));
+  // Pick UPI QR image
+  const handlePickUpiQr = async () => {
+    if (!hasImagePermission) {
+      Alert.alert("Permission required", "Permission to access photos is required");
+      return;
+    }
+    try {
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      const canceled = pickerResult.hasOwnProperty("cancelled")
+        ? pickerResult.cancelled
+        : pickerResult.hasOwnProperty("canceled")
+        ? pickerResult.canceled
+        : false;
+      const uri = pickerResult.uri || (pickerResult.assets && pickerResult.assets[0] && pickerResult.assets[0].uri);
+      if (!canceled && uri) {
+        setUser((prev) => ({ ...prev, upi_qr: uri }));
+      }
+    } catch (err) {
+      console.error("Pick upi qr error:", err);
     }
   };
 
@@ -77,6 +122,13 @@ const Profile = () => {
       formData.append("name", user?.name ?? "");
       formData.append("phone", user?.phone ?? "");
       formData.append("address", user?.address ?? "");
+      // UPI ID (if present)
+      if (user?.upi_id !== undefined) formData.append("upi_id", user.upi_id || "");
+      // latitude & longitude if available
+      if (user?.latitude) formData.append("latitude", String(user.latitude));
+      if (user?.longitude) formData.append("longitude", String(user.longitude));
+      // expo_push_token if present on user object
+      if (user?.expo_push_token) formData.append("expo_push_token", user.expo_push_token);
 
       if (user?.avatar && !user.avatar.startsWith("http")) {
         const filename = user.avatar.split("/").pop();
@@ -89,21 +141,53 @@ const Profile = () => {
         });
       }
 
-      const res = await fetch(
-        `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
-        {
-          method: "PUT",
-          headers: { 
-            "Content-Type": "multipart/form-data",
-            "Authorization": `Bearer ${token}`
-          },
-          body: formData,
-        }
-      );
+      if (user?.upi_qr && !String(user.upi_qr).startsWith("http")) {
+        const filename = user.upi_qr.split("/").pop();
+        const match = /\.(\w+)$/.exec(filename ?? "");
+        const type = match ? `image/${match[1]}` : `image`;
+        formData.append("upi_qr", {
+          uri: user.upi_qr,
+          name: filename,
+          type,
+        });
+      }
 
-      if (!res.ok) throw new Error("Failed to update profile");
+      // Important: Do NOT set Content-Type header for multipart in React Native
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/profile/${userId}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const text = await res.text().catch(() => null);
+        console.error("Profile update failed:", res.status, text);
+        throw new Error("Failed to update profile");
+      }
+
+      const data = await res.json().catch(() => null);
       Alert.alert("Success", "Profile updated successfully!");
+      // refresh local user from API response if returned
+      if (data && data.user) {
+        const u = data.user;
+        setUser({
+          ...u,
+          name: u.name || "",
+          email: u.email || "",
+          avatar: u.img || u.avatar || user?.avatar || "https://randomuser.me/api/portraits/men/32.jpg",
+          phone: u.phone || "",
+          address: u.address || "",
+          upi_id: u.upi_id || "",
+          upi_qr: u.upi_qr || user?.upi_qr || "",
+          latitude: u.latitude || user?.latitude,
+          longitude: u.longitude || user?.longitude,
+          expo_push_token: u.expo_push_token || user?.expo_push_token,
+        });
+      }
     } catch (err) {
+      console.error("Save profile error:", err);
       Alert.alert("Error", err.message || "Failed to update profile");
     } finally {
       setSaving(false);
@@ -126,8 +210,8 @@ const Profile = () => {
           `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
           {
             headers: {
-              "Authorization": `Bearer ${token}`
-            }
+              Authorization: `Bearer ${token}`,
+            },
           }
         );
         if (!res.ok) throw new Error("Failed to fetch profile");
@@ -143,6 +227,11 @@ const Profile = () => {
             userData.img || userData.avatar || "https://randomuser.me/api/portraits/men/32.jpg",
           phone: userData.phone || "",
           address: userData.address || "",
+          upi_id: userData.upi_id || "",
+          upi_qr: userData.upi_qr || "",
+          latitude: userData.latitude || null,
+          longitude: userData.longitude || null,
+          expo_push_token: userData.expo_push_token || null,
         });
       } catch (err) {
         console.error("Profile fetch error:", err);
@@ -154,6 +243,8 @@ const Profile = () => {
           avatar: "https://randomuser.me/api/portraits/men/32.jpg",
           phone: "",
           address: "",
+          upi_id: "",
+          upi_qr: "",
         });
       } finally {
         setLoading(false);
@@ -161,6 +252,24 @@ const Profile = () => {
     };
     fetchProfile();
   }, [BACKEND_URL, router]);
+
+  // Optionally allow user to update location quickly
+  const handleUpdateLocation = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission required", "Location permission is required to set coordinates");
+        return;
+      }
+      const loc = await Location.getCurrentPositionAsync({});
+      const { latitude, longitude } = loc.coords;
+      setUser((prev) => ({ ...prev, latitude, longitude }));
+      Alert.alert("Location set", `Lat: ${latitude.toFixed(4)}, Lon: ${longitude.toFixed(4)}`);
+    } catch (err) {
+      console.error("Set location error:", err);
+      Alert.alert("Error", "Unable to fetch location");
+    }
+  };
 
   if (loading) {
     return (
@@ -180,13 +289,14 @@ const Profile = () => {
     );
   }
 
-  // Ensure user object exists with default values
   const userData = user || {
     name: "",
     email: "",
     avatar: "https://randomuser.me/api/portraits/men/32.jpg",
     phone: "",
     address: "",
+    upi_id: "",
+    upi_qr: "",
   };
 
   return (
@@ -308,13 +418,63 @@ const Profile = () => {
             borderRadius: 14,
             padding: 12,
             width: "100%",
-            marginBottom: 20,
+            marginBottom: 12,
             fontSize: width * 0.045,
             color: colors.text,
             backgroundColor: colors.card,
           }}
           multiline
         />
+
+        {/* UPI ID */}
+        <TextInput
+          value={userData.upi_id}
+          onChangeText={(upi_id) => setUser({ ...userData, upi_id })}
+          placeholder="UPI ID (optional)"
+          placeholderTextColor={colors.subtext}
+          style={{
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 14,
+            padding: 12,
+            width: "100%",
+            marginBottom: 12,
+            fontSize: width * 0.045,
+            color: colors.text,
+            backgroundColor: colors.card,
+          }}
+        />
+
+        {/* UPI QR picker + preview */}
+        <View style={{ width: "100%", marginBottom: 12, alignItems: "center" }}>
+          <TouchableOpacity onPress={handlePickUpiQr} style={{ width: "100%", alignItems: "center" }}>
+            <View style={{ flexDirection: "row", width: "100%", gap: 12, alignItems: "center" }}>
+              <View style={{ flex: 1, padding: 12, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ color: colors.subtext }}>UPI QR</Text>
+              </View>
+              {userData.upi_qr ? (
+                <Image source={{ uri: userData.upi_qr }} style={{ width: 56, height: 56, borderRadius: 8 }} />
+              ) : null}
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Optional: Update coordinates quickly */}
+        <TouchableOpacity
+          onPress={handleUpdateLocation}
+          style={{
+            marginBottom: 12,
+            alignSelf: "flex-start",
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
+          <Text style={{ color: colors.subtext }}>Use current location</Text>
+        </TouchableOpacity>
 
         {/* Save Button */}
         <TouchableOpacity
