@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
-import * as Location from "expo-location";
+// import * as Location from "expo-location"; // removed live location usage
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -43,7 +43,9 @@ const Profile = () => {
   const [saving, setSaving] = useState(false);
   const [hasImagePermission, setHasImagePermission] = useState(false);
 
-  // Request permissions on mount
+  // live location features removed for shopkeeper
+
+  // Request image permission on mount
   useEffect(() => {
     (async () => {
       try {
@@ -124,9 +126,9 @@ const Profile = () => {
       formData.append("address", user?.address ?? "");
       // UPI ID (if present)
       if (user?.upi_id !== undefined) formData.append("upi_id", user.upi_id || "");
-      // latitude & longitude if available
-      if (user?.latitude) formData.append("latitude", String(user.latitude));
-      if (user?.longitude) formData.append("longitude", String(user.longitude));
+      // latitude & longitude left as manual fields (if present) — still sent if user filled them
+      if (user?.latitude !== undefined && user?.latitude !== null) formData.append("latitude", String(user.latitude));
+      if (user?.longitude !== undefined && user?.longitude !== null) formData.append("longitude", String(user.longitude));
       // expo_push_token if present on user object
       if (user?.expo_push_token) formData.append("expo_push_token", user.expo_push_token);
 
@@ -253,23 +255,7 @@ const Profile = () => {
     fetchProfile();
   }, [BACKEND_URL, router]);
 
-  // Optionally allow user to update location quickly
-  const handleUpdateLocation = async () => {
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        Alert.alert("Permission required", "Location permission is required to set coordinates");
-        return;
-      }
-      const loc = await Location.getCurrentPositionAsync({});
-      const { latitude, longitude } = loc.coords;
-      setUser((prev) => ({ ...prev, latitude, longitude }));
-      Alert.alert("Location set", `Lat: ${latitude.toFixed(4)}, Lon: ${longitude.toFixed(4)}`);
-    } catch (err) {
-      console.error("Set location error:", err);
-      Alert.alert("Error", "Unable to fetch location");
-    }
-  };
+  // live address controls removed — shopkeeper will set address manually
 
   if (loading) {
     return (
@@ -459,22 +445,7 @@ const Profile = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Optional: Update coordinates quickly */}
-        <TouchableOpacity
-          onPress={handleUpdateLocation}
-          style={{
-            marginBottom: 12,
-            alignSelf: "flex-start",
-            paddingVertical: 8,
-            paddingHorizontal: 12,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <Text style={{ color: colors.subtext }}>Use current location</Text>
-        </TouchableOpacity>
+        {/* Removed live address controls - manual address entry only */}
 
         {/* Save Button */}
         <TouchableOpacity
