@@ -1,12 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
   Dimensions,
+  Image,
   ScrollView,
   Text,
   TextInput,
@@ -47,70 +49,123 @@ export default function SignUp() {
 
   const [location, setLocation] = useState(null);
 
+  // image picker state
+  const [avatar, setAvatar] = useState("");
+  const [hasImagePermission, setHasImagePermission] = useState(false);
+
   const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
   // Fetch user's location on mount
-useEffect(() => {
-  (async () => {
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== "granted") {
+          Alert.alert(
+            "Location Permission Required",
+            "Location permission is required to set your shop location. You can still sign up and set your location manually.",
+            [
+              { text: "Continue", style: "default" },
+              {
+                text: "Grant Permission",
+                style: "default",
+                onPress: () => {
+                  // Try to request permission again
+                  Location.requestForegroundPermissionsAsync().then(
+                    ({ status }) => {
+                      if (status === "granted") {
+                        // Retry location fetch
+                        Location.getCurrentPositionAsync({})
+                          .then((loc) => {
+                            const { latitude, longitude } = loc.coords;
+                            setLocation({ latitude, longitude });
+                          })
+                          .catch(console.error);
+                      }
+                    }
+                  );
+                },
+              },
+            ]
+          );
+          return;
+        }
+
+        const loc = await Location.getCurrentPositionAsync({});
+        const { latitude, longitude } = loc.coords;
+
+        // Reverse geocode to get human-readable address
+        const geocode = await Location.reverseGeocodeAsync({
+          latitude,
+          longitude,
+        });
+        let humanAddress = "";
+        if (geocode.length > 0) {
+          const place = geocode[0];
+          // Build clean address string by filtering out empty values
+          const addressParts = [
+            place.name,
+            place.street,
+            place.city,
+            place.region,
+            place.postalCode,
+            place.country,
+          ].filter((part) => part && part.trim().length > 0);
+
+          humanAddress = addressParts.join(", ");
+        }
+
+        setLocation({ latitude, longitude });
+        setAddress(humanAddress); // Set the live human-readable address automatically
+        console.log("✅ Live address set:", humanAddress); // Debug log
+      } catch (error) {
+        console.error("Location error:", error);
         Alert.alert(
-          "Location Permission Required", 
-          "Location permission is required to set your shop location. You can still sign up and set your location manually.",
-          [
-            { text: "Continue", style: "default" },
-            { text: "Grant Permission", style: "default", onPress: () => {
-              // Try to request permission again
-              Location.requestForegroundPermissionsAsync().then(({ status }) => {
-                if (status === "granted") {
-                  // Retry location fetch
-                  Location.getCurrentPositionAsync({}).then((loc) => {
-                    const { latitude, longitude } = loc.coords;
-                    setLocation({ latitude, longitude });
-                  }).catch(console.error);
-                }
-              });
-            }}
-          ]
+          "Location Error",
+          "Unable to fetch your location automatically. Please enter your address manually.",
+          [{ text: "OK", style: "default" }]
         );
-        return;
       }
+    })();
+  }, []);
 
-      const loc = await Location.getCurrentPositionAsync({});
-      const { latitude, longitude } = loc.coords;
-
-      // Reverse geocode to get human-readable address
-      const geocode = await Location.reverseGeocodeAsync({ latitude, longitude });
-      let humanAddress = "";
-      if (geocode.length > 0) {
-        const place = geocode[0];
-        // Build clean address string by filtering out empty values
-        const addressParts = [
-          place.name,
-          place.street,
-          place.city,
-          place.region,
-          place.postalCode,
-          place.country
-        ].filter(part => part && part.trim().length > 0);
-        
-        humanAddress = addressParts.join(", ");
+  // Request image permission on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        setHasImagePermission(status === "granted");
+      } catch (err) {
+        console.warn("Image permission error:", err);
       }
+    })();
+  }, []);
 
-      setLocation({ latitude, longitude });
-      setAddress(humanAddress); // Set the live human-readable address automatically
-      console.log("✅ Live address set:", humanAddress); // Debug log
-    } catch (error) {
-      console.error("Location error:", error);
-      Alert.alert(
-        "Location Error", 
-        "Unable to fetch your location automatically. Please enter your address manually.",
-        [{ text: "OK", style: "default" }]
-      );
+  const pickImageForSignup = async () => {
+    if (!hasImagePermission) {
+      Alert.alert("Permission required", "Please allow photo library access in settings");
+      return;
     }
-  })();
-}, []);
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+      const canceled = res.hasOwnProperty("canceled")
+        ? res.canceled
+        : res.hasOwnProperty("cancelled")
+        ? res.cancelled
+        : false;
+      if (!canceled) {
+        const uri = res.uri || (res.assets && res.assets[0] && res.assets[0].uri);
+        if (uri) setAvatar(uri);
+      }
+    } catch (err) {
+      console.error("Pick image error", err);
+    }
+  };
 
   const handleSignUp = async () => {
     if (!name || !email || !phone || !shopName || !address || !password) {
@@ -120,23 +175,45 @@ useEffect(() => {
 
     setLoading(true);
     try {
+      // Use multipart/form-data to allow image upload
+      const form = new FormData();
+      form.append("name", name);
+      form.append("email", email);
+      form.append("password", password);
+      form.append("phone", phone);
+      form.append("address", address);
+      form.append("shop_name", shopName);
+      if (location?.latitude) form.append("latitude", String(location.latitude));
+      if (location?.longitude) form.append("longitude", String(location.longitude));
+      // append avatar as 'img' field if user picked one
+      if (avatar && !avatar.startsWith("http")) {
+        const filename = avatar.split("/").pop();
+        const match = /\.(\w+)$/.exec(filename ?? "");
+        const type = match ? `image/${match[1]}` : `image`;
+        // In React Native, FormData file should be: { uri, name, type }
+        form.append("img", { uri: avatar, name: filename, type });
+      }
+
+      // Do NOT set Content-Type here; RN will set appropriate boundary for multipart
       const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signup`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          email,
-          password,
-          phone,
-          address,
-          shop_name: shopName,
-          latitude: location?.latitude,
-          longitude: location?.longitude,
-        }),
+        body: form,
       });
 
-      const data = await response.json();
-      if (response.ok) {
+      const contentType = response.headers.get("content-type") || "";
+      let data;
+      if (contentType.includes("application/json")) {
+        data = await response.json();
+      } else {
+        // Try parsing as json fallback
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+      }
+
+      if (response.ok && data) {
         await AsyncStorage.setItem("token", String(data.token));
         if (data.user && data.user.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
@@ -145,7 +222,7 @@ useEffect(() => {
         Alert.alert("Success", "Account created!");
         router.replace("/(tabs)/orders");
       } else {
-        Alert.alert("Signup Failed", data.message || "Try again");
+        Alert.alert("Signup Failed", (data && data.message) || "Try again");
       }
     } catch (error) {
       console.error(error);
@@ -179,6 +256,30 @@ useEffect(() => {
           >
             Welcome
           </Text>
+
+          {/* Avatar picker + preview */}
+          <View style={{ alignItems: "center", marginBottom: 12 }}>
+            <TouchableOpacity onPress={pickImageForSignup} style={{ alignItems: "center" }}>
+              <View
+                style={{
+                  width: 96,
+                  height: 96,
+                  borderRadius: 48,
+                  overflow: "hidden",
+                  backgroundColor: colors.card,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  marginBottom: 8,
+                }}
+              >
+                {avatar ? (
+                  <Image source={{ uri: avatar }} style={{ width: 96, height: 96 }} />
+                ) : (
+                  <Text style={{ color: colors.subtext }}>Pick Image</Text>
+                )}
+              </View>
+            </TouchableOpacity>
+          </View>
 
           {/* Heading */}
           <Text
@@ -269,7 +370,6 @@ useEffect(() => {
               />
             </TouchableOpacity>
           </View>
-
 
           {/* Sign Up Button */}
           <TouchableOpacity
