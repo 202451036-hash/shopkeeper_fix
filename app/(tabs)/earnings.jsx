@@ -150,26 +150,22 @@ export default function RevenuePayments() {
         const data = await response.json();
         if (data.success) {
           Alert.alert(
-            "Payment Submitted Successfully!",
-            "Your payment has been recorded. Your due amount has been reset and a new cycle has started.",
-            [{ text: "Great!" }]
+            "Payment Request Submitted!",
+            "Your payment request has been submitted to admin for approval. You will be notified once it's processed.",
+            [{ text: "OK" }]
           );
           
-          // Refresh earnings data
-          fetchEarnings();
-          setPaymentStatus('approved');
+          // Keep payment status as pending until admin approval
+          setPaymentStatus('pending');
           
-          // Reset payment status after showing success
-          setTimeout(() => {
-            setPaymentStatus('none');
-          }, 3000);
+          // Don't refresh earnings data yet - wait for admin approval
         } else {
-          Alert.alert("Error", data.message || "Failed to submit payment");
+          Alert.alert("Error", data.message || "Failed to submit payment request");
           setPaymentStatus('none');
         }
       } else {
         const errorData = await response.json();
-        Alert.alert("Error", errorData.message || "Failed to submit payment");
+        Alert.alert("Error", errorData.message || "Failed to submit payment request");
         setPaymentStatus('none');
       }
 
