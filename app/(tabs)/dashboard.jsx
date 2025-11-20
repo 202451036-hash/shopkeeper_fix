@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Dimensions, RefreshControl, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,22 +8,24 @@ const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
 const SummaryCard = ({ title, value, color, theme }) => {
   const isDark = theme === "dark";
-  const cardBg = isDark ? '#18181b' : (color || '#fff');
+  const cardBg = isDark ? '#18181b' : '#fff';
   const titleColor = isDark ? '#cbd5e1' : '#64748b';
   const valueColor = isDark ? '#f1f5f9' : '#1e293b';
-  // Icon mapping for each card
+  // Icon mapping for each card - using simple text indicators
   const icons = {
-    "Top Selling": " ",
-    "Total Sales": " ",
-    "Delivered": " ",
-    "Pending": " ",
-    "Completed": " ",
-    "Cancelled": " "
+    "Top Selling": "★",
+    "Total Sales": "₹",
+    "Delivered": "✓",
+    "Pending": "○",
+    "Completed": "■",
+    "Cancelled": "✕"
   };
   return (
     <View style={[styles.card, { backgroundColor: cardBg }, isDark && styles.cardDark]}>
-      <Text style={styles.cardIcon}>{icons[title] || "📊"}</Text>
-      <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+      <View style={styles.cardHeader}>
+        <Text style={[styles.cardIcon, { color: titleColor }]}>{icons[title] || "■"}</Text>
+        <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+      </View>
       <Text style={[styles.cardValue, { color: valueColor }]}>{value}</Text>
     </View>
   );
@@ -176,50 +178,63 @@ export default function Dashboard() {
         }
       >
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>Shopkeeper Dashboard</Text>
-          <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>Your business at a glance</Text>
+          <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>Business Dashboard</Text>
+          <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>Monitor your shop's performance and analytics</Text>
+        </View>
+
+        {/* Welcome Section */}
+        <View style={[styles.welcomeCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <View style={styles.welcomeHeader}>
+            <View style={[styles.statusIndicator, { backgroundColor: '#10b981' }]} />
+            <Text style={[styles.welcomeTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+              System Status: Online
+            </Text>
+          </View>
+          <Text style={[styles.welcomeSubtitle, { color: isDark ? zinc[300] : zinc[700] }]}>
+            All systems operational. Your shop data is up to date.
+          </Text>
         </View>
 
         <View style={[styles.summaryGrid, { gap: screenWidth > 600 ? 18 : 12 }]}> 
           <SummaryCard
-            title="Top Selling"
-            value={`${stats.topSellingProduct?.name || "-"} (${stats.topSellingProduct?.sold || 0})`}
-            color={zinc[100]}
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
-          <SummaryCard
             title="Total Sales"
             value={`₹${Number(stats.totalSales || 0).toLocaleString()}`}
-            color={zinc[200]}
+            color="#dcfce7"
             theme={theme}
             style={{ width: cardWidth }}
           />
           <SummaryCard
             title="Delivered"
             value={stats.totalDelivered || 0}
-            color={zinc[300]}
+            color="#dbeafe"
             theme={theme}
             style={{ width: cardWidth }}
           />
           <SummaryCard
             title="Pending"
             value={stats.totalPending || 0}
-            color={zinc[200]}
+            color="#fef3c7"
             theme={theme}
             style={{ width: cardWidth }}
           />
           <SummaryCard
             title="Completed"
             value={stats.totalCompleted || 0}
-            color={zinc[100]}
+            color="#e0e7ff"
             theme={theme}
             style={{ width: cardWidth }}
           />
           <SummaryCard
             title="Cancelled"
             value={stats.totalCancelled || 0}
-            color={zinc[50]}
+            color="#fee2e2"
+            theme={theme}
+            style={{ width: cardWidth }}
+          />
+          <SummaryCard
+            title="Top Selling"
+            value={`${stats.topSellingProduct?.name || "No data"}`}
+            color="#f3e8ff"
             theme={theme}
             style={{ width: cardWidth }}
           />
@@ -235,6 +250,38 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     marginTop: 30,
     alignItems: 'center',
+  },
+  welcomeCard: {
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderLeftWidth: 4,
+    borderLeftColor: '#10b981',
+  },
+  welcomeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  statusIndicator: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 12,
+  },
+  welcomeTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  welcomeSubtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginLeft: 20,
   },
   headerTitle: {
     fontSize: 28,
@@ -254,46 +301,51 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   card: {
-    borderRadius: 18,
-    paddingVertical: 22,
-    paddingHorizontal: 18,
+    borderRadius: 8,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
     marginBottom: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
     backgroundColor: '#fff',
-    // Responsive width handled by parent
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   cardIcon: {
-    fontSize: 32,
-    marginBottom: 6,
-    opacity: 0.85,
+    fontSize: 14,
+    marginRight: 6,
+    opacity: 0.7,
+    fontWeight: 'bold',
   },
   cardDark: {
     shadowOpacity: 0.3,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 12,
     color: "#64748b",
-    marginBottom: 2,
-    fontWeight: "700",
-    textAlign: 'center',
-    letterSpacing: 0.2,
+    marginBottom: 4,
+    fontWeight: "500",
+    textAlign: 'left',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   cardTitleDark: {
     color: "#cbd5e1",
   },
   cardValue: {
-    fontSize: 24,
-    fontWeight: "800",
+    fontSize: 20,
+    fontWeight: "600",
     color: "#1e293b",
-    marginTop: 2,
-    textAlign: 'center',
-    letterSpacing: 0.3,
+    textAlign: 'left',
+    letterSpacing: -0.5,
   },
   cardValueDark: {
     color: "#f1f5f9",

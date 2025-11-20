@@ -1,19 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
-// import * as Location from "expo-location"; // removed live location usage
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
   Image,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   useColorScheme,
-  View,
+  View
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,15 +25,17 @@ const Profile = () => {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
 
-  const colors = {
-    background: isDark ? "#09090b" : "#f8fafc",
-    card: isDark ? "#23232a" : "#fff",
-    text: isDark ? "#f3f4f6" : "#1e293b",
-    subtext: isDark ? "#a1a1aa" : "#64748b",
-    border: isDark ? "#3f3f46" : "#e5e7eb",
-    accent: isDark ? "#fff" : "#000",
-    button: isDark ? "#fff" : "#000",
-    buttonText: isDark ? "#18181b" : "#fff",
+  const zinc = {
+    50: '#fafafa',
+    100: '#f4f4f5',
+    200: '#e4e4e7',
+    300: '#d4d4d8',
+    400: '#a1a1aa',
+    500: '#71717a',
+    600: '#52525b',
+    700: '#3f3f46',
+    800: '#27272a',
+    900: '#18181b',
   };
 
   const BACKEND_URL =
@@ -259,16 +262,9 @@ const Profile = () => {
 
   if (loading) {
     return (
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <ActivityIndicator size="large" color={colors.accent} />
-        <Text style={{ color: colors.text, marginTop: 16 }}>
+      <SafeAreaView style={[styles.container, styles.centered, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}>
+        <ActivityIndicator size="large" color="#059669" />
+        <Text style={[styles.loadingText, { color: isDark ? zinc[100] : zinc[900] }]}>
           Loading profile...
         </Text>
       </SafeAreaView>
@@ -286,235 +282,392 @@ const Profile = () => {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          paddingTop: width * 0.08,
-          paddingHorizontal: width * 0.06,
-        }}
-      >
-        {/* Avatar with edit overlay */}
-        <TouchableOpacity
-          onPress={handlePickImage}
-          activeOpacity={0.8}
-          style={{ alignSelf: "center" }}
-        >
-          <Image
-            source={{ uri: userData.avatar }}
-            style={{
-              width: width * 0.28,
-              height: width * 0.28,
-              borderRadius: width * 0.14,
-              marginTop: 40,
-              marginBottom: width * 0.03,
-              borderWidth: 3,
-              borderColor: colors.accent,
-              backgroundColor: colors.card,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              bottom: 10,
-              right: 10,
-              backgroundColor: colors.accent,
-              borderRadius: 20,
-              padding: 6,
-              borderWidth: 2,
-              borderColor: colors.background,
-            }}
-          >
-            <Text
-              style={{
-                color: colors.buttonText,
-                fontWeight: "bold",
-                fontSize: 16,
-              }}
-            >
-              ✎
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* Editable Fields */}
-        <TextInput
-          value={userData.name}
-          onChangeText={(name) => setUser({ ...userData, name })}
-          placeholder="Full Name"
-          placeholderTextColor={colors.subtext}
-          style={{
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 14,
-            padding: 12,
-            width: "100%",
-            marginBottom: 12,
-            fontSize: width * 0.045,
-            color: colors.text,
-            backgroundColor: colors.card,
-          }}
-        />
-
-        <TextInput
-          value={userData.email}
-          editable={false}
-          placeholder="Email"
-          placeholderTextColor={colors.subtext}
-          style={{
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 14,
-            padding: 12,
-            width: "100%",
-            marginBottom: 12,
-            fontSize: width * 0.045,
-            color: colors.subtext,
-            backgroundColor: isDark ? "#2a2a2e" : "#f1f5f9",
-          }}
-        />
-
-        <TextInput
-          value={userData.phone}
-          onChangeText={(phone) => setUser({ ...userData, phone })}
-          placeholder="Phone Number"
-          placeholderTextColor={colors.subtext}
-          style={{
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 14,
-            padding: 12,
-            width: "100%",
-            marginBottom: 12,
-            fontSize: width * 0.045,
-            color: colors.text,
-            backgroundColor: colors.card,
-          }}
-        />
-
-        <TextInput
-          value={userData.address}
-          onChangeText={(address) => setUser({ ...userData, address })}
-          placeholder="Address"
-          placeholderTextColor={colors.subtext}
-          style={{
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 14,
-            padding: 12,
-            width: "100%",
-            marginBottom: 12,
-            fontSize: width * 0.045,
-            color: colors.text,
-            backgroundColor: colors.card,
-          }}
-          multiline
-        />
-
-        {/* UPI ID */}
-        <TextInput
-          value={userData.upi_id}
-          onChangeText={(upi_id) => setUser({ ...userData, upi_id })}
-          placeholder="UPI ID (optional)"
-          placeholderTextColor={colors.subtext}
-          style={{
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 14,
-            padding: 12,
-            width: "100%",
-            marginBottom: 12,
-            fontSize: width * 0.045,
-            color: colors.text,
-            backgroundColor: colors.card,
-          }}
-        />
-
-        {/* UPI QR picker + preview */}
-        <View style={{ width: "100%", marginBottom: 12, alignItems: "center" }}>
-          <TouchableOpacity onPress={handlePickUpiQr} style={{ width: "100%", alignItems: "center" }}>
-            <View style={{ flexDirection: "row", width: "100%", gap: 12, alignItems: "center" }}>
-              <View style={{ flex: 1, padding: 12, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
-                <Text style={{ color: colors.subtext }}>UPI QR</Text>
-              </View>
-              {userData.upi_qr ? (
-                <Image source={{ uri: userData.upi_qr }} style={{ width: 56, height: 56, borderRadius: 8 }} />
-              ) : null}
-            </View>
-          </TouchableOpacity>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Account Settings
+          </Text>
+          <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>
+            Manage your profile and business information
+          </Text>
         </View>
 
-        {/* Removed live address controls - manual address entry only */}
-
-        {/* Save Button */}
-        <TouchableOpacity
-          style={{
-            marginTop: 10,
-            backgroundColor: colors.button,
-            borderRadius: 14,
-            paddingVertical: 14,
-            paddingHorizontal: 40,
-            alignItems: "center",
-            opacity: saving ? 0.7 : 1,
-            width: "100%",
-          }}
-          activeOpacity={0.85}
-          onPress={handleSave}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color={colors.buttonText} />
-          ) : (
-            <Text
-              style={{
-                color: colors.buttonText,
-                fontWeight: "700",
-                fontSize: width * 0.045,
-              }}
-            >
-              Save Changes
+        {/* Profile Card */}
+        <View style={[styles.profileCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          {/* Avatar Section */}
+          <View style={styles.avatarSection}>
+            <TouchableOpacity onPress={handlePickImage} style={styles.avatarContainer}>
+              <Image source={{ uri: userData.avatar }} style={styles.avatar} />
+              <View style={[styles.editBadge, { backgroundColor: '#059669' }]}>
+                <Text style={styles.editIcon}>✎</Text>
+              </View>
+            </TouchableOpacity>
+            <Text style={[styles.avatarLabel, { color: isDark ? zinc[300] : zinc[700] }]}>
+              Profile Photo
             </Text>
-          )}
-        </TouchableOpacity>
+          </View>
+        </View>
 
-        {/* Logout Button */}
-        <TouchableOpacity
-          style={{
-            marginTop: width * 0.04,
-            backgroundColor: "#b91c1c",
-            borderRadius: 14,
-            paddingVertical: 14,
-            paddingHorizontal: 40,
-            alignItems: "center",
-            width: "100%",
-          }}
-          activeOpacity={0.85}
-          onPress={async () => {
-            try {
-              await AsyncStorage.removeItem("token");
-              await AsyncStorage.removeItem("userId");
-              await AsyncStorage.removeItem("shopId");
-              router.replace("/signin");
-            } catch (error) {
-              console.error("Logout error:", error);
-              router.replace("/signin");
-            }
-          }}
-        >
-          <Text
-            style={{
-              color: "#fff",
-              fontWeight: "700",
-              fontSize: width * 0.045,
+        {/* Personal Information */}
+        <View style={[styles.section, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Personal Information
+          </Text>
+          
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Full Name</Text>
+            <TextInput
+              value={userData.name}
+              onChangeText={(name) => setUser({ ...userData, name })}
+              placeholder="Enter your full name"
+              placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+              style={[styles.input, { 
+                color: isDark ? zinc[100] : zinc[900],
+                backgroundColor: isDark ? zinc[700] : zinc[50],
+                borderColor: isDark ? zinc[600] : zinc[200]
+              }]}
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Email Address</Text>
+            <TextInput
+              value={userData.email}
+              editable={false}
+              placeholder="Email address"
+              placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+              style={[styles.input, styles.disabledInput, { 
+                color: isDark ? zinc[400] : zinc[500],
+                backgroundColor: isDark ? zinc[800] : zinc[100],
+                borderColor: isDark ? zinc[700] : zinc[300]
+              }]}
+            />
+            <Text style={[styles.inputHint, { color: isDark ? zinc[500] : zinc[400] }]}>
+              Email cannot be changed
+            </Text>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Phone Number</Text>
+            <TextInput
+              value={userData.phone}
+              onChangeText={(phone) => setUser({ ...userData, phone })}
+              placeholder="Enter your phone number"
+              placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+              keyboardType="phone-pad"
+              style={[styles.input, { 
+                color: isDark ? zinc[100] : zinc[900],
+                backgroundColor: isDark ? zinc[700] : zinc[50],
+                borderColor: isDark ? zinc[600] : zinc[200]
+              }]}
+            />
+          </View>
+        </View>
+
+        {/* Business Information */}
+        <View style={[styles.section, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Business Information
+          </Text>
+          
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Business Address</Text>
+            <TextInput
+              value={userData.address}
+              onChangeText={(address) => setUser({ ...userData, address })}
+              placeholder="Enter your business address"
+              placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+              multiline
+              numberOfLines={3}
+              style={[styles.input, styles.textArea, { 
+                color: isDark ? zinc[100] : zinc[900],
+                backgroundColor: isDark ? zinc[700] : zinc[50],
+                borderColor: isDark ? zinc[600] : zinc[200]
+              }]}
+            />
+          </View>
+        </View>
+
+        {/* Payment Information */}
+        <View style={[styles.section, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Payment Information
+          </Text>
+          
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>UPI ID</Text>
+            <TextInput
+              value={userData.upi_id}
+              onChangeText={(upi_id) => setUser({ ...userData, upi_id })}
+              placeholder="yourname@upi (optional)"
+              placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+              style={[styles.input, { 
+                color: isDark ? zinc[100] : zinc[900],
+                backgroundColor: isDark ? zinc[700] : zinc[50],
+                borderColor: isDark ? zinc[600] : zinc[200]
+              }]}
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>UPI QR Code</Text>
+            <TouchableOpacity onPress={handlePickUpiQr} style={[styles.qrUpload, { 
+              backgroundColor: isDark ? zinc[700] : zinc[50],
+              borderColor: isDark ? zinc[600] : zinc[200]
+            }]}>
+              {userData.upi_qr ? (
+                <View style={styles.qrPreview}>
+                  <Image source={{ uri: userData.upi_qr }} style={styles.qrImage} />
+                  <Text style={[styles.qrText, { color: isDark ? zinc[300] : zinc[700] }]}>
+                    Tap to change QR code
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.qrPlaceholder}>
+                  <Text style={[styles.qrPlaceholderText, { color: isDark ? zinc[400] : zinc[500] }]}>
+                    Tap to upload UPI QR code
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionButtons}>
+          <TouchableOpacity
+            style={[styles.saveButton, { opacity: saving ? 0.7 : 1 }]}
+            onPress={handleSave}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.saveButtonText}>Save Changes</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={async () => {
+              Alert.alert(
+                "Confirm Logout",
+                "Are you sure you want to logout?",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  { 
+                    text: "Logout", 
+                    style: "destructive",
+                    onPress: async () => {
+                      try {
+                        await AsyncStorage.removeItem("token");
+                        await AsyncStorage.removeItem("userId");
+                        await AsyncStorage.removeItem("shopId");
+                        router.replace("/signin");
+                      } catch (error) {
+                        console.error("Logout error:", error);
+                        router.replace("/signin");
+                      }
+                    }
+                  }
+                ]
+              );
             }}
           >
-            Logout
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <Text style={styles.logoutButtonText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollContent: {
+    padding: 16,
+  },
+  header: {
+    marginBottom: 24,
+    marginTop: 20,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  profileCard: {
+    borderRadius: 12,
+    padding: 24,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  avatarSection: {
+    alignItems: 'center',
+  },
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: 12,
+  },
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#f3f4f6',
+  },
+  editBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#fff',
+  },
+  editIcon: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  avatarLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  section: {
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 16,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  disabledInput: {
+    opacity: 0.6,
+  },
+  textArea: {
+    height: 80,
+    textAlignVertical: 'top',
+  },
+  inputHint: {
+    fontSize: 12,
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+  qrUpload: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 16,
+    alignItems: 'center',
+    minHeight: 100,
+    justifyContent: 'center',
+  },
+  qrPreview: {
+    alignItems: 'center',
+  },
+  qrImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  qrText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  qrPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrPlaceholderText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  actionButtons: {
+    marginTop: 8,
+    gap: 12,
+  },
+  saveButton: {
+    backgroundColor: '#059669',
+    borderRadius: 8,
+    paddingVertical: 16,
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  saveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  logoutButton: {
+    backgroundColor: '#dc2626',
+    borderRadius: 8,
+    paddingVertical: 16,
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  logoutButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+});
 
 export default Profile;
