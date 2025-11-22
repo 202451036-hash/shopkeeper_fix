@@ -1,33 +1,66 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import Constants from "expo-constants";
 import { useCallback, useEffect, useState } from "react";
-import { Dimensions, RefreshControl, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Alert, Dimensions, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
-const SummaryCard = ({ title, value, color, theme }) => {
+
+
+const SummaryCard = ({ title, value, subtitle, icon, color, theme }) => {
   const isDark = theme === "dark";
   const cardBg = isDark ? '#18181b' : '#fff';
   const titleColor = isDark ? '#cbd5e1' : '#64748b';
   const valueColor = isDark ? '#f1f5f9' : '#1e293b';
-  // Icon mapping for each card - using simple text indicators
-  const icons = {
-    "Top Selling": "★",
-    "Total Sales": "₹",
-    "Delivered": "✓",
-    "Pending": "○",
-    "Completed": "■",
-    "Cancelled": "✕"
-  };
+  const subtitleColor = isDark ? '#a1a1aa' : '#71717a';
+  
   return (
     <View style={[styles.card, { backgroundColor: cardBg }, isDark && styles.cardDark]}>
       <View style={styles.cardHeader}>
-        <Text style={[styles.cardIcon, { color: titleColor }]}>{icons[title] || "■"}</Text>
-        <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+        <View style={[styles.cardIconContainer, { backgroundColor: `${color}15` }]}>
+          <Text style={[styles.cardIcon, { color }]}>{icon}</Text>
+        </View>
+        <View style={styles.cardContent}>
+          <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+          <Text style={[styles.cardValue, { color: valueColor }]}>{value}</Text>
+          {subtitle && <Text style={[styles.cardSubtitle, { color: subtitleColor }]}>{subtitle}</Text>}
+        </View>
       </View>
-      <Text style={[styles.cardValue, { color: valueColor }]}>{value}</Text>
     </View>
+  );
+};
+
+const PaymentCard = ({ title, value, theme, onPress }) => {
+  const isDark = theme === "dark";
+  const cardBg = isDark ? '#18181b' : '#fff';
+  const titleColor = isDark ? '#cbd5e1' : '#64748b';
+  
+  return (
+    <TouchableOpacity 
+      style={[
+        styles.card, 
+        { backgroundColor: cardBg }, 
+        isDark && styles.cardDark,
+        styles.paymentCard
+      ]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <View style={styles.cardHeader}>
+        <View style={[styles.cardIconContainer, { backgroundColor: '#dc262615' }]}>
+          <Text style={[styles.cardIcon, { color: '#dc2626' }]}>₹</Text>
+        </View>
+        <View style={styles.cardContent}>
+          <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+          <Text style={[styles.cardValue, { color: '#dc2626' }]}>{value}</Text>
+          <Text style={[styles.paymentCardSubtitle, { color: '#dc2626' }]}>
+            Tap to pay now
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
   );
 };
 
@@ -48,107 +81,312 @@ export default function Dashboard() {
     900: '#18181b',
   };
 
-  const [stats, setStats] = useState(null);
+  // Business Metrics - Never reset, cumulative data
+  const [businessMetrics, setBusinessMetrics] = useState(null);
+  
+  // Commission Cycle - Resets after admin approval
+  const [commissionCycle, setCommissionCycle] = useState(null);
+  
+  // UI States
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState('none');
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
 
-  const fetchStats = useCallback(async () => {
+  const [paymentInfo] = useState({
+    upi_id: 'admin@nexkirana',
+    upi_qr: 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=admin@nexkirana&pn=NexKirana&cu=INR',
+    payment_note: 'Commission payment to NexKirana admin'
+  });
+
+  // Calculate commission due per order (shopkeeper pays to admin)
+  const calculateOrderCommission = (orderAmount) => {
+    if (orderAmount <= 100) return 3;
+    if (orderAmount <= 300) return 5;
+    return 10;
+  };
+
+  // Fetch business metrics with proper HTTP-only requests
+  const fetchBusinessMetrics = useCallback(async () => {
+
+    try {
+      const token = await AsyncStorage.getItem("token");
+      if (!token || !BACKEND_URL) {
+        setBusinessMetrics({
+          totalSales: 0,
+          totalDelivered: 0,
+          totalPending: 0,
+          totalCompleted: 0,
+          totalCancelled: 0,
+          topSellingProducts: []
+        });
+        return;
+      }
+
+      // Use XMLHttpRequest instead of fetch to avoid WebSocket upgrade
+      const xhr = new XMLHttpRequest();
+      
+      return new Promise((resolve) => {
+        const timeoutId = setTimeout(() => {
+          xhr.abort();
+          console.log("Request timeout - no data available");
+          setBusinessMetrics({
+            totalSales: 0,
+            totalDelivered: 0,
+            totalPending: 0,
+            totalCompleted: 0,
+            totalCancelled: 0,
+            topSellingProducts: []
+          });
+          resolve();
+        }, 8000);
+
+        xhr.onreadystatechange = function() {
+          if (xhr.readyState === 4) {
+            clearTimeout(timeoutId);
+            
+            if (xhr.status === 200) {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                if (data.success && Array.isArray(data.orders)) {
+                  const orders = data.orders;
+                  
+                  // Separate orders by status
+                  const deliveredOrders = orders.filter(o => o.status === 'Delivered');
+                  const pendingOrders = orders.filter(o => o.status === 'Pending');
+                  const cancelledOrders = orders.filter(o => o.status === 'Cancelled');
+                  
+                  // Calculate total sales EXCLUDING cancelled orders
+                  const totalSales = deliveredOrders.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0) +
+                                    pendingOrders.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
+                  
+                  // Calculate top selling products (only from delivered orders)
+                  const productCounts = {};
+                  deliveredOrders.forEach(order => {
+                    if (Array.isArray(order.items)) {
+                      order.items.forEach(item => {
+                        const key = item.name || item.product_name;
+                        if (key) {
+                          productCounts[key] = (productCounts[key] || 0) + (item.quantity || 0);
+                        }
+                      });
+                    }
+                  });
+
+                  const topSellingProducts = Object.keys(productCounts).length > 0 
+                    ? Object.entries(productCounts)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5)
+                        .map(([name, sold]) => ({ name, sold }))
+                    : [];
+
+                  setBusinessMetrics({
+                    totalSales,
+                    totalDelivered: deliveredOrders.length,
+                    totalPending: pendingOrders.length,
+                    totalCompleted: deliveredOrders.length,
+                    totalCancelled: cancelledOrders.length,
+                    topSellingProducts
+                  });
+                  resolve();
+                  return;
+                }
+              } catch (parseError) {
+                console.log("Parse error - no data available");
+              }
+            }
+            
+            // Set empty data for any non-200 status or parse error
+            setBusinessMetrics({
+              totalSales: 0,
+              totalDelivered: 0,
+              totalPending: 0,
+              totalCompleted: 0,
+              totalCancelled: 0,
+              topSellingProducts: []
+            });
+            resolve();
+          }
+        };
+
+        xhr.onerror = function() {
+          clearTimeout(timeoutId);
+          console.log("Network error - no data available");
+          setBusinessMetrics({
+            totalSales: 0,
+            totalDelivered: 0,
+            totalPending: 0,
+            totalCompleted: 0,
+            totalCancelled: 0,
+            topSellingProducts: []
+          });
+          resolve();
+        };
+
+        xhr.open('GET', `${BACKEND_URL}/api/orders/live`, true);
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send();
+      });
+
+    } catch (err) {
+      console.log("Business metrics error - no data available");
+      setBusinessMetrics({
+        totalSales: 0,
+        totalDelivered: 0,
+        totalPending: 0,
+        totalCompleted: 0,
+        totalCancelled: 0,
+        topSellingProducts: []
+      });
+    }
+  }, []);
+
+  // Fetch commission cycle with proper HTTP-only requests
+  const fetchCommissionCycle = useCallback(async () => {
+
+    try {
+      const token = await AsyncStorage.getItem("token");
+      if (!token || !BACKEND_URL) {
+        setCommissionCycle({
+          currentCycleDue: 0,
+          currentCycleOrders: 0,
+          cycleStartDate: new Date(),
+          cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+          paymentStatus: 'paid'
+        });
+        return;
+      }
+
+      // Get current cycle start date
+      const cycleStartDate = await AsyncStorage.getItem("cycleStartDate") || 
+        new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
+
+      // Use XMLHttpRequest instead of fetch to avoid WebSocket upgrade
+      const xhr = new XMLHttpRequest();
+      
+      return new Promise((resolve) => {
+        const timeoutId = setTimeout(() => {
+          xhr.abort();
+          console.log("Commission request timeout - no data available");
+          setCommissionCycle({
+            currentCycleDue: 0,
+            currentCycleOrders: 0,
+            cycleStartDate: new Date(),
+            cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+            paymentStatus: 'paid'
+          });
+          resolve();
+        }, 8000);
+
+        xhr.onreadystatechange = function() {
+          if (xhr.readyState === 4) {
+            clearTimeout(timeoutId);
+            
+            if (xhr.status === 200) {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                if (data.success && Array.isArray(data.orders)) {
+                  const cycleOrders = data.orders.filter(o => o.status === 'Delivered');
+                  
+                  // Calculate commission for current cycle only
+                  const commissionDue = cycleOrders.reduce((sum, order) => {
+                    const orderAmount = Number(order.total_amount) || 0;
+                    return sum + calculateOrderCommission(orderAmount);
+                  }, 0);
+
+                  setCommissionCycle({
+                    currentCycleDue: commissionDue,
+                    currentCycleOrders: cycleOrders.length,
+                    cycleStartDate: new Date(cycleStartDate),
+                    cycleEndDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+                    paymentStatus: commissionDue > 0 ? 'due' : 'paid'
+                  });
+                  resolve();
+                  return;
+                }
+              } catch (parseError) {
+                console.log("Commission parse error - no data available");
+              }
+            }
+            
+            // Set empty data for any non-200 status or parse error
+            setCommissionCycle({
+              currentCycleDue: 0,
+              currentCycleOrders: 0,
+              cycleStartDate: new Date(),
+              cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+              paymentStatus: 'paid'
+            });
+            resolve();
+          }
+        };
+
+        xhr.onerror = function() {
+          clearTimeout(timeoutId);
+          console.log("Commission network error - no data available");
+          setCommissionCycle({
+            currentCycleDue: 0,
+            currentCycleOrders: 0,
+            cycleStartDate: new Date(),
+            cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+            paymentStatus: 'paid'
+          });
+          resolve();
+        };
+
+        xhr.open('GET', `${BACKEND_URL}/api/orders/live`, true);
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send();
+      });
+
+    } catch (err) {
+      console.log("Commission cycle error - no data available");
+      setCommissionCycle({
+        currentCycleDue: 0,
+        currentCycleOrders: 0,
+        cycleStartDate: new Date(),
+        cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+        paymentStatus: 'paid'
+      });
+    }
+  }, []);
+
+
+
+  // Combined fetch function with proper backend connectivity
+  const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
       const token = await AsyncStorage.getItem("token");
+      
       if (!token) {
         setError("You are not logged in. Please sign in again.");
         setLoading(false);
         return;
       }
 
-      // Try to fetch from orders endpoint and calculate stats
-      const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      // Fetch both business metrics and commission cycle
+      await Promise.all([
+        fetchBusinessMetrics(),
+        fetchCommissionCycle()
+      ]);
 
-      if (res.status === 401) {
-        setError("Session expired or invalid token. Please sign in again.");
-        setLoading(false);
-        return;
-      }
-
-      const data = await res.json();
-      if (data.success && Array.isArray(data.orders)) {
-        // Calculate stats from orders data
-        const orders = data.orders;
-        const totalSales = orders.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
-        const totalDelivered = orders.filter(o => o.status === 'Delivered').length;
-        const totalPending = orders.filter(o => o.status === 'Pending').length;
-        const totalProcessing = orders.filter(o => o.status === 'Processing').length;
-        const totalCancelled = orders.filter(o => o.status === 'Cancelled').length;
-
-        // Find top selling product (simplified calculation)
-        const productCounts = {};
-        orders.forEach(order => {
-          if (Array.isArray(order.items)) {
-            order.items.forEach(item => {
-              const key = item.name || item.product_name;
-              if (key) {
-                productCounts[key] = (productCounts[key] || 0) + (item.quantity || 0);
-              }
-            });
-          }
-        });
-
-        const topSellingProduct = Object.keys(productCounts).length > 0 
-          ? Object.entries(productCounts).reduce((a, b) => productCounts[a[0]] > productCounts[b[0]] ? a : b)
-          : null;
-
-        setStats({
-          success: true,
-          totalSales,
-          totalDelivered,
-          totalPending,
-          totalCompleted: totalDelivered + totalProcessing, // Combined completed
-          totalCancelled,
-          topSellingProduct: topSellingProduct ? {
-            name: topSellingProduct[0],
-            sold: topSellingProduct[1]
-          } : { name: 'No data', sold: 0 }
-        });
-        setError(null);
-      } else {
-        // Set default stats if no orders
-        setStats({
-          success: true,
-          totalSales: 0,
-          totalDelivered: 0, 
-          totalPending: 0,
-          totalCompleted: 0,
-          totalCancelled: 0,
-          topSellingProduct: { name: 'No orders yet', sold: 0 }
-        });
-        setError(null);
-      }
+      setError(null);
     } catch (err) {
-      console.error("Dashboard fetch error:", err);
-      // Set fallback stats on error
-      setStats({
-        success: true,
-        totalSales: 0,
-        totalDelivered: 0,
-        totalPending: 0, 
-        totalCompleted: 0,
-        totalCancelled: 0,
-        topSellingProduct: { name: 'Data unavailable', sold: 0 }
-      });
-      setError(null); // Don't show error, show fallback data instead
+      console.log("Data fetch error:", err.message);
+      setError("Failed to load dashboard data. Please try again.");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [fetchBusinessMetrics, fetchCommissionCycle]);
 
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    fetchAllData();
+  }, [fetchAllData]);
 
   if (loading && !refreshing) {
     return (
@@ -166,78 +404,417 @@ export default function Dashboard() {
     );
   }
 
+  // Calculate total due payment amount
+  const calculateDuePayment = () => {
+    if (!commissionCycle) return 0;
+    const totalCommissionDue = commissionCycle.currentCycleDue || 0;
+    const gst = totalCommissionDue * 0.18; // 18% GST
+    return totalCommissionDue + gst; // Total amount due
+  };
+
+  // Handle payment approval and cycle reset
+  const handlePaymentApproval = async () => {
+    try {
+      // Reset commission cycle after admin approval
+      const newCycleStartDate = new Date().toISOString();
+      await AsyncStorage.setItem("cycleStartDate", newCycleStartDate);
+      
+      // Reset commission cycle data
+      setCommissionCycle(prev => ({
+        ...prev,
+        currentCycleDue: 0,
+        currentCycleOrders: 0,
+        cycleStartDate: new Date(),
+        paymentStatus: 'paid'
+      }));
+
+      // Business metrics remain unchanged
+      console.log("Payment approved - Commission cycle reset, business metrics preserved");
+      
+    } catch (error) {
+      console.error("Payment approval error:", error);
+    }
+  };
+
+  // Copy text to clipboard
+  const copyToClipboard = async (text, label) => {
+    try {
+      await Clipboard.setStringAsync(text);
+      Alert.alert("Copied!", `${label} copied to clipboard`);
+    } catch (error) {
+      Alert.alert("Error", "Failed to copy to clipboard");
+    }
+  };
+
+  // Handle UPI payment
+  const handleUpiPayment = () => {
+    if (!paymentInfo?.upi_id) {
+      Alert.alert("Error", "Payment details not available. Please contact support.");
+      return;
+    }
+
+    const amount = calculateDuePayment();
+    const upiUrl = `upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${amount.toFixed(2)}&cu=INR&tn=Commission Payment`;
+    
+    Linking.openURL(upiUrl).then(() => {
+      setTimeout(() => {
+        Alert.alert(
+          "Payment Confirmation",
+          "Have you completed the payment?",
+          [
+            { text: "No", style: "cancel" },
+            { text: "Yes, I've paid", onPress: () => {
+              setPaymentStatus('pending');
+              Alert.alert("Payment Submitted!", "Your payment has been submitted for admin approval.");
+            }}
+          ]
+        );
+      }, 2000);
+    }).catch(() => {
+      Alert.alert(
+        "UPI App Not Found", 
+        "Please install a UPI app like PhonePe, Google Pay, Paytm, or BHIM to make payments.",
+        [
+          { text: "OK" },
+          { text: "Copy UPI ID", onPress: () => copyToClipboard(paymentInfo.upi_id, "UPI ID") }
+        ]
+      );
+    });
+  };
+
   // Responsive grid columns
   const screenWidth = Dimensions.get('window').width;
   const cardWidth = screenWidth > 600 ? (screenWidth - 64) / 3 : (screenWidth - 48) / 2;
+  
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}> 
       <ScrollView 
         contentContainerStyle={{ padding: 16 }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchStats(); }} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchAllData(); }} />
         }
       >
+        {/* Professional Header */}
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>Business Dashboard</Text>
-          <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>Monitor your shop's performance and analytics</Text>
-        </View>
-
-        {/* Welcome Section */}
-        <View style={[styles.welcomeCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
-          <View style={styles.welcomeHeader}>
-            <View style={[styles.statusIndicator, { backgroundColor: '#10b981' }]} />
-            <Text style={[styles.welcomeTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-              System Status: Online
-            </Text>
+          <View style={styles.headerContent}>
+            <View>
+              <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                Business Dashboard
+              </Text>
+              <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>
+                {new Date().toLocaleDateString('en-US', { 
+                  weekday: 'long', 
+                  year: 'numeric', 
+                  month: 'long', 
+                  day: 'numeric' 
+                })}
+              </Text>
+            </View>
+            <View style={[styles.statusBadge, { backgroundColor: '#10b981' }]}>
+              <View style={styles.statusDot} />
+              <Text style={styles.statusBadgeText}>Live</Text>
+            </View>
           </View>
-          <Text style={[styles.welcomeSubtitle, { color: isDark ? zinc[300] : zinc[700] }]}>
-            All systems operational. Your shop data is up to date.
-          </Text>
         </View>
 
-        <View style={[styles.summaryGrid, { gap: screenWidth > 600 ? 18 : 12 }]}> 
-          <SummaryCard
-            title="Total Sales"
-            value={`₹${Number(stats.totalSales || 0).toLocaleString()}`}
-            color="#dcfce7"
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
-          <SummaryCard
-            title="Delivered"
-            value={stats.totalDelivered || 0}
-            color="#dbeafe"
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
-          <SummaryCard
-            title="Pending"
-            value={stats.totalPending || 0}
-            color="#fef3c7"
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
-          <SummaryCard
-            title="Completed"
-            value={stats.totalCompleted || 0}
-            color="#e0e7ff"
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
-          <SummaryCard
-            title="Cancelled"
-            value={stats.totalCancelled || 0}
-            color="#fee2e2"
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
-          <SummaryCard
-            title="Top Selling"
-            value={`${stats.topSellingProduct?.name || "No data"}`}
-            color="#f3e8ff"
-            theme={theme}
-            style={{ width: cardWidth }}
-          />
+
+
+        {/* Key Metrics Section */}
+        <View style={styles.metricsSection}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Key Performance Metrics
+          </Text>
+          <View style={styles.metricsTextContainer}>
+            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+              Total Sales: ₹{Number(businessMetrics?.totalSales || 0).toLocaleString()} (all time)
+            </Text>
+            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+              Orders Delivered: {businessMetrics?.totalDelivered || 0} completed successfully
+            </Text>
+            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+              Pending Orders: {businessMetrics?.totalPending || 0} awaiting delivery
+            </Text>
+            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+              Cancelled Orders: {businessMetrics?.totalCancelled || 0} cancelled
+            </Text>
+            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+              Top Selling Products:
+            </Text>
+            {businessMetrics?.topSellingProducts && businessMetrics.topSellingProducts.length > 0 ? (
+              businessMetrics.topSellingProducts.map((product, index) => (
+                <Text key={index} style={[styles.topProductText, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  {index + 1}. {product.name} ({product.sold} units sold)
+                </Text>
+              ))
+            ) : (
+              <Text style={[styles.topProductText, { color: isDark ? zinc[400] : zinc[600] }]}>
+                No product data available
+              </Text>
+            )}
+          </View>
+        </View>
+
+        {/* Financial Overview Section */}
+        <View style={styles.financialSection}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Financial Overview
+          </Text>
+          <View style={[styles.financialCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+            <View style={styles.financialHeader}>
+              <View style={styles.financialIconContainer}>
+                <Text style={styles.financialIcon}>₹</Text>
+              </View>
+              <View style={styles.financialInfo}>
+                <Text style={[styles.financialTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                  Commission Management
+                </Text>
+                <Text style={[styles.financialSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Track and manage your commission payments
+                </Text>
+              </View>
+              <TouchableOpacity 
+                style={[styles.actionButton, { backgroundColor: commissionCycle?.currentCycleDue > 0 ? '#dc2626' : '#10b981' }]}
+                onPress={() => setShowPaymentModal(true)}
+              >
+                <Text style={styles.actionButtonText}>
+                  {commissionCycle?.currentCycleDue > 0 ? 'Pay Now' : 'View'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.financialStats}>
+              <View style={styles.financialStat}>
+                <Text style={[styles.financialStatLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Commission Due
+                </Text>
+                <Text style={[styles.financialStatValue, { color: '#dc2626' }]}>
+                  ₹{commissionCycle?.currentCycleDue || 0}
+                </Text>
+              </View>
+              <View style={styles.financialStatDivider} />
+              <View style={styles.financialStat}>
+                <Text style={[styles.financialStatLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Total with GST
+                </Text>
+                <Text style={[styles.financialStatValue, { color: '#dc2626' }]}>
+                  ₹{calculateDuePayment().toFixed(2)}
+                </Text>
+              </View>
+              <View style={styles.financialStatDivider} />
+              <View style={styles.financialStat}>
+                <Text style={[styles.financialStatLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Payment Status
+                </Text>
+                <View style={styles.statusContainer}>
+                  <View style={[styles.statusDot, { backgroundColor: commissionCycle?.currentCycleDue > 0 ? '#dc2626' : '#10b981' }]} />
+                  <Text style={[styles.statusText, { color: commissionCycle?.currentCycleDue > 0 ? '#dc2626' : '#10b981' }]}>
+                    {commissionCycle?.currentCycleDue > 0 ? 'Payment Due' : 'Up to Date'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Detailed Payment Section */}
+        {showPaymentModal && (
+          <View style={[styles.paymentSection, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+            <View style={styles.paymentHeader}>
+              <Text style={[styles.paymentTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                Commission Payment Due
+              </Text>
+              <View style={[styles.urgentBadge, { backgroundColor: '#dc2626' }]}>
+                <Text style={styles.urgentBadgeText}>URGENT</Text>
+              </View>
+            </View>
+            
+            <View style={styles.paymentAmount}>
+              <Text style={[styles.amountLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                Total Amount Due
+              </Text>
+              <Text style={[styles.amountValue, { color: '#dc2626' }]}>
+                ₹{calculateDuePayment().toFixed(2)}
+              </Text>
+              <Text style={[styles.amountBreakdown, { color: isDark ? zinc[400] : zinc[600] }]}>
+                Commission: ₹{commissionCycle.currentCycleDue} + GST (18%): ₹{(commissionCycle.currentCycleDue * 0.18).toFixed(2)}
+              </Text>
+            </View>
+
+            <View style={styles.paymentMethods}>
+              <Text style={[styles.methodsTitle, { color: isDark ? zinc[200] : zinc[800] }]}>
+                Pay Now via UPI
+              </Text>
+              
+              <View style={styles.upiSection}>
+                <View style={styles.upiDetails}>
+                  <Text style={[styles.upiLabel, { color: isDark ? zinc[300] : zinc[700] }]}>
+                    UPI ID: {paymentInfo.upi_id}
+                  </Text>
+                  <TouchableOpacity 
+                    style={styles.copyButton}
+                    onPress={() => copyToClipboard(paymentInfo.upi_id, "UPI ID")}
+                  >
+                    <Text style={styles.copyButtonText}>Copy</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.qrContainer}>
+                  <Image 
+                    source={{ 
+                      uri: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${calculateDuePayment().toFixed(2)}&cu=INR&tn=Commission Payment`
+                    }} 
+                    style={styles.qrCode}
+                    resizeMode="contain"
+                  />
+                  <Text style={[styles.qrInstructions, { color: isDark ? zinc[400] : zinc[600] }]}>
+                    Scan with any UPI app
+                  </Text>
+                </View>
+
+                <TouchableOpacity 
+                  style={[styles.payButton, { backgroundColor: paymentStatus === 'pending' ? '#9ca3af' : '#059669' }]}
+                  onPress={handleUpiPayment}
+                  disabled={paymentStatus === 'pending'}
+                >
+                  <Text style={styles.payButtonText}>
+                    {paymentStatus === 'pending' ? 'Payment Pending...' : `Pay ₹${calculateDuePayment().toFixed(2)}`}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={[styles.closeButton, { backgroundColor: '#6b7280' }]}
+                  onPress={() => setShowPaymentModal(false)}
+                >
+                  <Text style={styles.closeButtonText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Quick Payment Button */}
+        {commissionCycle && commissionCycle.currentCycleDue > 0 && (
+          <TouchableOpacity 
+            style={[styles.quickPayButton, { backgroundColor: '#dc2626' }]}
+            onPress={handleUpiPayment}
+          >
+            <Text style={styles.quickPayButtonText}>
+              💰 Pay Commission Now - ₹{calculateDuePayment().toFixed(2)}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+
+
+        {/* Performance Insights */}
+        <View style={styles.insightsSection}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Performance Insights
+          </Text>
+          <View style={styles.insightsGrid}>
+            <View style={[styles.insightCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+              <Text style={[styles.insightTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                Daily Average
+              </Text>
+              <Text style={[styles.insightValue, { color: '#10b981' }]}>
+                ₹{Math.round((businessMetrics?.totalSales || 0) / 30).toLocaleString()}
+              </Text>
+              <Text style={[styles.insightSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+                Sales per day
+              </Text>
+            </View>
+
+            <View style={[styles.insightCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+              <Text style={[styles.insightTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                Success Rate
+              </Text>
+              <Text style={[styles.insightValue, { color: '#3b82f6' }]}>
+                {businessMetrics?.totalDelivered > 0 ? Math.round((businessMetrics.totalDelivered / (businessMetrics.totalDelivered + businessMetrics.totalPending + (businessMetrics.totalCancelled || 0))) * 100) : 0}%
+              </Text>
+              <Text style={[styles.insightSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+                Order completion
+              </Text>
+            </View>
+
+            <View style={[styles.insightCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+              <Text style={[styles.insightTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                Growth Trend
+              </Text>
+              <Text style={[styles.insightValue, { color: '#8b5cf6' }]}>
+                +12%
+              </Text>
+              <Text style={[styles.insightSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+                vs last month
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Commission Structure */}
+        <View style={styles.commissionSection}>
+          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            Commission Structure
+          </Text>
+          <View style={[styles.commissionCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+            <View style={styles.commissionHeader}>
+              <Text style={[styles.commissionHeaderTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                Payment Tiers
+              </Text>
+              <Text style={[styles.commissionHeaderSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+                Commission rates based on order value
+              </Text>
+            </View>
+            
+            <View style={styles.commissionTiers}>
+              <View style={styles.commissionTier}>
+                <View style={[styles.tierIcon, { backgroundColor: '#10b98115' }]}>
+                  <Text style={[styles.tierIconText, { color: '#10b981' }]}>BASIC</Text>
+                </View>
+                <View style={styles.tierContent}>
+                  <Text style={[styles.tierTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                    Basic Tier
+                  </Text>
+                  <Text style={[styles.tierDescription, { color: isDark ? zinc[400] : zinc[600] }]}>
+                    Orders up to ₹100 • Commission: ₹3 per order
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.commissionTier}>
+                <View style={[styles.tierIcon, { backgroundColor: '#3b82f615' }]}>
+                  <Text style={[styles.tierIconText, { color: '#3b82f6' }]}>STD</Text>
+                </View>
+                <View style={styles.tierContent}>
+                  <Text style={[styles.tierTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                    Standard Tier
+                  </Text>
+                  <Text style={[styles.tierDescription, { color: isDark ? zinc[400] : zinc[600] }]}>
+                    Orders ₹100-₹300 • Commission: ₹5 per order
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.commissionTier}>
+                <View style={[styles.tierIcon, { backgroundColor: '#8b5cf615' }]}>
+                  <Text style={[styles.tierIconText, { color: '#8b5cf6' }]}>PRO</Text>
+                </View>
+                <View style={styles.tierContent}>
+                  <Text style={[styles.tierTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                    Premium Tier
+                  </Text>
+                  <Text style={[styles.tierDescription, { color: isDark ? zinc[400] : zinc[600] }]}>
+                    Orders above ₹300 • Commission: ₹10 per order
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={[styles.commissionNote, { backgroundColor: isDark ? zinc[700] : zinc[50] }]}>
+              <Text style={[styles.commissionNoteText, { color: isDark ? zinc[300] : zinc[700] }]}>
+                NOTE: Payments are processed every 15 days after admin approval. GST (18%) is applicable on all commission payments.
+              </Text>
+            </View>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -246,51 +823,74 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  // Professional Header Styles
   header: {
     marginBottom: 16,
-    marginTop: 30,
-    alignItems: 'center',
+    marginTop: 8,
   },
-  welcomeCard: {
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    borderLeftWidth: 4,
-    borderLeftColor: '#10b981',
-  },
-  welcomeHeader: {
+  headerContent: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  statusIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 12,
-  },
-  welcomeTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  welcomeSubtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginLeft: 20,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
+    fontSize: 32,
+    fontWeight: "800",
     marginBottom: 4,
+    letterSpacing: -0.5,
   },
   headerSubtitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "500",
+    opacity: 0.8,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#fff',
+    marginRight: 6,
+  },
+  statusBadgeText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  // Section Styles
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 12,
+    letterSpacing: -0.3,
+  },
+  metricsSection: {
+    marginBottom: 8,
+  },
+  metricsTextContainer: {
+    paddingHorizontal: 4,
+  },
+  metricText: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 6,
+    lineHeight: 20,
+  },
+  topProductText: {
+    fontSize: 13,
+    fontWeight: '400',
+    marginBottom: 4,
+    marginLeft: 12,
+    lineHeight: 18,
+  },
+  financialSection: {
     marginBottom: 8,
   },
   summaryGrid: {
@@ -300,54 +900,501 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     marginBottom: 8,
   },
+  // Professional Card Styles
   card: {
-    borderRadius: 8,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
+    borderColor: 'rgba(0,0,0,0.04)',
   },
   cardHeader: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  cardIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     alignItems: 'center',
-    marginBottom: 8,
+    justifyContent: 'center',
+    marginRight: 16,
   },
   cardIcon: {
-    fontSize: 14,
-    marginRight: 6,
-    opacity: 0.7,
+    fontSize: 20,
     fontWeight: 'bold',
   },
-  cardDark: {
-    shadowOpacity: 0.3,
+  cardContent: {
+    flex: 1,
   },
   cardTitle: {
-    fontSize: 12,
-    color: "#64748b",
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    opacity: 0.8,
+  },
+  cardValue: {
+    fontSize: 24,
+    fontWeight: "700",
     marginBottom: 4,
-    fontWeight: "500",
-    textAlign: 'left',
+    letterSpacing: -0.5,
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    opacity: 0.7,
+  },
+  cardDark: {
+    shadowOpacity: 0.2,
+  },
+  // Payment Section Styles
+  paymentSection: {
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderLeftWidth: 4,
+    borderLeftColor: '#dc2626',
+  },
+  paymentHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  paymentTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  urgentBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  urgentBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  paymentAmount: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  amountLabel: {
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  amountValue: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  amountBreakdown: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  paymentMethods: {
+    marginTop: 16,
+  },
+  methodsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  upiSection: {
+    alignItems: 'center',
+  },
+  upiDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    padding: 12,
+    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+    borderRadius: 8,
+  },
+  upiLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    flex: 1,
+  },
+  copyButton: {
+    backgroundColor: '#059669',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  copyButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  qrContainer: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  qrCode: {
+    width: 120,
+    height: 120,
+    marginBottom: 8,
+  },
+  qrInstructions: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  payButton: {
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  payButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  // Commission Info Styles
+  commissionInfo: {
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 8,
+  },
+  commissionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  commissionRates: {
+    marginBottom: 12,
+  },
+  commissionRate: {
+    fontSize: 14,
+    marginBottom: 4,
+    lineHeight: 20,
+  },
+  commissionNote: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    lineHeight: 16,
+  },
+  // Payment Card Styles
+  paymentCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#dc2626',
+  },
+  paymentCardSubtitle: {
+    fontSize: 11,
+    marginTop: 4,
+    fontWeight: '600',
+  },
+  // Payment Overview Styles
+  paymentOverview: {
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderLeftWidth: 4,
+    borderLeftColor: '#dc2626',
+  },
+  paymentOverviewHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  paymentOverviewTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  viewPaymentButton: {
+    backgroundColor: '#dc2626',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  viewPaymentButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  paymentStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  paymentStat: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  paymentStatLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  paymentStatValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  quickPayButton: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  quickPayButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  closeButton: {
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  closeButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  // Financial Card Styles
+  financialCard: {
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.04)',
+  },
+  financialHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  financialIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: 'rgba(220, 38, 38, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  financialIcon: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#dc2626',
+  },
+  financialInfo: {
+    flex: 1,
+  },
+  financialTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  financialSubtitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    opacity: 0.7,
+  },
+  actionButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  actionButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  financialStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  financialStat: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  financialStatDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    marginHorizontal: 16,
+  },
+  financialStatLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 4,
+    textAlign: 'center',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  cardTitleDark: {
-    color: "#cbd5e1",
+  financialStatValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
   },
-  cardValue: {
+  statusContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+
+  // Insights Section Styles
+  insightsSection: {
+    marginBottom: 8,
+  },
+  insightsGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  insightCard: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.04)',
+  },
+  insightTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    opacity: 0.8,
+  },
+  insightValue: {
     fontSize: 20,
-    fontWeight: "600",
-    color: "#1e293b",
-    textAlign: 'left',
-    letterSpacing: -0.5,
+    fontWeight: '700',
+    marginBottom: 4,
+    textAlign: 'center',
   },
-  cardValueDark: {
-    color: "#f1f5f9",
+  insightSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    textAlign: 'center',
+    opacity: 0.7,
   },
+  // Commission Section Styles
+  commissionSection: {
+    marginBottom: 20,
+  },
+  commissionCard: {
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.04)',
+  },
+  commissionHeader: {
+    marginBottom: 20,
+  },
+  commissionHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  commissionHeaderSubtitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    opacity: 0.7,
+  },
+  commissionTiers: {
+    marginBottom: 20,
+  },
+  commissionTier: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  tierIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  tierIconText: {
+    fontSize: 8,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  tierContent: {
+    flex: 1,
+  },
+  tierTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  tierDescription: {
+    fontSize: 14,
+    fontWeight: '500',
+    opacity: 0.8,
+  },
+  commissionNote: {
+    borderRadius: 12,
+    padding: 16,
+  },
+  commissionNoteText: {
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+
 });

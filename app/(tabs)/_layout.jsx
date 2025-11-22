@@ -1,8 +1,8 @@
-import { Tabs, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { useEffect, useState } from "react";
+import { Tabs, router } from "expo-router";
+import { useEffect, useState } from "react";
+import { useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import PaymentBlocker from "../components/PaymentBlocker";
 export default function TabLayout() {
@@ -68,15 +68,7 @@ export default function TabLayout() {
             ),
           }}
         />
-        <Tabs.Screen
-          name="earnings"
-          options={{
-            title: "Payments",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="card-outline" size={size} color={color} />
-            ),
-          }}
-        />
+
         <Tabs.Screen
           name="profile"
           options={{
