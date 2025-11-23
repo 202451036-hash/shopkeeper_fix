@@ -92,7 +92,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
 
   const handleDeliverWithCode = async () => {
     if (!stopCode.trim()) {
-      alert("Please enter the stop code");
+      alert("Please enter the pickup code");
       return;
     }
 
@@ -130,7 +130,9 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
           </Text>
         </View>
 
-  <Text style={styles.address}>{order.customer?.address || order.delivery_address || order.address}</Text>
+  <Text style={styles.address}>
+    📍 {order.customer?.landmark || 'Landmark N/A'}, {order.customer?.subLocality || 'Area N/A'} - {order.customer?.pincode || 'PIN N/A'}
+  </Text>
 
         <Text style={styles.total}>
           Total: <Text style={styles.totalAmount}>₹{order.total_amount || order.total}</Text>
@@ -178,7 +180,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
             <View style={styles.pendingActionsContainer}>
               <View style={styles.codeInputSection}>
                 <Text style={[styles.codeLabel, { color: isDark ? '#e5e7eb' : '#374151' }]}>
-                  Enter Stop Code to Deliver:
+                  Enter Pickup Code to Complete:
                 </Text>
                 <View style={styles.codeInputRow}>
                   <TextInput
@@ -189,7 +191,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
                     }]}
                     value={stopCode}
                     onChangeText={setStopCode}
-                    placeholder="Enter 6-digit code"
+                    placeholder="Enter pickup code"
                     placeholderTextColor={isDark ? '#9ca3af' : '#6b7280'}
                     maxLength={6}
                     keyboardType="numeric"
@@ -205,9 +207,10 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
                     onPress={handleDeliverWithCode}
                     disabled={!stopCode.trim() || loading}
                   >
-                    <Text style={styles.deliverButtonText}>Deliver</Text>
+                    <Text style={styles.deliverButtonText}>Complete</Text>
                   </TouchableOpacity>
                 </View>
+
 
               </View>
               
@@ -399,6 +402,7 @@ const getStyles = (isDark) =>
       fontSize: 14,
       fontWeight: '600',
     },
+
 
     cancelButtonContainer: {
       alignItems: 'center',

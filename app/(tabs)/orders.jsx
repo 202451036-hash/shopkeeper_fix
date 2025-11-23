@@ -20,12 +20,13 @@ import OrderCard from "../components/orderscard";
 
 
 
-// Timer Component for Active Orders
-const OrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
+// Compact Timer Component for Active Orders
+const CompactOrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
   const [timeLeft, setTimeLeft] = useState(420); // 7 minutes in seconds
   const [stopCode, setStopCode] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [hasExpired, setHasExpired] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
     // Get timer from backend or use default 7 minutes
@@ -56,7 +57,7 @@ const OrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
       
       Alert.alert(
         "Timer Expired", 
-        "The 7-minute timer has expired. Order moved to pending status. Customer will receive reduced rewards if delivered.",
+        "The 7-minute pickup timer has expired. Customer will receive reduced rewards if they pick up now.",
         [{ text: "OK" }]
       );
     }
@@ -71,7 +72,7 @@ const OrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
 
   const handleStopTimer = () => {
     if (!stopCode.trim()) {
-      Alert.alert("Error", "Please enter the stop code");
+      Alert.alert("Error", "Please enter the pickup code");
       return;
     }
     
@@ -79,72 +80,77 @@ const OrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
     onStopTimer(order.id, stopCode.trim());
   };
 
-  const timerStyles = getTimerStyles(isDark);
+  const timerStyles = getCompactTimerStyles(isDark);
 
   return (
     <View style={timerStyles.container}>
-      <View style={timerStyles.header}>
-        <Text style={timerStyles.title}>Active Order Timer</Text>
-        <View style={[timerStyles.statusBadge, { backgroundColor: '#dc2626' }]}>
-          <Text style={timerStyles.statusText}>ACTIVE</Text>
+      {/* Compact Header */}
+      <TouchableOpacity 
+        style={timerStyles.header}
+        onPress={() => setShowDetails(!showDetails)}
+        activeOpacity={0.7}
+      >
+        <View style={timerStyles.headerLeft}>
+          <View style={timerStyles.orderRow}>
+            <Text style={timerStyles.orderCode}>{order.order_code || order.id}</Text>
+            {timeLeft <= 60 && (
+              <View style={timerStyles.urgentBadge}>
+                <Text style={timerStyles.urgentText}>URGENT</Text>
+              </View>
+            )}
+          </View>
+          <Text style={[timerStyles.customerName, { 
+            color: timeLeft <= 60 ? '#dc2626' : (isDark ? "#e5e7eb" : "#374151")
+          }]}>
+            👤 {order.customer?.name || 'N/A'}
+          </Text>
+          <Text style={timerStyles.customerPhone}>📞 {order.customer?.phone || ''}</Text>
         </View>
-      </View>
+        <View style={timerStyles.headerRight}>
+          <Text style={[timerStyles.timer, { color: timeLeft <= 60 ? '#dc2626' : '#059669' }]}>
+            {formatTime(timeLeft)}
+          </Text>
+          <Text style={timerStyles.expandIcon}>{showDetails ? '▼' : '▶'}</Text>
+        </View>
+      </TouchableOpacity>
 
-      <View style={timerStyles.orderInfo}>
-        <View style={timerStyles.infoRow}>
-          <Text style={timerStyles.label}>Order Code:</Text>
-          <Text style={timerStyles.value}>{order.order_code || order.id}</Text>
-        </View>
-        <View style={timerStyles.infoRow}>
-          <Text style={timerStyles.label}>Customer:</Text>
-          <Text style={timerStyles.value}>{order.customer?.name || 'N/A'}</Text>
-        </View>
-        <View style={timerStyles.infoRow}>
-          <Text style={timerStyles.label}>Address:</Text>
-          <Text style={timerStyles.valueAddress}>{order.customer?.address || 'N/A'}</Text>
-        </View>
-        <View style={timerStyles.infoRow}>
-          <Text style={timerStyles.label}>Total Amount:</Text>
-          <Text style={timerStyles.valuePrice}>₹{order.total_amount || 0}</Text>
-        </View>
-      </View>
+      {/* Expandable Details */}
+      {showDetails && (
+        <View style={timerStyles.details}>
+          <View style={timerStyles.infoRow}>
+            <Text style={timerStyles.label}>Amount:</Text>
+            <Text style={timerStyles.value}>₹{order.total_amount || 0}</Text>
+          </View>
+          <Text style={timerStyles.address} numberOfLines={2}>
+            📍 {order.customer?.landmark || 'N/A'}, {order.customer?.subLocality || 'Area'} - {order.customer?.pincode || 'PIN'}
+          </Text>
+          
+          <View style={timerStyles.actionSection}>
+            <TextInput
+              style={timerStyles.codeInput}
+              value={stopCode}
+              onChangeText={setStopCode}
+              placeholder="Pickup code"
+              placeholderTextColor={isDark ? '#9ca3af' : '#6b7280'}
+              maxLength={6}
+              keyboardType="numeric"
+            />
+            <TouchableOpacity
+              style={[timerStyles.stopButton, { opacity: !stopCode.trim() ? 0.5 : 1 }]}
+              onPress={handleStopTimer}
+              disabled={!stopCode.trim()}
+            >
+              <Text style={timerStyles.stopButtonText}>PICKUP</Text>
+            </TouchableOpacity>
 
-      <View style={timerStyles.timerSection}>
-        <Text style={timerStyles.timerLabel}>Time Remaining</Text>
-        <Text style={[timerStyles.timerDisplay, { color: timeLeft <= 60 ? '#dc2626' : '#059669' }]}>
-          {formatTime(timeLeft)}
-        </Text>
-        <Text style={timerStyles.timerSubtext}>
-          {timeLeft <= 60 
-            ? 'URGENT: Less than 1 minute left!' 
-            : 'Complete order within time limit'
-          }
-        </Text>
-      </View>
-
-      <View style={timerStyles.stopSection}>
-        <Text style={timerStyles.stopLabel}>Enter Stop Code from Customer App</Text>
-        <TextInput
-          style={timerStyles.codeInput}
-          value={stopCode}
-          onChangeText={setStopCode}
-          placeholder="Enter 6-digit code"
-          placeholderTextColor={isDark ? '#6b7280' : '#9ca3af'}
-          maxLength={6}
-          keyboardType="numeric"
-        />
-        <TouchableOpacity
-          style={[timerStyles.stopButton, { opacity: !stopCode.trim() ? 0.5 : 1 }]}
-          onPress={handleStopTimer}
-          disabled={!stopCode.trim()}
-        >
-          <Text style={timerStyles.stopButtonText}>STOP TIMER</Text>
-        </TouchableOpacity>
-
-      </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 };
+
+
 
 const CustomerOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -152,6 +158,8 @@ const CustomerOrders = () => {
   const [token, setToken] = useState(null);
   const [userId, setUserId] = useState(null);
   const [activeTimerOrders, setActiveTimerOrders] = useState([]);
+
+  const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'pending', 'delivered', 'cancelled'
 
 
   // Sort orders function
@@ -171,11 +179,37 @@ const CustomerOrders = () => {
     });
   };
 
+  // Filter orders by status
+  const getFilteredOrders = () => {
+    switch (selectedTab) {
+      case 'pending':
+        return orders.filter(order => order.status === 'Pending');
+      case 'delivered':
+        return orders.filter(order => order.status === 'Delivered');
+      case 'cancelled':
+        return orders.filter(order => order.status === 'Cancelled');
+      default:
+        return orders;
+    }
+  };
+
+  // Get order counts for tabs
+  const getOrderCounts = () => {
+    return {
+      all: orders.length,
+      pending: orders.filter(order => order.status === 'Pending').length,
+      delivered: orders.filter(order => order.status === 'Delivered').length,
+      cancelled: orders.filter(order => order.status === 'Cancelled').length,
+    };
+  };
+
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
 
   const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
+
+
 
   // Load token from AsyncStorage
   useEffect(() => {
@@ -191,6 +225,8 @@ const CustomerOrders = () => {
     };
     getAuth();
   }, []);
+
+
 
 
 
@@ -341,8 +377,7 @@ const CustomerOrders = () => {
     const order = timerOrder || allOrder;
     const timerExpired = timerOrder && timerOrder.timeLeft <= 0;
     
-    // Test mode - accept test code
-    if (stopCode === '123456') {
+    if (stopCode === order.pickupCode) {
       // Remove from active timer orders if it was there
       setActiveTimerOrders((prev) => 
         prev.filter(o => Number(o.id) !== Number(orderId))
@@ -359,11 +394,11 @@ const CustomerOrders = () => {
       // Show different message based on timer status
       const message = timerOrder
         ? (timerExpired 
-            ? "Code verified! Order delivered (customer receives reduced rewards due to timer expiry)."
-            : "Code verified! Order delivered on time (customer receives full rewards).")
+            ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
+            : "Pickup code verified! Order completed on time (customer receives full rewards).")
         : order?.timer_expired
-          ? "Code verified! Order delivered (customer receives reduced rewards due to timer expiry)."
-          : "Code verified! Order delivered successfully.";
+          ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
+          : "Pickup code verified! Order completed successfully.";
       
       Alert.alert("Success", message);
       return;
@@ -399,15 +434,15 @@ const CustomerOrders = () => {
         // Show different message based on timer status
         const message = timerOrder
           ? (timerExpired 
-              ? "Code verified! Order delivered (customer receives reduced rewards due to timer expiry)."
-              : "Code verified! Order delivered on time (customer receives full rewards).")
+              ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
+              : "Pickup code verified! Order completed on time (customer receives full rewards).")
           : order?.timer_expired
-            ? "Code verified! Order delivered (customer receives reduced rewards due to timer expiry)."
-            : "Code verified! Order delivered successfully.";
+            ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
+            : "Pickup code verified! Order completed successfully.";
         
         Alert.alert("Success", message);
       } else {
-        Alert.alert("Error", data.message || "Invalid stop code");
+        Alert.alert("Error", data.message || "Invalid pickup code");
       }
     } catch (err) {
       console.error("Stop timer error:", err);
@@ -419,7 +454,7 @@ const CustomerOrders = () => {
   const handleStatusChange = async (orderId, newStatus) => {
     // Only allow Cancelled status changes (Delivered only through stop code)
     if (newStatus !== 'Cancelled') {
-      Alert.alert("Error", "Only 'Cancelled' status change is allowed. Use stop code to mark as delivered.");
+      Alert.alert("Error", "Only 'Cancelled' status change is allowed. Use pickup code to mark as completed.");
       return;
     }
 
@@ -478,29 +513,88 @@ const CustomerOrders = () => {
       <ScrollView showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>My Orders</Text>
         
+        {/* Data Source Toggle */}
+
+
 
         
-        {/* Active Timer Orders Section */}
+        {/* Active Timer Orders Section - Compact & Scrollable */}
         {activeTimerOrders.length > 0 && (
           <View style={styles.timerSection}>
-            <Text style={styles.sectionTitle}>Active Order Timers</Text>
-            {activeTimerOrders.map((order) => (
-              <OrderTimer
-                key={`timer-${order.id}`}
-                order={order}
-                onStopTimer={handleStopTimer}
-                onTimerExpired={handleTimerExpired}
-                isDark={isDark}
-              />
-            ))}
+            <View style={styles.timerHeader}>
+              <Text style={styles.sectionTitle}>Active Pickup Timers ({activeTimerOrders.length})</Text>
+              <Text style={styles.timerSubtitle}>Tap to expand • Swipe to scroll</Text>
+            </View>
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.timerScrollContainer}
+              style={styles.timerScrollView}
+            >
+              {activeTimerOrders.map((order) => (
+                <CompactOrderTimer
+                  key={`timer-${order.id}`}
+                  order={order}
+                  onStopTimer={handleStopTimer}
+                  onTimerExpired={handleTimerExpired}
+                  isDark={isDark}
+                />
+              ))}
+            </ScrollView>
           </View>
         )}
         
-        {/* All Orders List */}
+        {/* Order Tabs */}
+        <View style={styles.tabsContainer}>
+          {[
+            { key: 'all', label: 'All Orders', count: getOrderCounts().all },
+            { key: 'pending', label: 'Pending', count: getOrderCounts().pending },
+            { key: 'delivered', label: 'Delivered', count: getOrderCounts().delivered },
+            { key: 'cancelled', label: 'Cancelled', count: getOrderCounts().cancelled },
+          ].map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[
+                styles.tab,
+                {
+                  backgroundColor: selectedTab === tab.key 
+                    ? (isDark ? '#3b82f6' : '#dbeafe')
+                    : (isDark ? '#374151' : '#f3f4f6'),
+                  borderColor: selectedTab === tab.key 
+                    ? '#3b82f6' 
+                    : (isDark ? '#4b5563' : '#d1d5db')
+                }
+              ]}
+              onPress={() => setSelectedTab(tab.key)}
+            >
+              <Text style={[
+                styles.tabText,
+                {
+                  color: selectedTab === tab.key 
+                    ? (isDark ? '#fff' : '#1e40af')
+                    : (isDark ? '#d1d5db' : '#6b7280')
+                }
+              ]}>
+                {tab.label}
+              </Text>
+              <Text style={[
+                styles.tabCount,
+                {
+                  color: selectedTab === tab.key 
+                    ? (isDark ? '#e0e7ff' : '#3730a3')
+                    : (isDark ? '#9ca3af' : '#9ca3af')
+                }
+              ]}>
+                {tab.count}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Filtered Orders List */}
         <View style={styles.ordersSection}>
-          <Text style={styles.sectionTitle}>All Orders</Text>
           <FlatList
-            data={orders}
+            data={getFilteredOrders()}
             keyExtractor={(item, idx) =>
               (item && item.id !== undefined && item.id !== null)
                 ? item.id.toString()
@@ -511,6 +605,13 @@ const CustomerOrders = () => {
             showsVerticalScrollIndicator={false}
             scrollEnabled={false}
             nestedScrollEnabled={true}
+            ListEmptyComponent={() => (
+              <View style={styles.emptyContainer}>
+                <Text style={[styles.emptyText, { color: isDark ? '#9ca3af' : '#6b7280' }]}>
+                  {selectedTab === 'all' ? 'No orders found' : `No ${selectedTab} orders`}
+                </Text>
+              </View>
+            )}
           />
         </View>
       </ScrollView>
@@ -523,10 +624,194 @@ const getStyles = (isDark) =>
     container: { flex: 1, backgroundColor: isDark ? "#0a0a0a" : "#fff" },
     title: { fontSize: 26, fontWeight: "bold", marginBottom: 16, alignSelf: "center", color: isDark ? "#fff" : "#000", marginTop: 20, paddingHorizontal: 16 },
 
-    timerSection: { marginBottom: 24, paddingHorizontal: 16 },
-    ordersSection: { paddingHorizontal: 16, paddingBottom: 20 },
+
+
+    timerSection: { marginBottom: 20 },
+    timerHeader: { 
+      paddingHorizontal: 16, 
+      marginBottom: 12 
+    },
+    timerSubtitle: {
+      fontSize: 12,
+      color: isDark ? "#9ca3af" : "#6b7280",
+      marginTop: 2,
+      fontStyle: 'italic'
+    },
+    timerScrollView: {
+      paddingLeft: 16,
+    },
+    timerScrollContainer: {
+      paddingRight: 16,
+      gap: 12,
+    },
+    tabsContainer: {
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      marginBottom: 16,
+      gap: 8,
+    },
+    tab: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 8,
+      borderRadius: 8,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabText: {
+      fontSize: 12,
+      fontWeight: '600',
+      marginBottom: 2,
+      textAlign: 'center',
+    },
+    tabCount: {
+      fontSize: 14,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    ordersSection: { 
+      flex: 1,
+      paddingHorizontal: 16, 
+      paddingBottom: 20 
+    },
     sectionTitle: { fontSize: 18, fontWeight: "600", marginBottom: 12, color: isDark ? "#fff" : "#000" },
     listContent: { paddingBottom: 24 },
+    emptyContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 40,
+    },
+    emptyText: {
+      fontSize: 16,
+      fontStyle: 'italic',
+    },
+  });
+
+const getCompactTimerStyles = (isDark) =>
+  StyleSheet.create({
+    container: {
+      backgroundColor: isDark ? "#1f2937" : "#fff",
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: '#dc2626',
+      width: 280,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 3,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      padding: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#374151' : '#e5e7eb',
+    },
+    headerLeft: {
+      flex: 1,
+    },
+    orderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    headerRight: {
+      alignItems: 'flex-end',
+      justifyContent: 'center',
+    },
+    orderCode: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: isDark ? "#fff" : "#000",
+      marginRight: 8,
+    },
+    urgentBadge: {
+      backgroundColor: '#dc2626',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    urgentText: {
+      color: '#fff',
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    customerName: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: isDark ? "#e5e7eb" : "#374151",
+      marginBottom: 2,
+    },
+    customerPhone: {
+      fontSize: 12,
+      color: isDark ? "#9ca3af" : "#6b7280",
+    },
+    timer: {
+      fontSize: 20,
+      fontWeight: '700',
+      marginBottom: 2,
+    },
+    expandIcon: {
+      fontSize: 12,
+      color: isDark ? "#9ca3af" : "#6b7280",
+    },
+    details: {
+      padding: 16,
+      borderTopWidth: 1,
+      borderTopColor: isDark ? '#374151' : '#e5e7eb',
+    },
+    infoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    label: {
+      fontSize: 14,
+      color: isDark ? "#9ca3af" : "#6b7280",
+    },
+    value: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: isDark ? "#fff" : "#000",
+    },
+    address: {
+      fontSize: 12,
+      color: isDark ? "#d1d5db" : "#6b7280",
+      marginBottom: 12,
+      lineHeight: 16,
+    },
+    actionSection: {
+      flexDirection: 'row',
+      gap: 8,
+      alignItems: 'center',
+    },
+    codeInput: {
+      flex: 1,
+      height: 36,
+      borderWidth: 1,
+      borderColor: isDark ? '#4b5563' : '#d1d5db',
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      fontSize: 14,
+      color: isDark ? "#fff" : "#000",
+      backgroundColor: isDark ? '#374151' : '#f9fafb',
+      textAlign: 'center',
+    },
+    stopButton: {
+      backgroundColor: '#dc2626',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 6,
+    },
+    stopButtonText: {
+      color: '#fff',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+
   });
 
 const getTimerStyles = (isDark) =>
@@ -673,6 +958,17 @@ const getTimerStyles = (isDark) =>
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
+    },
+    testHelper: {
+      marginTop: 12,
+      paddingVertical: 8,
+      paddingHorizontal: 16,
+      borderRadius: 6,
+      alignItems: 'center',
+    },
+    testHelperText: {
+      fontSize: 12,
+      fontWeight: '500',
     },
 
   });
