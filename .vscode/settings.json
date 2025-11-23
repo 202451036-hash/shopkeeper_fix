@@ -8,5 +8,6 @@
     "class",
     "className",
     "headerClassName"
-  ]
+  ],
+  "javascript.autoClosingTags": false
 }
