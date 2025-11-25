@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import{ useState } from "react";
 import {
     Alert,
     Dimensions,

@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   Image,
   ScrollView,
   StyleSheet,
@@ -20,7 +19,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const Profile = () => {
-  const { width } = Dimensions.get("window");
   const router = useRouter();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -45,6 +43,49 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasImagePermission, setHasImagePermission] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+
+  // Helpers: derive initials and color from name/email for fallback avatar
+  const getInitials = (nameOrEmail) => {
+    if (!nameOrEmail) return "";
+    const parts = String(nameOrEmail).trim().split(/\s+/);
+    if (parts.length === 1) {
+      const first = parts[0];
+      return first.charAt(0).toUpperCase();
+    }
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  };
+
+  const hashStringToColor = (str) => {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const c = (hash & 0x00FFFFFF).toString(16).toUpperCase();
+    return "#" + "00000".substring(0, 6 - c.length) + c;
+  };
+
+  const getGeneratedAvatarUri = (name, email) => {
+    const display = name && name.trim().length > 0 ? name : (email || "User");
+    const bg = hashStringToColor(email || display).replace('#','');
+    // Use ui-avatars service to generate a simple avatar with initials
+    const uri = `https://ui-avatars.com/api/?name=${encodeURIComponent(display)}&background=${bg}&color=ffffff&size=256&rounded=true`;
+    return uri;
+  };
+
+  const resolveAvatarSource = (userObj) => {
+    if (!userObj) return { uri: getGeneratedAvatarUri('', '') };
+    const a = userObj.avatar || userObj.img || '';
+    if (!a || a.trim() === '' || a.includes('randomuser.me')) {
+      return { uri: getGeneratedAvatarUri(userObj.name, userObj.email) };
+    }
+    // If it's a remote URL or a data URI or file URI, use it directly
+    if (a.startsWith('http') || a.startsWith('data:') || a.startsWith('file:')) {
+      return { uri: a };
+    }
+    // otherwise fall back to generated avatar
+    return { uri: getGeneratedAvatarUri(userObj.name, userObj.email) };
+  };
 
   // live location features removed for shopkeeper
 
@@ -74,7 +115,7 @@ const Profile = () => {
         quality: 0.8,
       });
       const canceled = pickerResult.hasOwnProperty("cancelled")
-        ? pickerResult.cancelled
+        ? pickerResult.canceled
         : pickerResult.hasOwnProperty("canceled")
         ? pickerResult.canceled
         : false;
@@ -100,8 +141,8 @@ const Profile = () => {
         aspect: [1, 1],
         quality: 0.8,
       });
-      const canceled = pickerResult.hasOwnProperty("cancelled")
-        ? pickerResult.cancelled
+      const canceled = pickerResult.hasOwnProperty("canceled")
+        ? pickerResult.canceled
         : pickerResult.hasOwnProperty("canceled")
         ? pickerResult.canceled
         : false;
@@ -122,54 +163,112 @@ const Profile = () => {
       const token = await AsyncStorage.getItem("token");
       if (!userId) throw new Error("User ID not found");
       if (!token) throw new Error("Authentication token not found");
+      // If there are no local files to upload, prefer a simple JSON PUT to avoid multipart issues
+      const hasLocalAvatar = user?.avatar && !String(user.avatar).startsWith("http") && !String(user.avatar).startsWith("data:");
+      const hasLocalUpiQr = user?.upi_qr && !String(user.upi_qr).startsWith("http") && !String(user.upi_qr).startsWith("data:");
 
-      const formData = new FormData();
-      formData.append("name", user?.name ?? "");
-      formData.append("phone", user?.phone ?? "");
-      formData.append("address", user?.address ?? "");
-      // UPI ID (if present)
-      if (user?.upi_id !== undefined) formData.append("upi_id", user.upi_id || "");
-      // latitude & longitude left as manual fields (if present) — still sent if user filled them
-      if (user?.latitude !== undefined && user?.latitude !== null) formData.append("latitude", String(user.latitude));
-      if (user?.longitude !== undefined && user?.longitude !== null) formData.append("longitude", String(user.longitude));
-      // expo_push_token if present on user object
-      if (user?.expo_push_token) formData.append("expo_push_token", user.expo_push_token);
+      let res;
+      const url = `${BACKEND_URL}/api/shopkeeper/profile/${userId}`;
+      console.log("Saving profile to", url, "hasLocalAvatar:", hasLocalAvatar, "hasLocalUpiQr:", hasLocalUpiQr);
 
-      if (user?.avatar && !user.avatar.startsWith("http")) {
-        const filename = user.avatar.split("/").pop();
-        const match = /\.(\w+)$/.exec(filename ?? "");
-        const type = match ? `image/${match[1]}` : `image`;
-        formData.append("img", {
-          uri: user.avatar,
-          name: filename,
-          type,
+      if (!hasLocalAvatar && !hasLocalUpiQr) {
+        // Send JSON body (simpler, fewer platform issues)
+        const payload = {
+          name: user?.name ?? "",
+          phone: user?.phone ?? "",
+          address: user?.address ?? "",
+          upi_id: user?.upi_id ?? "",
+          latitude: user?.latitude ?? null,
+          longitude: user?.longitude ?? null,
+          expo_push_token: user?.expo_push_token ?? null,
+        };
+
+        res = await fetch(url, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
         });
-      }
+      } else {
+        // Fallback to multipart/form-data only when local files must be uploaded
+        const formData = new FormData();
+        formData.append("name", user?.name ?? "");
+        formData.append("phone", user?.phone ?? "");
+        formData.append("address", user?.address ?? "");
+        if (user?.upi_id !== undefined) formData.append("upi_id", user.upi_id || "");
+        if (user?.latitude !== undefined && user?.latitude !== null) formData.append("latitude", String(user.latitude));
+        if (user?.longitude !== undefined && user?.longitude !== null) formData.append("longitude", String(user.longitude));
+        if (user?.expo_push_token) formData.append("expo_push_token", user.expo_push_token);
 
-      if (user?.upi_qr && !String(user.upi_qr).startsWith("http")) {
-        const filename = user.upi_qr.split("/").pop();
-        const match = /\.(\w+)$/.exec(filename ?? "");
-        const type = match ? `image/${match[1]}` : `image`;
-        formData.append("upi_qr", {
-          uri: user.upi_qr,
-          name: filename,
-          type,
-        });
-      }
+        if (hasLocalAvatar) {
+          const filename = String(user.avatar).split("/").pop();
+          const match = /\.(\w+)$/.exec(filename ?? "");
+          const type = match ? `image/${match[1]}` : `image`;
+          formData.append("img", {
+            uri: user.avatar,
+            name: filename,
+            type,
+          });
+        }
 
-      // Important: Do NOT set Content-Type header for multipart in React Native
-      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/profile/${userId}`, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: formData,
-      });
+        if (hasLocalUpiQr) {
+          const filename = String(user.upi_qr).split("/").pop();
+          const match = /\.(\w+)$/.exec(filename ?? "");
+          const type = match ? `image/${match[1]}` : `image`;
+          formData.append("upi_qr", {
+            uri: user.upi_qr,
+            name: filename,
+            type,
+          });
+        }
+
+        // Attempt multipart upload; if it fails (network), retry JSON-only PUT as a fallback
+        try {
+          res = await fetch(url, {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            body: formData,
+          });
+        } catch (multipartErr) {
+          console.warn("Multipart upload failed, attempting JSON fallback:", multipartErr);
+          // attempt JSON fallback (images won't be uploaded) and notify user
+          try {
+            const payload = {
+              name: user?.name ?? "",
+              phone: user?.phone ?? "",
+              address: user?.address ?? "",
+              upi_id: user?.upi_id ?? "",
+              latitude: user?.latitude ?? null,
+              longitude: user?.longitude ?? null,
+              expo_push_token: user?.expo_push_token ?? null,
+            };
+            res = await fetch(url, {
+              method: "PUT",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(payload),
+            });
+
+            if (res && res.ok) {
+              Alert.alert("Partial Success", "Profile saved but images were not uploaded due to a network error. Try again on a stable network or remove images and retry.");
+            }
+          } catch (jsonErr) {
+            console.error("JSON fallback also failed:", jsonErr);
+            throw multipartErr; // rethrow original multipart error to be handled below
+          }
+        }
+      }
 
       if (!res.ok) {
         const text = await res.text().catch(() => null);
         console.error("Profile update failed:", res.status, text);
-        throw new Error("Failed to update profile");
+        throw new Error(`Failed to update profile: ${res.status} ${text || ''}`);
       }
 
       const data = await res.json().catch(() => null);
@@ -181,7 +280,7 @@ const Profile = () => {
           ...u,
           name: u.name || "",
           email: u.email || "",
-          avatar: u.img || u.avatar || user?.avatar || "https://randomuser.me/api/portraits/men/32.jpg",
+          avatar: u.img || u.avatar || user?.avatar || "",
           phone: u.phone || "",
           address: u.address || "",
           upi_id: u.upi_id || "",
@@ -193,7 +292,15 @@ const Profile = () => {
       }
     } catch (err) {
       console.error("Save profile error:", err);
-      Alert.alert("Error", err.message || "Failed to update profile");
+      // Provide actionable troubleshooting tips for network failures
+      if (err && String(err).toLowerCase().includes('network request failed')) {
+        Alert.alert(
+          'Network Error',
+          'Network request failed.\n\n• Verify `BACKEND_URL` in app config is correct and reachable from the device/emulator.\n• On Android emulator use 10.0.2.2 for host machine localhost.\n• If uploading images, try saving without changing the photo to isolate multipart upload issues.\n\nSee console logs for more details.'
+        );
+      } else {
+        Alert.alert('Error', err.message || 'Failed to update profile');
+      }
     } finally {
       setSaving(false);
     }
@@ -229,7 +336,7 @@ const Profile = () => {
           name: userData.name || "",
           email: userData.email || "",
           avatar:
-            userData.img || userData.avatar || "https://randomuser.me/api/portraits/men/32.jpg",
+            userData.img || userData.avatar || " https://randomuser.me/api/portraits/men/32.jpg",
           phone: userData.phone || "",
           address: userData.address || "",
           upi_id: userData.upi_id || "",
@@ -286,7 +393,7 @@ const Profile = () => {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+          <Text style={[styles.headerTitle, { textAlign: "center", color: isDark ? zinc[100] : zinc[900] }]}>
             Account Settings
           </Text>
           <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>
@@ -299,7 +406,17 @@ const Profile = () => {
           {/* Avatar Section */}
           <View style={styles.avatarSection}>
             <TouchableOpacity onPress={handlePickImage} style={styles.avatarContainer}>
-              <Image source={{ uri: userData.avatar }} style={styles.avatar} />
+              {/* Use resolved avatar source (user image or generated initials avatar) */}
+              <Image
+                source={resolveAvatarSource(userData)}
+                style={styles.avatar}
+                onError={() => setAvatarError(true)}
+              />
+              {avatarError && (
+                <View style={[styles.avatarFallback, { backgroundColor: hashStringToColor(userData.email || userData.name) }]}>
+                  <Text style={styles.avatarFallbackText}>{getInitials(userData.name || userData.email)}</Text>
+                </View>
+              )}
               <View style={[styles.editBadge, { backgroundColor: '#059669' }]}>
                 <Text style={styles.editIcon}>✎</Text>
               </View>
@@ -439,8 +556,7 @@ const Profile = () => {
         <View style={styles.actionButtons}>
           <TouchableOpacity
             style={[styles.saveButton, { opacity: saving ? 0.7 : 1 }]}
-            onPress={handleSave}
-            disabled={saving}
+            onPress={handleSave}            disabled={saving}
           >
             {saving ? (
               <ActivityIndicator color="#fff" />
@@ -532,6 +648,19 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 50,
     backgroundColor: '#f3f4f6',
+  },
+  avatarFallback: {
+    position: 'absolute',
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFallbackText: {
+    color: '#fff',
+    fontSize: 32,
+    fontWeight: '700',
   },
   editBadge: {
     position: 'absolute',
@@ -632,7 +761,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   saveButton: {
-    backgroundColor: '#059669',
+    backgroundColor: '#194ce5',
     borderRadius: 8,
     paddingVertical: 16,
     alignItems: 'center',

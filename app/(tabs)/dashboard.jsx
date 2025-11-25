@@ -1,103 +1,113 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Clipboard from 'expo-clipboard';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Dimensions, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from "react-native";
+import {
+  Alert,
+  Image,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
+// const SummaryCard = ({ title, value, subtitle, icon, color, theme }) => {
+//   const isDark = theme === "dark";
+//   const cardBg = isDark ? '#18181b' : '#fff';
+//   const titleColor = isDark ? '#cbd5e1' : '#64748b';
+//   const valueColor = isDark ? '#f1f5f9' : '#1e293b';
+//   const subtitleColor = isDark ? '#a1a1aa' : '#71717a';
 
+//   return (
+//     <View style={[styles.card, { backgroundColor: cardBg }, isDark && styles.cardDark]}>
+//       <View style={styles.cardHeader}>
+//         <View style={[styles.cardIconContainer, { backgroundColor: `${color}15` }]}>
+//           <Text style={[styles.cardIcon, { color }]}>{icon}</Text>
+//         </View>
+//         <View style={styles.cardContent}>
+//           <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+//           <Text style={[styles.cardValue, { color: valueColor }]}>{value}</Text>
+//           {subtitle && <Text style={[styles.cardSubtitle, { color: subtitleColor }]}>{subtitle}</Text>}
+//         </View>
+//       </View>
+//     </View>
+//   );
+// };
 
-const SummaryCard = ({ title, value, subtitle, icon, color, theme }) => {
-  const isDark = theme === "dark";
-  const cardBg = isDark ? '#18181b' : '#fff';
-  const titleColor = isDark ? '#cbd5e1' : '#64748b';
-  const valueColor = isDark ? '#f1f5f9' : '#1e293b';
-  const subtitleColor = isDark ? '#a1a1aa' : '#71717a';
-  
-  return (
-    <View style={[styles.card, { backgroundColor: cardBg }, isDark && styles.cardDark]}>
-      <View style={styles.cardHeader}>
-        <View style={[styles.cardIconContainer, { backgroundColor: `${color}15` }]}>
-          <Text style={[styles.cardIcon, { color }]}>{icon}</Text>
-        </View>
-        <View style={styles.cardContent}>
-          <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
-          <Text style={[styles.cardValue, { color: valueColor }]}>{value}</Text>
-          {subtitle && <Text style={[styles.cardSubtitle, { color: subtitleColor }]}>{subtitle}</Text>}
-        </View>
-      </View>
-    </View>
-  );
-};
+// const PaymentCard = ({ title, value, theme, onPress }) => {
+//   const isDark = theme === "dark";
+//   const cardBg = isDark ? '#18181b' : '#fff';
+//   const titleColor = isDark ? '#cbd5e1' : '#64748b';
 
-const PaymentCard = ({ title, value, theme, onPress }) => {
-  const isDark = theme === "dark";
-  const cardBg = isDark ? '#18181b' : '#fff';
-  const titleColor = isDark ? '#cbd5e1' : '#64748b';
-  
-  return (
-    <TouchableOpacity 
-      style={[
-        styles.card, 
-        { backgroundColor: cardBg }, 
-        isDark && styles.cardDark,
-        styles.paymentCard
-      ]}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
-      <View style={styles.cardHeader}>
-        <View style={[styles.cardIconContainer, { backgroundColor: '#dc262615' }]}>
-          <Text style={[styles.cardIcon, { color: '#dc2626' }]}>₹</Text>
-        </View>
-        <View style={styles.cardContent}>
-          <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
-          <Text style={[styles.cardValue, { color: '#dc2626' }]}>{value}</Text>
-          <Text style={[styles.paymentCardSubtitle, { color: '#dc2626' }]}>
-            Tap to pay now
-          </Text>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
-};
+//   return (
+//     <TouchableOpacity
+//       style={[
+//         styles.card,
+//         { backgroundColor: cardBg },
+//         isDark && styles.cardDark,
+//         styles.paymentCard
+//       ]}
+//       onPress={onPress}
+//       activeOpacity={0.7}
+//     >
+//       <View style={styles.cardHeader}>
+//         <View style={[styles.cardIconContainer, { backgroundColor: '#dc262615' }]}>
+//           <Text style={[styles.cardIcon, { color: '#dc2626' }]}>₹</Text>
+//         </View>
+//         <View style={styles.cardContent}>
+//           <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
+//           <Text style={[styles.cardValue, { color: '#dc2626' }]}>{value}</Text>
+//           <Text style={[styles.paymentCardSubtitle, { color: '#dc2626' }]}>
+//             Tap to pay now
+//           </Text>
+//         </View>
+//       </View>
+//     </TouchableOpacity>
+//   );
+// };
 
 export default function Dashboard() {
   const theme = useColorScheme();
   const isDark = theme === "dark";
 
   const zinc = {
-    50:  '#fafafa',
-    100: '#f4f4f5',
-    200: '#e4e4e7',
-    300: '#d4d4d8',
-    400: '#a1a1aa',
-    500: '#71717a',
-    600: '#52525b',
-    700: '#3f3f46',
-    800: '#27272a',
-    900: '#18181b',
+    50: "#fafafa",
+    100: "#f4f4f5",
+    200: "#e4e4e7",
+    300: "#d4d4d8",
+    400: "#a1a1aa",
+    500: "#71717a",
+    600: "#52525b",
+    700: "#3f3f46",
+    800: "#27272a",
+    900: "#18181b",
   };
 
   // Business Metrics - Never reset, cumulative data
   const [businessMetrics, setBusinessMetrics] = useState(null);
-  
+
   // Commission Cycle - Resets after admin approval
   const [commissionCycle, setCommissionCycle] = useState(null);
-  
+
   // UI States
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [paymentStatus, setPaymentStatus] = useState('none');
+  const [paymentStatus, setPaymentStatus] = useState("none");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
   const [paymentInfo] = useState({
-    upi_id: 'admin@nexkirana',
-    upi_qr: 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=admin@nexkirana&pn=NexKirana&cu=INR',
-    payment_note: 'Commission payment to NexKirana admin'
+    upi_id: "admin@nexkirana",
+    upi_qr:
+      "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=admin@nexkirana&pn=NexKirana&cu=INR",
+    payment_note: "Commission payment to NexKirana admin",
   });
 
   // Calculate commission due per order (shopkeeper pays to admin)
@@ -109,7 +119,6 @@ export default function Dashboard() {
 
   // Fetch business metrics with proper HTTP-only requests
   const fetchBusinessMetrics = useCallback(async () => {
-
     try {
       const token = await AsyncStorage.getItem("token");
       if (!token || !BACKEND_URL) {
@@ -119,14 +128,14 @@ export default function Dashboard() {
           totalPending: 0,
           totalCompleted: 0,
           totalCancelled: 0,
-          topSellingProducts: []
+          topSellingProducts: [],
         });
         return;
       }
 
       // Use XMLHttpRequest instead of fetch to avoid WebSocket upgrade
       const xhr = new XMLHttpRequest();
-      
+
       return new Promise((resolve) => {
         const timeoutId = setTimeout(() => {
           xhr.abort();
@@ -137,49 +146,64 @@ export default function Dashboard() {
             totalPending: 0,
             totalCompleted: 0,
             totalCancelled: 0,
-            topSellingProducts: []
+            topSellingProducts: [],
           });
           resolve();
         }, 8000);
 
-        xhr.onreadystatechange = function() {
+        xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
             clearTimeout(timeoutId);
-            
+
             if (xhr.status === 200) {
               try {
                 const data = JSON.parse(xhr.responseText);
                 if (data.success && Array.isArray(data.orders)) {
                   const orders = data.orders;
-                  
+
                   // Separate orders by status
-                  const deliveredOrders = orders.filter(o => o.status === 'Delivered');
-                  const pendingOrders = orders.filter(o => o.status === 'Pending');
-                  const cancelledOrders = orders.filter(o => o.status === 'Cancelled');
-                  
+                  const deliveredOrders = orders.filter(
+                    (o) => o.status === "Delivered"
+                  );
+                  const pendingOrders = orders.filter(
+                    (o) => o.status === "Pending"
+                  );
+                  const cancelledOrders = orders.filter(
+                    (o) => o.status === "Cancelled"
+                  );
+
                   // Calculate total sales EXCLUDING cancelled orders
-                  const totalSales = deliveredOrders.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0) +
-                                    pendingOrders.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
-                  
+                  const totalSales =
+                    deliveredOrders.reduce(
+                      (sum, order) => sum + (Number(order.total_amount) || 0),
+                      0
+                    ) +
+                    pendingOrders.reduce(
+                      (sum, order) => sum + (Number(order.total_amount) || 0),
+                      0
+                    );
+
                   // Calculate top selling products (only from delivered orders)
                   const productCounts = {};
-                  deliveredOrders.forEach(order => {
+                  deliveredOrders.forEach((order) => {
                     if (Array.isArray(order.items)) {
-                      order.items.forEach(item => {
+                      order.items.forEach((item) => {
                         const key = item.name || item.product_name;
                         if (key) {
-                          productCounts[key] = (productCounts[key] || 0) + (item.quantity || 0);
+                          productCounts[key] =
+                            (productCounts[key] || 0) + (item.quantity || 0);
                         }
                       });
                     }
                   });
 
-                  const topSellingProducts = Object.keys(productCounts).length > 0 
-                    ? Object.entries(productCounts)
-                        .sort((a, b) => b[1] - a[1])
-                        .slice(0, 5)
-                        .map(([name, sold]) => ({ name, sold }))
-                    : [];
+                  const topSellingProducts =
+                    Object.keys(productCounts).length > 0
+                      ? Object.entries(productCounts)
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 5)
+                          .map(([name, sold]) => ({ name, sold }))
+                      : [];
 
                   setBusinessMetrics({
                     totalSales,
@@ -187,16 +211,16 @@ export default function Dashboard() {
                     totalPending: pendingOrders.length,
                     totalCompleted: deliveredOrders.length,
                     totalCancelled: cancelledOrders.length,
-                    topSellingProducts
+                    topSellingProducts,
                   });
                   resolve();
                   return;
                 }
               } catch (parseError) {
-                console.log("Parse error - no data available");
+                console.log("Parse error - no data available", parseError);
               }
             }
-            
+
             // Set empty data for any non-200 status or parse error
             setBusinessMetrics({
               totalSales: 0,
@@ -204,13 +228,13 @@ export default function Dashboard() {
               totalPending: 0,
               totalCompleted: 0,
               totalCancelled: 0,
-              topSellingProducts: []
+              topSellingProducts: [],
             });
             resolve();
           }
         };
 
-        xhr.onerror = function() {
+        xhr.onerror = function () {
           clearTimeout(timeoutId);
           console.log("Network error - no data available");
           setBusinessMetrics({
@@ -219,17 +243,16 @@ export default function Dashboard() {
             totalPending: 0,
             totalCompleted: 0,
             totalCancelled: 0,
-            topSellingProducts: []
+            topSellingProducts: [],
           });
           resolve();
         };
 
-        xhr.open('GET', `${BACKEND_URL}/api/orders/live`, true);
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.open("GET", `${BACKEND_URL}/api/orders/live`, true);
+        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+        xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
       });
-
     } catch (err) {
       console.log("Business metrics error - no data available");
       setBusinessMetrics({
@@ -238,14 +261,14 @@ export default function Dashboard() {
         totalPending: 0,
         totalCompleted: 0,
         totalCancelled: 0,
-        topSellingProducts: []
+        topSellingProducts: [],
       });
+      console.log(err);
     }
   }, []);
 
   // Fetch commission cycle with proper HTTP-only requests
   const fetchCommissionCycle = useCallback(async () => {
-
     try {
       const token = await AsyncStorage.getItem("token");
       if (!token || !BACKEND_URL) {
@@ -254,18 +277,19 @@ export default function Dashboard() {
           currentCycleOrders: 0,
           cycleStartDate: new Date(),
           cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-          paymentStatus: 'paid'
+          paymentStatus: "paid",
         });
         return;
       }
 
       // Get current cycle start date
-      const cycleStartDate = await AsyncStorage.getItem("cycleStartDate") || 
+      const cycleStartDate =
+        (await AsyncStorage.getItem("cycleStartDate")) ||
         new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
 
       // Use XMLHttpRequest instead of fetch to avoid WebSocket upgrade
       const xhr = new XMLHttpRequest();
-      
+
       return new Promise((resolve) => {
         const timeoutId = setTimeout(() => {
           xhr.abort();
@@ -275,21 +299,23 @@ export default function Dashboard() {
             currentCycleOrders: 0,
             cycleStartDate: new Date(),
             cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-            paymentStatus: 'paid'
+            paymentStatus: "paid",
           });
           resolve();
         }, 8000);
 
-        xhr.onreadystatechange = function() {
+        xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
             clearTimeout(timeoutId);
-            
+
             if (xhr.status === 200) {
               try {
                 const data = JSON.parse(xhr.responseText);
                 if (data.success && Array.isArray(data.orders)) {
-                  const cycleOrders = data.orders.filter(o => o.status === 'Delivered');
-                  
+                  const cycleOrders = data.orders.filter(
+                    (o) => o.status === "Delivered"
+                  );
+
                   // Calculate commission for current cycle only
                   const commissionDue = cycleOrders.reduce((sum, order) => {
                     const orderAmount = Number(order.total_amount) || 0;
@@ -300,30 +326,35 @@ export default function Dashboard() {
                     currentCycleDue: commissionDue,
                     currentCycleOrders: cycleOrders.length,
                     cycleStartDate: new Date(cycleStartDate),
-                    cycleEndDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-                    paymentStatus: commissionDue > 0 ? 'due' : 'paid'
+                    cycleEndDate: new Date(
+                      Date.now() + 5 * 24 * 60 * 60 * 1000
+                    ),
+                    paymentStatus: commissionDue > 0 ? "due" : "paid",
                   });
                   resolve();
                   return;
                 }
               } catch (parseError) {
-                console.log("Commission parse error - no data available");
+                console.log(
+                  "Commission parse error - no data available",
+                  parseError
+                );
               }
             }
-            
+
             // Set empty data for any non-200 status or parse error
             setCommissionCycle({
               currentCycleDue: 0,
               currentCycleOrders: 0,
               cycleStartDate: new Date(),
               cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-              paymentStatus: 'paid'
+              paymentStatus: "paid",
             });
             resolve();
           }
         };
 
-        xhr.onerror = function() {
+        xhr.onerror = function () {
           clearTimeout(timeoutId);
           console.log("Commission network error - no data available");
           setCommissionCycle({
@@ -331,17 +362,16 @@ export default function Dashboard() {
             currentCycleOrders: 0,
             cycleStartDate: new Date(),
             cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-            paymentStatus: 'paid'
+            paymentStatus: "paid",
           });
           resolve();
         };
 
-        xhr.open('GET', `${BACKEND_URL}/api/orders/live`, true);
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.open("GET", `${BACKEND_URL}/api/orders/live`, true);
+        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+        xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
       });
-
     } catch (err) {
       console.log("Commission cycle error - no data available");
       setCommissionCycle({
@@ -349,19 +379,18 @@ export default function Dashboard() {
         currentCycleOrders: 0,
         cycleStartDate: new Date(),
         cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-        paymentStatus: 'paid'
+        paymentStatus: "paid",
       });
+      console.log("Commission cycle error - no data available", err);
     }
   }, []);
-
-
 
   // Combined fetch function with proper backend connectivity
   const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
       const token = await AsyncStorage.getItem("token");
-      
+
       if (!token) {
         setError("You are not logged in. Please sign in again.");
         setLoading(false);
@@ -369,10 +398,7 @@ export default function Dashboard() {
       }
 
       // Fetch both business metrics and commission cycle
-      await Promise.all([
-        fetchBusinessMetrics(),
-        fetchCommissionCycle()
-      ]);
+      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle()]);
 
       setError(null);
     } catch (err) {
@@ -390,16 +416,39 @@ export default function Dashboard() {
 
   if (loading && !refreshing) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : zinc[50], justifyContent: 'center', alignItems: 'center' }]}> 
-        <Text style={{ color: isDark ? zinc[100] : zinc[900], fontSize: 18 }}>Loading dashboard...</Text>
+      <SafeAreaView
+        style={[
+          styles.container,
+          {
+            backgroundColor: isDark ? zinc[900] : zinc[50],
+            justifyContent: "center",
+            alignItems: "center",
+          },
+        ]}
+      >
+        <Text style={{ color: isDark ? zinc[100] : zinc[900], fontSize: 18 }}>
+          Loading dashboard...
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (error) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : zinc[50], justifyContent: 'center', alignItems: 'center', padding: 16 }]}> 
-        <Text style={{ color: 'red', fontSize: 18, textAlign: 'center' }}>{error}</Text>
+      <SafeAreaView
+        style={[
+          styles.container,
+          {
+            backgroundColor: isDark ? zinc[900] : zinc[50],
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 16,
+          },
+        ]}
+      >
+        <Text style={{ color: "red", fontSize: 18, textAlign: "center" }}>
+          {error}
+        </Text>
       </SafeAreaView>
     );
   }
@@ -413,24 +462,25 @@ export default function Dashboard() {
   };
 
   // Handle payment approval and cycle reset
-  const handlePaymentApproval = async () => {
+  const _handlePaymentApproval = async () => {
     try {
       // Reset commission cycle after admin approval
       const newCycleStartDate = new Date().toISOString();
       await AsyncStorage.setItem("cycleStartDate", newCycleStartDate);
-      
+
       // Reset commission cycle data
-      setCommissionCycle(prev => ({
+      setCommissionCycle((prev) => ({
         ...prev,
         currentCycleDue: 0,
         currentCycleOrders: 0,
         cycleStartDate: new Date(),
-        paymentStatus: 'paid'
+        paymentStatus: "paid",
       }));
 
       // Business metrics remain unchanged
-      console.log("Payment approved - Commission cycle reset, business metrics preserved");
-      
+      console.log(
+        "Payment approved - Commission cycle reset, business metrics preserved"
+      );
     } catch (error) {
       console.error("Payment approval error:", error);
     }
@@ -443,111 +493,194 @@ export default function Dashboard() {
       Alert.alert("Copied!", `${label} copied to clipboard`);
     } catch (error) {
       Alert.alert("Error", "Failed to copy to clipboard");
+      console.log("Clipboard copy error:", error);
     }
   };
 
   // Handle UPI payment
   const handleUpiPayment = () => {
     if (!paymentInfo?.upi_id) {
-      Alert.alert("Error", "Payment details not available. Please contact support.");
+      Alert.alert(
+        "Error",
+        "Payment details not available. Please contact support."
+      );
       return;
     }
 
     const amount = calculateDuePayment();
     const upiUrl = `upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${amount.toFixed(2)}&cu=INR&tn=Commission Payment`;
-    
-    Linking.openURL(upiUrl).then(() => {
-      setTimeout(() => {
+
+    Linking.openURL(upiUrl)
+      .then(() => {
+        setTimeout(() => {
+          Alert.alert(
+            "Payment Confirmation",
+            "Have you completed the payment?",
+            [
+              { text: "No", style: "cancel" },
+              {
+                text: "Yes, I've paid",
+                onPress: () => {
+                  setPaymentStatus("pending");
+                  Alert.alert(
+                    "Payment Submitted!",
+                    "Your payment has been submitted for admin approval."
+                  );
+                },
+              },
+            ]
+          );
+        }, 2000);
+      })
+      .catch(() => {
         Alert.alert(
-          "Payment Confirmation",
-          "Have you completed the payment?",
+          "UPI App Not Found",
+          "Please install a UPI app like PhonePe, Google Pay, Paytm, or BHIM to make payments.",
           [
-            { text: "No", style: "cancel" },
-            { text: "Yes, I've paid", onPress: () => {
-              setPaymentStatus('pending');
-              Alert.alert("Payment Submitted!", "Your payment has been submitted for admin approval.");
-            }}
+            { text: "OK" },
+            {
+              text: "Copy UPI ID",
+              onPress: () => copyToClipboard(paymentInfo.upi_id, "UPI ID"),
+            },
           ]
         );
-      }, 2000);
-    }).catch(() => {
-      Alert.alert(
-        "UPI App Not Found", 
-        "Please install a UPI app like PhonePe, Google Pay, Paytm, or BHIM to make payments.",
-        [
-          { text: "OK" },
-          { text: "Copy UPI ID", onPress: () => copyToClipboard(paymentInfo.upi_id, "UPI ID") }
-        ]
-      );
-    });
+      });
   };
 
   // Responsive grid columns
-  const screenWidth = Dimensions.get('window').width;
-  const cardWidth = screenWidth > 600 ? (screenWidth - 64) / 3 : (screenWidth - 48) / 2;
-  
+  // responsive layout: no explicit cardWidth needed currently
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}> 
-      <ScrollView 
-        contentContainerStyle={{ padding: 16 }}
+    <SafeAreaView
+      style={[
+        styles.container,
+        { backgroundColor: isDark ? zinc[900] : zinc[50] },
+      ]}
+    >
+      <ScrollView
+        contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: 'center' }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchAllData(); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchAllData();
+            }}
+          />
         }
       >
         {/* Professional Header */}
         <View style={styles.header}>
           <View style={styles.headerContent}>
             <View>
-              <Text style={[styles.headerTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-                Business Dashboard
-              </Text>
-              <Text style={[styles.headerSubtitle, { color: isDark ? zinc[400] : zinc[500] }]}>
-                {new Date().toLocaleDateString('en-US', { 
-                  weekday: 'long', 
-                  year: 'numeric', 
-                  month: 'long', 
-                  day: 'numeric' 
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                <Text
+                  style={[
+                    styles.headerTitle,
+                    { color: isDark ? zinc[100] : zinc[900], marginRight: 10 },
+                  ]}
+                >
+                  Business Dashboard
+                </Text>
+
+                <View style={[styles.statusBadge, { backgroundColor: "#10b981" }]}>
+                  <View style={styles.statusDot} />
+                  <Text style={styles.statusBadgeText}>Live</Text>
+                </View>
+              </View>
+
+              <Text
+                style={[
+                  styles.headerSubtitle,
+                  { color: isDark ? zinc[400] : zinc[500] , textAlign: 'center' },
+                ]}
+              >
+                {new Date().toLocaleDateString("en-US", {
+                  weekday: "long",
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
                 })}
               </Text>
-            </View>
-            <View style={[styles.statusBadge, { backgroundColor: '#10b981' }]}>
-              <View style={styles.statusDot} />
-              <Text style={styles.statusBadgeText}>Live</Text>
             </View>
           </View>
         </View>
 
-
-
         {/* Key Metrics Section */}
         <View style={styles.metricsSection}>
-          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              { color: isDark ? zinc[100] : zinc[900] },
+            ]}
+          >
             Key Performance Metrics
           </Text>
           <View style={styles.metricsTextContainer}>
-            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
-              Total Sales: ₹{Number(businessMetrics?.totalSales || 0).toLocaleString()} (all time)
+            <Text
+              style={[
+                styles.metricText,
+                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
+              ]}
+            >
+              Total Sales: ₹
+              {Number(businessMetrics?.totalSales || 0).toLocaleString()} (all
+              time)
             </Text>
-            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
-              Orders Delivered: {businessMetrics?.totalDelivered || 0} completed successfully
+            <Text
+              style={[
+                styles.metricText,
+                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
+              ]}
+            >
+              Orders Delivered: {businessMetrics?.totalDelivered || 0} completed
+              successfully
             </Text>
-            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
-              Pending Orders: {businessMetrics?.totalPending || 0} awaiting delivery
+            <Text
+              style={[
+                styles.metricText,
+                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
+              ]}
+            >
+              Pending Orders: {businessMetrics?.totalPending || 0} awaiting
+              delivery
             </Text>
-            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+            <Text
+              style={[
+                styles.metricText,
+                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
+              ]}
+            >
               Cancelled Orders: {businessMetrics?.totalCancelled || 0} cancelled
             </Text>
-            <Text style={[styles.metricText, { color: isDark ? zinc[300] : zinc[700] }]}>
+            <Text
+              style={[
+                styles.metricText,
+                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
+              ]}
+            >
               Top Selling Products:
             </Text>
-            {businessMetrics?.topSellingProducts && businessMetrics.topSellingProducts.length > 0 ? (
+            {businessMetrics?.topSellingProducts &&
+            businessMetrics.topSellingProducts.length > 0 ? (
               businessMetrics.topSellingProducts.map((product, index) => (
-                <Text key={index} style={[styles.topProductText, { color: isDark ? zinc[400] : zinc[600] }]}>
+                <Text
+                  key={index}
+                  style={[
+                    styles.topProductText,
+                    { fontWeight: "bold", color: isDark ? zinc[400] : zinc[600] },
+                  ]}
+                >
                   {index + 1}. {product.name} ({product.sold} units sold)
                 </Text>
               ))
             ) : (
-              <Text style={[styles.topProductText, { color: isDark ? zinc[400] : zinc[600] }]}>
+              <Text
+                style={[
+                  styles.topProductText,
+                  { fontWeight: "bold", color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
                 No product data available
               </Text>
             )}
@@ -556,59 +689,124 @@ export default function Dashboard() {
 
         {/* Financial Overview Section */}
         <View style={styles.financialSection}>
-          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              { fontWeight: "bold", color: isDark ? zinc[100] : zinc[900], textAlign: "center" },
+            ]}
+          >
             Financial Overview
           </Text>
-          <View style={[styles.financialCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <View
+            style={[
+              styles.financialCard,
+              { backgroundColor: isDark ? zinc[800] : "#fff" },
+            ]}
+          >
             <View style={styles.financialHeader}>
               <View style={styles.financialIconContainer}>
                 <Text style={styles.financialIcon}>₹</Text>
               </View>
               <View style={styles.financialInfo}>
-                <Text style={[styles.financialTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-                  Commission Management
+                <Text
+                  style={[
+                    styles.financialTitle,
+                    { color: isDark ? zinc[100] : zinc[900] },
+                  ]}
+                >
+                  Payment Summary
                 </Text>
-                <Text style={[styles.financialSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+                <Text
+                  style={[
+                    styles.financialSubtitle,
+                    { color: isDark ? zinc[400] : zinc[600] },
+                  ]}
+                >
                   Track and manage your commission payments
                 </Text>
               </View>
-              <TouchableOpacity 
-                style={[styles.actionButton, { backgroundColor: commissionCycle?.currentCycleDue > 0 ? '#dc2626' : '#10b981' }]}
+              <TouchableOpacity
+                style={[
+                  styles.actionButton,
+                  {
+                    backgroundColor:
+                      commissionCycle?.currentCycleDue > 0
+                        ? "#10b981"
+                        : "#10b981",
+                  },
+                ]}
                 onPress={() => setShowPaymentModal(true)}
               >
                 <Text style={styles.actionButtonText}>
-                  {commissionCycle?.currentCycleDue > 0 ? 'Pay Now' : 'View'}
+                  {commissionCycle?.currentCycleDue > 0 ? "Pay Now" : "View"}
                 </Text>
               </TouchableOpacity>
             </View>
-            
+
             <View style={styles.financialStats}>
               <View style={styles.financialStat}>
-                <Text style={[styles.financialStatLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                  Commission Due
+                <Text
+                  style={[
+                    styles.financialStatLabel,
+                    { color: isDark ? zinc[400] : zinc[600] },
+                  ]}
+                >
+                  Payment Due
                 </Text>
-                <Text style={[styles.financialStatValue, { color: '#dc2626' }]}>
+                <Text style={[styles.financialStatValue, { color: "#10b981" }]}>
                   ₹{commissionCycle?.currentCycleDue || 0}
                 </Text>
               </View>
               <View style={styles.financialStatDivider} />
               <View style={styles.financialStat}>
-                <Text style={[styles.financialStatLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                <Text
+                  style={[
+                    styles.financialStatLabel,
+                    { color: isDark ? zinc[400] : zinc[600] },
+                  ]}
+                >
                   Total with GST
                 </Text>
-                <Text style={[styles.financialStatValue, { color: '#dc2626' }]}>
+                <Text style={[styles.financialStatValue, { color: "#10b981" }]}>
                   ₹{calculateDuePayment().toFixed(2)}
                 </Text>
               </View>
               <View style={styles.financialStatDivider} />
               <View style={styles.financialStat}>
-                <Text style={[styles.financialStatLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                <Text
+                  style={[
+                    styles.financialStatLabel,
+                    { color: isDark ? zinc[400] : zinc[600] },
+                  ]}
+                >
                   Payment Status
                 </Text>
                 <View style={styles.statusContainer}>
-                  <View style={[styles.statusDot, { backgroundColor: commissionCycle?.currentCycleDue > 0 ? '#dc2626' : '#10b981' }]} />
-                  <Text style={[styles.statusText, { color: commissionCycle?.currentCycleDue > 0 ? '#dc2626' : '#10b981' }]}>
-                    {commissionCycle?.currentCycleDue > 0 ? 'Payment Due' : 'Up to Date'}
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {
+                        backgroundColor:
+                          commissionCycle?.currentCycleDue > 0
+                            ? "#dc2626"
+                            : "#10b981",
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.statusText,
+                      {
+                        color:
+                          commissionCycle?.currentCycleDue > 0
+                            ? "#dc2626"
+                            : "#10b981",
+                      },
+                    ]}
+                  >
+                    {commissionCycle?.currentCycleDue > 0
+                      ? "Payment Due"
+                      : "Up to Date"}
                   </Text>
                 </View>
               </View>
@@ -618,71 +816,133 @@ export default function Dashboard() {
 
         {/* Detailed Payment Section */}
         {showPaymentModal && (
-          <View style={[styles.paymentSection, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <View
+            style={[
+              styles.paymentSection,
+              { backgroundColor: isDark ? zinc[800] : "#fff" },
+            ]}
+          >
             <View style={styles.paymentHeader}>
-              <Text style={[styles.paymentTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-                Commission Payment Due
+              <Text
+                style={[
+                  styles.paymentTitle,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
+                Payment Due
               </Text>
-              <View style={[styles.urgentBadge, { backgroundColor: '#dc2626' }]}>
+              <View
+                style={[styles.urgentBadge, { backgroundColor: "#dc2626" }]}
+              >
                 <Text style={styles.urgentBadgeText}>URGENT</Text>
               </View>
             </View>
-            
+
             <View style={styles.paymentAmount}>
-              <Text style={[styles.amountLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+              <Text
+                style={[
+                  styles.amountLabel,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
                 Total Amount Due
               </Text>
-              <Text style={[styles.amountValue, { color: '#dc2626' }]}>
+              <Text style={[styles.amountValue, { color: "#10b981" }]}>
                 ₹{calculateDuePayment().toFixed(2)}
               </Text>
-              <Text style={[styles.amountBreakdown, { color: isDark ? zinc[400] : zinc[600] }]}>
-                Commission: ₹{commissionCycle.currentCycleDue} + GST (18%): ₹{(commissionCycle.currentCycleDue * 0.18).toFixed(2)}
+              <Text
+                style={[
+                  styles.amountBreakdown,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
+                Amount: ₹{commissionCycle.currentCycleDue} + GST (18%): ₹
+                {(commissionCycle.currentCycleDue * 0.18).toFixed(2)}
               </Text>
             </View>
 
             <View style={styles.paymentMethods}>
-              <Text style={[styles.methodsTitle, { color: isDark ? zinc[200] : zinc[800] }]}>
+              <Text
+                style={[
+                  styles.methodsTitle,
+                  { color: isDark ? zinc[200] : zinc[800] },
+                ]}
+              >
                 Pay Now via UPI
               </Text>
-              
+
               <View style={styles.upiSection}>
                 <View style={styles.upiDetails}>
-                  <Text style={[styles.upiLabel, { color: isDark ? zinc[300] : zinc[700] }]}>
+                  <Text
+                    style={[
+                      styles.upiLabel,
+                      { color: isDark ? zinc[300] : zinc[700] },
+                    ]}
+                  >
                     UPI ID: {paymentInfo.upi_id}
                   </Text>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.copyButton}
-                    onPress={() => copyToClipboard(paymentInfo.upi_id, "UPI ID")}
+                    onPress={() =>
+                      copyToClipboard(paymentInfo.upi_id, "UPI ID")
+                    }
                   >
                     <Text style={styles.copyButtonText}>Copy</Text>
                   </TouchableOpacity>
                 </View>
 
                 <View style={styles.qrContainer}>
-                  <Image 
-                    source={{ 
-                      uri: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${calculateDuePayment().toFixed(2)}&cu=INR&tn=Commission Payment`
-                    }} 
+                  <Image
+                    source={{
+                      uri: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${calculateDuePayment().toFixed(2)}&cu=INR&tn=Commission Payment`,
+                    }}
                     style={styles.qrCode}
                     resizeMode="contain"
                   />
-                  <Text style={[styles.qrInstructions, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  <Text
+                    style={[
+                      styles.qrInstructions,
+                      { color: isDark ? zinc[400] : zinc[600] },
+                    ]}
+                  >
                     Scan with any UPI app
                   </Text>
                 </View>
 
-                <TouchableOpacity 
-                  style={[styles.payButton, { backgroundColor: paymentStatus === 'pending' ? '#9ca3af' : '#059669' }]}
+                <TouchableOpacity
+                  style={[
+                    styles.payButton,
+                    {
+                      backgroundColor:
+                        paymentStatus === "pending" ? "#9ca3af" : "#059669",
+                    },
+                  ]}
                   onPress={handleUpiPayment}
-                  disabled={paymentStatus === 'pending'}
+                  disabled={paymentStatus === "pending"}
                 >
                   <Text style={styles.payButtonText}>
-                    {paymentStatus === 'pending' ? 'Payment Pending...' : `Pay ₹${calculateDuePayment().toFixed(2)}`}
+                    {paymentStatus === "pending"
+                      ? "Payment Pending..."
+                      : `Pay ₹${calculateDuePayment().toFixed(2)}`}
                   </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
-                  style={[styles.closeButton, { backgroundColor: '#6b7280' }]}
+                {paymentStatus === "pending" && (
+                  <TouchableOpacity
+                    style={[
+                      styles.actionButton,
+                      { backgroundColor: "#059669", marginTop: 12 },
+                    ]}
+                    onPress={_handlePaymentApproval}
+                  >
+                    <Text style={styles.actionButtonText}>
+                      Mark as Paid (Admin)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.closeButton, { backgroundColor: "#6b7280" }]}
                   onPress={() => setShowPaymentModal(false)}
                 >
                   <Text style={styles.closeButtonText}>Close</Text>
@@ -694,56 +954,116 @@ export default function Dashboard() {
 
         {/* Quick Payment Button */}
         {commissionCycle && commissionCycle.currentCycleDue > 0 && (
-          <TouchableOpacity 
-            style={[styles.quickPayButton, { backgroundColor: '#dc2626' }]}
+          <TouchableOpacity
+            style={[styles.quickPayButton, { backgroundColor: "#10b981" }]}
             onPress={handleUpiPayment}
           >
             <Text style={styles.quickPayButtonText}>
-              💰 Pay Commission Now - ₹{calculateDuePayment().toFixed(2)}
+              💰 Pay Now - ₹{calculateDuePayment().toFixed(2)}
             </Text>
           </TouchableOpacity>
         )}
 
-
-
         {/* Performance Insights */}
         <View style={styles.insightsSection}>
-          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              { color: isDark ? zinc[100] : zinc[900] },
+            ]}
+          >
             Performance Insights
           </Text>
           <View style={styles.insightsGrid}>
-            <View style={[styles.insightCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
-              <Text style={[styles.insightTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            <View
+              style={[
+                styles.insightCard,
+                { backgroundColor: isDark ? zinc[800] : "#fff" },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.insightTitle,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
                 Daily Average
               </Text>
-              <Text style={[styles.insightValue, { color: '#10b981' }]}>
-                ₹{Math.round((businessMetrics?.totalSales || 0) / 30).toLocaleString()}
+              <Text style={[styles.insightValue, { color: "#10b981" }]}>
+                ₹
+                {Math.round(
+                  (businessMetrics?.totalSales || 0) / 30
+                ).toLocaleString()}
               </Text>
-              <Text style={[styles.insightSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+              <Text
+                style={[
+                  styles.insightSubtitle,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
                 Sales per day
               </Text>
             </View>
 
-            <View style={[styles.insightCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
-              <Text style={[styles.insightTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            <View
+              style={[
+                styles.insightCard,
+                { backgroundColor: isDark ? zinc[800] : "#fff" },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.insightTitle,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
                 Success Rate
               </Text>
-              <Text style={[styles.insightValue, { color: '#3b82f6' }]}>
-                {businessMetrics?.totalDelivered > 0 ? Math.round((businessMetrics.totalDelivered / (businessMetrics.totalDelivered + businessMetrics.totalPending + (businessMetrics.totalCancelled || 0))) * 100) : 0}%
+              <Text style={[styles.insightValue, { color: "#3b82f6" }]}>
+                {businessMetrics?.totalDelivered > 0
+                  ? Math.round(
+                      (businessMetrics.totalDelivered /
+                        (businessMetrics.totalDelivered +
+                          businessMetrics.totalPending +
+                          (businessMetrics.totalCancelled || 0))) *
+                        100
+                    )
+                  : 0}
+                %
               </Text>
-              <Text style={[styles.insightSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+              <Text
+                style={[
+                  styles.insightSubtitle,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
                 Order completion
               </Text>
             </View>
 
-            <View style={[styles.insightCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
-              <Text style={[styles.insightTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+            <View
+              style={[
+                styles.insightCard,
+                { backgroundColor: isDark ? zinc[800] : "#fff" },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.insightTitle,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
                 Growth Trend
               </Text>
-              <Text style={[styles.insightValue, { color: '#8b5cf6' }]}>
+              <Text style={[styles.insightValue, { color: "#8b5cf6" }]}>
                 +12%
               </Text>
-              <Text style={[styles.insightSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+              <Text
+                style={[
+                  styles.insightSubtitle,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
                 vs last month
               </Text>
             </View>
@@ -752,66 +1072,139 @@ export default function Dashboard() {
 
         {/* Commission Structure */}
         <View style={styles.commissionSection}>
-          <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-            Commission Structure
+          <Text
+            style={[
+              styles.sectionTitle,
+              { color: isDark ? zinc[100] : zinc[900] },
+            ]}
+          >
+            Pay Structure
           </Text>
-          <View style={[styles.commissionCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <View
+            style={[
+              styles.commissionCard,
+              { backgroundColor: isDark ? zinc[800] : "#fff" },
+            ]}
+          >
             <View style={styles.commissionHeader}>
-              <Text style={[styles.commissionHeaderTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+              <Text
+                style={[
+                  styles.commissionHeaderTitle,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
                 Payment Tiers
               </Text>
-              <Text style={[styles.commissionHeaderSubtitle, { color: isDark ? zinc[400] : zinc[600] }]}>
+              <Text
+                style={[
+                  styles.commissionHeaderSubtitle,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
                 Commission rates based on order value
               </Text>
             </View>
-            
+
             <View style={styles.commissionTiers}>
               <View style={styles.commissionTier}>
-                <View style={[styles.tierIcon, { backgroundColor: '#10b98115' }]}>
-                  <Text style={[styles.tierIconText, { color: '#10b981' }]}>BASIC</Text>
+                <View
+                  style={[styles.tierIcon, { backgroundColor: "#10b98115" }]}
+                >
+                  <Text style={[styles.tierIconText, { color: "#10b981" }]}>
+                    BASIC
+                  </Text>
                 </View>
                 <View style={styles.tierContent}>
-                  <Text style={[styles.tierTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                  <Text
+                    style={[
+                      styles.tierTitle,
+                      { color: isDark ? zinc[100] : zinc[900] },
+                    ]}
+                  >
                     Basic Tier
                   </Text>
-                  <Text style={[styles.tierDescription, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  <Text
+                    style={[
+                      styles.tierDescription,
+                      { color: isDark ? zinc[400] : zinc[600] },
+                    ]}
+                  >
                     Orders up to ₹100 • Commission: ₹3 per order
                   </Text>
                 </View>
               </View>
 
               <View style={styles.commissionTier}>
-                <View style={[styles.tierIcon, { backgroundColor: '#3b82f615' }]}>
-                  <Text style={[styles.tierIconText, { color: '#3b82f6' }]}>STD</Text>
+                <View
+                  style={[styles.tierIcon, { backgroundColor: "#3b82f615" }]}
+                >
+                  <Text style={[styles.tierIconText, { color: "#3b82f6" }]}>
+                    STD
+                  </Text>
                 </View>
                 <View style={styles.tierContent}>
-                  <Text style={[styles.tierTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                  <Text
+                    style={[
+                      styles.tierTitle,
+                      { color: isDark ? zinc[100] : zinc[900] },
+                    ]}
+                  >
                     Standard Tier
                   </Text>
-                  <Text style={[styles.tierDescription, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  <Text
+                    style={[
+                      styles.tierDescription,
+                      { color: isDark ? zinc[400] : zinc[600] },
+                    ]}
+                  >
                     Orders ₹100-₹300 • Commission: ₹5 per order
                   </Text>
                 </View>
               </View>
 
               <View style={styles.commissionTier}>
-                <View style={[styles.tierIcon, { backgroundColor: '#8b5cf615' }]}>
-                  <Text style={[styles.tierIconText, { color: '#8b5cf6' }]}>PRO</Text>
+                <View
+                  style={[styles.tierIcon, { backgroundColor: "#8b5cf615" }]}
+                >
+                  <Text style={[styles.tierIconText, { color: "#8b5cf6" }]}>
+                    PRO
+                  </Text>
                 </View>
                 <View style={styles.tierContent}>
-                  <Text style={[styles.tierTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                  <Text
+                    style={[
+                      styles.tierTitle,
+                      { color: isDark ? zinc[100] : zinc[900] },
+                    ]}
+                  >
                     Premium Tier
                   </Text>
-                  <Text style={[styles.tierDescription, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  <Text
+                    style={[
+                      styles.tierDescription,
+                      { color: isDark ? zinc[400] : zinc[600] },
+                    ]}
+                  >
                     Orders above ₹300 • Commission: ₹10 per order
                   </Text>
                 </View>
               </View>
             </View>
 
-            <View style={[styles.commissionNote, { backgroundColor: isDark ? zinc[700] : zinc[50] }]}>
-              <Text style={[styles.commissionNoteText, { color: isDark ? zinc[300] : zinc[700] }]}>
-                NOTE: Payments are processed every 15 days after admin approval. GST (18%) is applicable on all commission payments.
+            <View
+              style={[
+                styles.commissionNote,
+                { backgroundColor: isDark ? zinc[700] : zinc[50] },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.commissionNoteText,
+                  { color: isDark ? zinc[300] : zinc[700] },
+                ]}
+              >
+                NOTE: Payments are processed every 15 days after admin approval.
+                GST (18%) is applicable on all commission payments.
               </Text>
             </View>
           </View>
@@ -829,24 +1222,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   headerTitle: {
     fontSize: 32,
-    fontWeight: "800",
-    marginBottom: 4,
+    fontWeight: "700",
+    marginBottom: 5,
     letterSpacing: -0.5,
+    textAlign: "center",
   },
   headerSubtitle: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "400",
+    marginTop: 3,
     opacity: 0.8,
+    textAlign: "center",
   },
   statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
@@ -855,19 +1251,20 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     marginRight: 6,
   },
   statusBadgeText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
+    fontWeight: "600",
+    textTransform: "uppercase",
   },
   // Section Styles
   sectionTitle: {
+    textAlign: "center",
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 12,
     letterSpacing: -0.3,
   },
@@ -876,19 +1273,22 @@ const styles = StyleSheet.create({
   },
   metricsTextContainer: {
     paddingHorizontal: 4,
+    alignItems: "center",
   },
   metricText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "500",
     marginBottom: 6,
     lineHeight: 20,
+    textAlign: "center",
   },
   topProductText: {
     fontSize: 13,
-    fontWeight: '400',
+    fontWeight: "400",
     marginBottom: 4,
-    marginLeft: 12,
+    marginLeft: 0,
     lineHeight: 18,
+    textAlign: "center",
   },
   financialSection: {
     marginBottom: 8,
@@ -910,25 +1310,26 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 4,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.04)',
+    borderColor: "rgba(0,0,0,0.04)",
+    justifyContent: 'center',
   },
   cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
   cardIconContainer: {
     width: 48,
     height: 48,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 16,
   },
   cardIcon: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   cardContent: {
     flex: 1,
@@ -937,7 +1338,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
     letterSpacing: 0.5,
     opacity: 0.8,
   },
@@ -949,7 +1350,7 @@ const styles = StyleSheet.create({
   },
   cardSubtitle: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: "500",
     opacity: 0.7,
   },
   cardDark: {
@@ -966,17 +1367,18 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
     borderLeftWidth: 4,
-    borderLeftColor: '#dc2626',
+    borderLeftColor: "#6d19d3",
+    justifyContent: 'center',
   },
   paymentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 16,
   },
   paymentTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   urgentBadge: {
     paddingHorizontal: 8,
@@ -984,13 +1386,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   urgentBadgeText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'uppercase',
+    fontWeight: "600",
+    textTransform: "uppercase",
   },
   paymentAmount: {
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: 20,
   },
   amountLabel: {
@@ -999,51 +1401,51 @@ const styles = StyleSheet.create({
   },
   amountValue: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 8,
   },
   amountBreakdown: {
     fontSize: 12,
-    textAlign: 'center',
+    textAlign: "center",
   },
   paymentMethods: {
     marginTop: 16,
   },
   methodsTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 16,
-    textAlign: 'center',
+    textAlign: "center",
   },
   upiSection: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   upiDetails: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 16,
     padding: 12,
-    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+    backgroundColor: "rgba(5, 150, 105, 0.1)",
     borderRadius: 8,
   },
   upiLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
     flex: 1,
   },
   copyButton: {
-    backgroundColor: '#059669',
+    backgroundColor: "#059669",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,
   },
   copyButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   qrContainer: {
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: 20,
   },
   qrCode: {
@@ -1053,13 +1455,13 @@ const styles = StyleSheet.create({
   },
   qrInstructions: {
     fontSize: 12,
-    textAlign: 'center',
+    textAlign: "center",
   },
   payButton: {
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
@@ -1067,9 +1469,9 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   payButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   // Commission Info Styles
   commissionInfo: {
@@ -1079,7 +1481,7 @@ const styles = StyleSheet.create({
   },
   commissionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 12,
   },
   commissionRates: {
@@ -1090,20 +1492,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     lineHeight: 20,
   },
-  commissionNote: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    lineHeight: 16,
-  },
   // Payment Card Styles
   paymentCard: {
     borderLeftWidth: 4,
-    borderLeftColor: '#dc2626',
+    borderLeftColor: "#dc2626",
   },
   paymentCardSubtitle: {
     fontSize: 11,
     marginTop: 4,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   // Payment Overview Styles
   paymentOverview: {
@@ -1116,54 +1513,55 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
     borderLeftWidth: 4,
-    borderLeftColor: '#dc2626',
+    borderLeftColor: "#dc2626",
+    justifyContent: 'center',
   },
   paymentOverviewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 16,
   },
   paymentOverviewTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   viewPaymentButton: {
-    backgroundColor: '#dc2626',
+    backgroundColor: "#dc2626",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
   viewPaymentButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   paymentStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   paymentStat: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: "center",
   },
   paymentStatLabel: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: "500",
     marginBottom: 4,
-    textAlign: 'center',
+    textAlign: "center",
   },
   paymentStatValue: {
     fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
+    fontWeight: "600",
+    textAlign: "center",
   },
   quickPayButton: {
     marginHorizontal: 16,
     marginBottom: 16,
     paddingVertical: 16,
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
@@ -1171,21 +1569,21 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   quickPayButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   closeButton: {
     marginTop: 12,
     paddingVertical: 12,
     paddingHorizontal: 32,
     borderRadius: 8,
-    alignItems: 'center',
+    alignItems: "center",
   },
   closeButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   // Financial Card Styles
   financialCard: {
@@ -1197,38 +1595,40 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.04)',
+    borderColor: "rgba(0,0,0,0.04)",
+    justifyContent: 'center',
   },
   financialHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 20,
   },
   financialIconContainer: {
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: 'rgba(220, 38, 38, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(16, 185, 129, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 16,
   },
   financialIcon: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#dc2626',
+    fontWeight: "bold",
+    color: "#10b981",
   },
   financialInfo: {
     flex: 1,
+    alignItems: "center",
   },
   financialTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 4,
   },
   financialSubtitle: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "500",
     opacity: 0.7,
   },
   actionButton: {
@@ -1237,45 +1637,45 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   actionButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   financialStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   financialStat: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: "center",
   },
   financialStatDivider: {
     width: 1,
     height: 40,
-    backgroundColor: 'rgba(0,0,0,0.1)',
+    backgroundColor: "rgba(0,0,0,0.1)",
     marginHorizontal: 16,
   },
   financialStatLabel: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: "500",
     marginBottom: 4,
-    textAlign: 'center',
-    textTransform: 'uppercase',
+    textAlign: "center",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
   },
   financialStatValue: {
     fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: "700",
+    textAlign: "center",
   },
   statusContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   statusText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
     marginLeft: 4,
   },
 
@@ -1284,41 +1684,42 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   insightsGrid: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
   },
   insightCard: {
     flex: 1,
     borderRadius: 12,
     padding: 16,
-    alignItems: 'center',
+    alignItems: "center",
+    justifyContent: 'center',
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 3,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.04)',
+    borderColor: "rgba(0,0,0,0.04)",
   },
   insightTitle: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 8,
-    textAlign: 'center',
-    textTransform: 'uppercase',
+    textAlign: "center",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
     opacity: 0.8,
   },
   insightValue: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 4,
-    textAlign: 'center',
+    textAlign: "center",
   },
   insightSubtitle: {
     fontSize: 11,
-    fontWeight: '500',
-    textAlign: 'center',
+    fontWeight: "500",
+    textAlign: "center",
     opacity: 0.7,
   },
   // Commission Section Styles
@@ -1334,57 +1735,63 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.04)',
+    borderColor: "rgba(0,0,0,0.04)",
+    justifyContent: 'center',
   },
   commissionHeader: {
     marginBottom: 20,
   },
   commissionHeaderTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 4,
   },
   commissionHeaderSubtitle: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "500",
     opacity: 0.7,
   },
   commissionTiers: {
     marginBottom: 20,
   },
   commissionTier: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    borderBottomColor: "rgba(0,0,0,0.05)",
+    justifyContent: 'center',
   },
   tierIcon: {
     width: 48,
     height: 48,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 16,
   },
   tierIconText: {
     fontSize: 8,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    fontWeight: "700",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
   },
   tierContent: {
     flex: 1,
+    alignItems: "center",
   },
   tierTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 4,
+    textAlign: "center",
+    
   },
   tierDescription: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "500",
     opacity: 0.8,
+    textAlign: "center",
   },
   commissionNote: {
     borderRadius: 12,
@@ -1392,9 +1799,8 @@ const styles = StyleSheet.create({
   },
   commissionNoteText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "500",
     lineHeight: 20,
-    textAlign: 'center',
+    textAlign: "center",
   },
-
 });
