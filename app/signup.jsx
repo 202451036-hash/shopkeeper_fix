@@ -4,7 +4,7 @@ import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Dimensions,
@@ -156,7 +156,7 @@ export default function SignUp() {
       const canceled = res.hasOwnProperty("canceled")
         ? res.canceled
         : res.hasOwnProperty("cancelled")
-        ? res.cancelled
+        ? res.canceled
         : false;
       if (!canceled) {
         const uri = res.uri || (res.assets && res.assets[0] && res.assets[0].uri);
@@ -245,40 +245,49 @@ export default function SignUp() {
           {/* Title */}
           <Text
             style={{
-              marginTop: 80,
-              fontSize: width * 0.1,
+              marginTop: 40,
+              fontSize: width * 0.09,
               fontWeight: "800",
               color: colors.heading,
               textAlign: "center",
-              marginBottom: width * 0.05,
-              letterSpacing: -1,
+              marginBottom: width * 0.04,
+              letterSpacing: -0.8,
             }}
           >
             Welcome
           </Text>
 
           {/* Avatar picker + preview */}
-          <View style={{ alignItems: "center", marginBottom: 12 }}>
+          <View style={{ alignItems: "center", marginBottom: 8 }}>
             <TouchableOpacity onPress={pickImageForSignup} style={{ alignItems: "center" }}>
               <View
                 style={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: 48,
+                  width: 100,
+                  height: 100,
+                  borderRadius: 50,
                   overflow: "hidden",
                   backgroundColor: colors.card,
                   justifyContent: "center",
                   alignItems: "center",
-                  marginBottom: 8,
+                  marginBottom: 6,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  shadowColor: colors.shadow,
+                  shadowOpacity: isDark ? 0.22 : 0.08,
+                  shadowRadius: 6,
+                  shadowOffset: { width: 0, height: 2 },
                 }}
               >
                 {avatar ? (
-                  <Image source={{ uri: avatar }} style={{ width: 96, height: 96 }} />
+                  <Image source={{ uri: avatar }} style={{ width: 100, height: 100 }} />
                 ) : (
-                  <Text style={{ color: colors.subtext }}>Pick Image</Text>
+                  <Ionicons name="camera" size={36} color={colors.subtext} />
                 )}
               </View>
             </TouchableOpacity>
+            <Text style={{ color: colors.subtext, fontSize: width * 0.034, marginTop: 4 }}>
+              upload a profile photo
+            </Text>
           </View>
 
           {/* Heading */}
@@ -385,6 +394,7 @@ export default function SignUp() {
               shadowOffset: { width: 0, height: 2 },
               elevation: 3,
               opacity: loading ? 0.7 : 1,
+              width: "100%",
             }}
             onPress={handleSignUp}
             disabled={loading}
@@ -395,7 +405,7 @@ export default function SignUp() {
                 color: colors.buttonText,
                 textAlign: "center",
                 fontWeight: "700",
-                fontSize: width * 0.052,
+                fontSize: width * 0.05,
                 letterSpacing: 0.5,
               }}
             >
