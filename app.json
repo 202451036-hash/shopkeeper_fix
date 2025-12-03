@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "shopkeeper",
-    "slug": "shopkeeper",
+    "slug": "nexkirana",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -49,8 +49,9 @@
       "BACKEND_URL": "https://nexbackend-jyg5.onrender.com",
       "router": {},
       "eas": {
-        "projectId": "38c68139-a715-4c3a-a15b-0f2b42643ec1"
+        "projectId": "fbd890f0-0d96-491e-8b75-ef1c56738c5a"
       }
-    }
+    },
+    "owner": "waheedshaikhh"
   }
 }
