@@ -9,7 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "y",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -46,7 +50,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "BACKEND_URL": "https://nexbackend-jyg5.onrender.com",
+      "BACKEND_URL": "https://nexbackend.onrender.com/api",
       "router": {},
       "eas": {
         "projectId": "fbd890f0-0d96-491e-8b75-ef1c56738c5a"

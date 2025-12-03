@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
-const API_BASE_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend-jyg5.onrender.com';
+const API_BASE_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend.onrender.com/api';
 
 class ShopkeeperApiService {
   constructor() {
@@ -26,7 +26,7 @@ class ShopkeeperApiService {
   }
 
   async request(endpoint, options = {}) {
-    const url = `${this.baseURL}/api${endpoint}`;
+    const url = `${this.baseURL}${endpoint}`;
     const token = await this.getToken();
     
     const config = {

@@ -2,7 +2,7 @@ import { io } from 'socket.io-client';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
-const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend-jyg5.onrender.com';
+const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
 
 class ShopkeeperSocketService {
   constructor() {
