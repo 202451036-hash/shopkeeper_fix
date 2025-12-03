@@ -50,7 +50,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "BACKEND_URL": "https://nexbackend.onrender.com/api",
+      "BACKEND_URL": "https://nexbackend.onrender.com",
       "router": {},
       "eas": {
         "projectId": "fbd890f0-0d96-491e-8b75-ef1c56738c5a"

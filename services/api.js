@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
-const API_BASE_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend.onrender.com/api';
+const API_BASE_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
 
 class ShopkeeperApiService {
   constructor() {
@@ -26,7 +26,7 @@ class ShopkeeperApiService {
   }
 
   async request(endpoint, options = {}) {
-    const url = `${this.baseURL}${endpoint}`;
+    const url = `${this.baseURL}/api${endpoint}`;
     const token = await this.getToken();
     
     const config = {
@@ -42,21 +42,55 @@ class ShopkeeperApiService {
       config.body = JSON.stringify(config.body);
     }
 
+    // Debug logging for development
+    if (__DEV__) {
+      console.log('🔍 Shopkeeper API Request Debug:');
+      console.log('  Base URL:', this.baseURL);
+      console.log('  Endpoint:', endpoint);
+      console.log('  Full URL:', url);
+      console.log('  Method:', config.method || 'GET');
+      console.log('  Headers:', config.headers);
+      if (config.body) console.log('  Body:', config.body);
+    }
+
     try {
       const response = await fetch(url, config);
+      
+      if (__DEV__) {
+        console.log('📡 Response Status:', response.status);
+        console.log('📡 Response Headers:', Object.fromEntries(response.headers.entries()));
+      }
+      
+      // Check if response is JSON
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const textResponse = await response.text();
+        console.error('❌ Non-JSON response:', textResponse);
+        throw new Error('Server returned non-JSON response. Check server logs.');
+      }
+      
       const data = await response.json();
+      
+      if (__DEV__) {
+        console.log('📡 Response Data:', data);
+      }
       
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           await this.setToken(null);
           throw new Error('Session expired. Please login again.');
         }
-        throw new Error(data.message || 'Request failed');
+        throw new Error(data.message || `Request failed with status ${response.status}`);
       }
       
       return data;
     } catch (error) {
-      console.error('API Request Error:', error);
+      console.error('❌ Shopkeeper API Request Error:', {
+        url,
+        method: config.method || 'GET',
+        error: error.message,
+        stack: error.stack
+      });
       throw error;
     }
   }
