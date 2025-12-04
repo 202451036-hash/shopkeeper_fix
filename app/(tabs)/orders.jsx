@@ -220,7 +220,7 @@ const CustomerOrders = () => {
         if (storedToken) setToken(storedToken);
         if (storedUserId) setUserId(storedUserId);
       } catch (e) {
-        console.error("Failed to load token/userId:", e);
+        // Failed to load token/userId
       }
     };
     getAuth();
@@ -238,7 +238,6 @@ const CustomerOrders = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      console.log("Fetched orders:", data);
       if (data.success) {
         // Normalize each order to match backend response structure
         const normalizedOrders = Array.isArray(data.orders)
@@ -268,7 +267,6 @@ const CustomerOrders = () => {
         setActiveTimerOrders(timerOrders);
       }
     } catch (err) {
-      console.error("Fetch orders error:", err);
       Alert.alert("Error", "Cannot fetch orders from server.");
     } finally {
       setLoading(false);
@@ -301,8 +299,7 @@ const CustomerOrders = () => {
       if (normalizedOrder.status === 'Pending' && normalizedOrder.has_timer) {
         setActiveTimerOrders((prev) => [normalizedOrder, ...prev]);
       }
-      
-      console.log("New order received:", normalizedOrder);
+
     });
 
     socket.on("orderStatusUpdate", ({ orderId, status }) => {
@@ -320,7 +317,7 @@ const CustomerOrders = () => {
       }
     });
 
-    socket.on("connect_error", (err) => console.error("Socket error:", err));
+    socket.on("connect_error", (err) => {});
 
     return () => socket.disconnect();
   }, [BACKEND_URL, token]);
@@ -359,14 +356,10 @@ const CustomerOrders = () => {
 
   // Handler for timer expiration - remove from active timers, keep as pending
   const handleTimerExpired = (orderId) => {
-    console.log(`Timer expired for order ${orderId}, removing from active timers`);
-    
     // Remove from active timer orders (order remains Pending in main orders list)
     setActiveTimerOrders((prev) => 
       prev.filter(o => Number(o.id) !== Number(orderId))
     );
-    
-    console.log(`Order ${orderId} removed from active timers, remains as Pending`);
   };
 
   // Handler for stopping timer with code verification - automatically set to Delivered
@@ -445,7 +438,6 @@ const CustomerOrders = () => {
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
     } catch (err) {
-      console.error("Stop timer error:", err);
       Alert.alert("Error", "Failed to stop timer. Please try again.");
     }
   };
@@ -461,7 +453,6 @@ const CustomerOrders = () => {
     // Ensure orderId is a valid positive integer
     const numericId = Number(orderId);
     if (!Number.isInteger(numericId) || numericId <= 0) {
-      console.warn("Invalid order ID: ", orderId);
       Alert.alert("Error", `Invalid order ID: ${orderId}`);
       return;
     }
@@ -495,7 +486,6 @@ const CustomerOrders = () => {
         Alert.alert("Error", data.message || "Failed to update status");
       }
     } catch (err) {
-      console.error(err);
       Alert.alert("Error", "Failed to update status");
     }
   };

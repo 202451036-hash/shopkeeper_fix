@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import{ useState } from "react";
+import { useState } from "react";
 import {
     Alert,
     Dimensions,
@@ -59,7 +59,6 @@ export default function SignInScreen() {
 
       if (response.ok) {
         Alert.alert("Success", "Login successful!");
-        console.log("User:", data);
 
         await AsyncStorage.setItem("token", String(data.token));
         if (data.user && data.user.id) {
@@ -72,7 +71,6 @@ export default function SignInScreen() {
         Alert.alert("Login Failed", data.message || "Invalid credentials");
       }
     } catch (error) {
-      console.error(error);
       Alert.alert("Error", "Something went wrong");
     } finally {
       setLoading(false);

@@ -4,16 +4,16 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  useColorScheme,
-  View
+    ActivityIndicator,
+    Alert,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    useColorScheme,
+    View
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -96,7 +96,7 @@ const Profile = () => {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         setHasImagePermission(status === "granted");
       } catch (err) {
-        console.warn("Image permission error:", err);
+        // Image permission error
       }
     })();
   }, []);
@@ -124,7 +124,7 @@ const Profile = () => {
         setUser((prev) => ({ ...prev, avatar: uri }));
       }
     } catch (err) {
-      console.error("Pick avatar error:", err);
+      // Pick avatar error
     }
   };
 
@@ -151,7 +151,7 @@ const Profile = () => {
         setUser((prev) => ({ ...prev, upi_qr: uri }));
       }
     } catch (err) {
-      console.error("Pick upi qr error:", err);
+      // Pick upi qr error
     }
   };
 
@@ -169,7 +169,6 @@ const Profile = () => {
 
       let res;
       const url = `${BACKEND_URL}/api/shopkeeper/profile/${userId}`;
-      console.log("Saving profile to", url, "hasLocalAvatar:", hasLocalAvatar, "hasLocalUpiQr:", hasLocalUpiQr);
 
       if (!hasLocalAvatar && !hasLocalUpiQr) {
         // Send JSON body (simpler, fewer platform issues)
@@ -234,7 +233,6 @@ const Profile = () => {
             body: formData,
           });
         } catch (multipartErr) {
-          console.warn("Multipart upload failed, attempting JSON fallback:", multipartErr);
           // attempt JSON fallback (images won't be uploaded) and notify user
           try {
             const payload = {
@@ -259,7 +257,6 @@ const Profile = () => {
               Alert.alert("Partial Success", "Profile saved but images were not uploaded due to a network error. Try again on a stable network or remove images and retry.");
             }
           } catch (jsonErr) {
-            console.error("JSON fallback also failed:", jsonErr);
             throw multipartErr; // rethrow original multipart error to be handled below
           }
         }
@@ -267,7 +264,6 @@ const Profile = () => {
 
       if (!res.ok) {
         const text = await res.text().catch(() => null);
-        console.error("Profile update failed:", res.status, text);
         throw new Error(`Failed to update profile: ${res.status} ${text || ''}`);
       }
 
@@ -291,12 +287,11 @@ const Profile = () => {
         });
       }
     } catch (err) {
-      console.error("Save profile error:", err);
       // Provide actionable troubleshooting tips for network failures
       if (err && String(err).toLowerCase().includes('network request failed')) {
         Alert.alert(
           'Network Error',
-          'Network request failed.\n\n• Verify `BACKEND_URL` in app config is correct and reachable from the device/emulator.\n• On Android emulator use 10.0.2.2 for host machine localhost.\n• If uploading images, try saving without changing the photo to isolate multipart upload issues.\n\nSee console logs for more details.'
+          'Network request failed.\n\n• Verify `BACKEND_URL` in app config is correct and reachable from the device/emulator.\n• On Android emulator use 10.0.2.2 for host machine localhost.\n• If uploading images, try saving without changing the photo to isolate multipart upload issues.'
         );
       } else {
         Alert.alert('Error', err.message || 'Failed to update profile');
@@ -329,7 +324,6 @@ const Profile = () => {
         if (!res.ok) throw new Error("Failed to fetch profile");
 
         const data = await res.json();
-        console.log("Profile API Response:", data); // Debug log
         const userData = data.user || data || {}; // Handle different response structures
         setUser({
           ...userData,
@@ -346,7 +340,6 @@ const Profile = () => {
           expo_push_token: userData.expo_push_token || null,
         });
       } catch (err) {
-        console.error("Profile fetch error:", err);
         Alert.alert("Error", err.message || "Failed to load profile");
         // Set default user data if API fails
         setUser({
@@ -583,7 +576,6 @@ const Profile = () => {
                         await AsyncStorage.removeItem("shopId");
                         router.replace("/signin");
                       } catch (error) {
-                        console.error("Logout error:", error);
                         router.replace("/signin");
                       }
                     }

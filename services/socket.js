@@ -1,6 +1,6 @@
-import { io } from 'socket.io-client';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import { io } from 'socket.io-client';
 
 const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
 
@@ -31,7 +31,6 @@ class ShopkeeperSocketService {
       });
 
       this.socket.on('connect', () => {
-        console.log('Shopkeeper socket connected:', this.socket.id);
         this.isConnected = true;
         
         // Join shopkeeper room
@@ -41,12 +40,10 @@ class ShopkeeperSocketService {
       });
 
       this.socket.on('disconnect', (reason) => {
-        console.log('Shopkeeper socket disconnected:', reason);
         this.isConnected = false;
       });
 
       this.socket.on('connect_error', (error) => {
-        console.error('Shopkeeper socket connection error:', error);
         this.isConnected = false;
       });
 
@@ -61,7 +58,7 @@ class ShopkeeperSocketService {
       });
 
     } catch (error) {
-      console.error('Shopkeeper socket connection error:', error);
+      // Shopkeeper socket connection error
     }
   }
 
@@ -101,7 +98,7 @@ class ShopkeeperSocketService {
         try {
           callback(data);
         } catch (error) {
-          console.error('Socket event callback error:', error);
+          // Socket event callback error
         }
       });
     }

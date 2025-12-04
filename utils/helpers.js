@@ -2,8 +2,6 @@ import { Alert } from 'react-native';
 
 // Error handling
 export const handleApiError = (error, showAlert = true) => {
-  console.error('API Error:', error);
-  
   let message = 'Something went wrong. Please try again.';
   
   if (error.message) {
@@ -193,7 +191,7 @@ export const storage = {
       const { setItemAsync } = await import('expo-secure-store');
       await setItemAsync(key, JSON.stringify(value));
     } catch (error) {
-      console.error('Storage set error:', error);
+      // Storage set error
     }
   },
   
@@ -203,7 +201,6 @@ export const storage = {
       const value = await getItemAsync(key);
       return value ? JSON.parse(value) : null;
     } catch (error) {
-      console.error('Storage get error:', error);
       return null;
     }
   },
@@ -213,7 +210,7 @@ export const storage = {
       const { deleteItemAsync } = await import('expo-secure-store');
       await deleteItemAsync(key);
     } catch (error) {
-      console.error('Storage remove error:', error);
+      // Storage remove error
     }
   },
 };
@@ -225,7 +222,6 @@ export const checkNetworkStatus = async () => {
     const networkState = await getNetworkStateAsync();
     return networkState.isConnected;
   } catch (error) {
-    console.error('Network check error:', error);
     return true; // Assume connected if check fails
   }
 };

@@ -21,8 +21,6 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
 
   const handleChange = async (newStatus) => {
     if (!order.id) {
-      console.warn("Order missing id field:", order);
-      console.log("Cannot change status without order ID.", order);
       return;
     }
 
@@ -97,7 +95,6 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
     }
 
     if (!order.id) {
-      console.warn("Order missing id field:", order);
       return;
     }
 

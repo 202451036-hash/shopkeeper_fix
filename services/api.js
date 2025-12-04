@@ -42,38 +42,22 @@ class ShopkeeperApiService {
       config.body = JSON.stringify(config.body);
     }
 
-    // Debug logging for development
-    if (__DEV__) {
-      console.log('🔍 Shopkeeper API Request Debug:');
-      console.log('  Base URL:', this.baseURL);
-      console.log('  Endpoint:', endpoint);
-      console.log('  Full URL:', url);
-      console.log('  Method:', config.method || 'GET');
-      console.log('  Headers:', config.headers);
-      if (config.body) console.log('  Body:', config.body);
+
     }
 
     try {
       const response = await fetch(url, config);
-      
-      if (__DEV__) {
-        console.log('📡 Response Status:', response.status);
-        console.log('📡 Response Headers:', Object.fromEntries(response.headers.entries()));
-      }
+
       
       // Check if response is JSON
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
         const textResponse = await response.text();
-        console.error('❌ Non-JSON response:', textResponse);
         throw new Error('Server returned non-JSON response. Check server logs.');
       }
       
       const data = await response.json();
-      
-      if (__DEV__) {
-        console.log('📡 Response Data:', data);
-      }
+
       
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
@@ -85,12 +69,6 @@ class ShopkeeperApiService {
       
       return data;
     } catch (error) {
-      console.error('❌ Shopkeeper API Request Error:', {
-        url,
-        method: config.method || 'GET',
-        error: error.message,
-        stack: error.stack
-      });
       throw error;
     }
   }

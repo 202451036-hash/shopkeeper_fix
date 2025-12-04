@@ -6,15 +6,15 @@ import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  Alert,
-  Dimensions,
-  Image,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useColorScheme,
+    Alert,
+    Dimensions,
+    Image,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+    useColorScheme,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -80,7 +80,7 @@ export default function SignUp() {
                             const { latitude, longitude } = loc.coords;
                             setLocation({ latitude, longitude });
                           })
-                          .catch(console.error);
+                          .catch(() => {});
                       }
                     }
                   );
@@ -117,9 +117,7 @@ export default function SignUp() {
 
         setLocation({ latitude, longitude });
         setAddress(humanAddress); // Set the live human-readable address automatically
-        console.log("✅ Live address set:", humanAddress); // Debug log
       } catch (error) {
-        console.error("Location error:", error);
         Alert.alert(
           "Location Error",
           "Unable to fetch your location automatically. Please enter your address manually.",
@@ -136,7 +134,7 @@ export default function SignUp() {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         setHasImagePermission(status === "granted");
       } catch (err) {
-        console.warn("Image permission error:", err);
+        // Image permission error
       }
     })();
   }, []);
@@ -163,7 +161,7 @@ export default function SignUp() {
         if (uri) setAvatar(uri);
       }
     } catch (err) {
-      console.error("Pick image error", err);
+      // Pick image error
     }
   };
 
@@ -225,7 +223,6 @@ export default function SignUp() {
         Alert.alert("Signup Failed", (data && data.message) || "Try again");
       }
     } catch (error) {
-      console.error(error);
       Alert.alert(error.message || "Something went wrong");
     } finally {
       setLoading(false);

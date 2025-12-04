@@ -3,16 +3,16 @@ import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
-  Image,
-  Linking,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
+    Alert,
+    Image,
+    Linking,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -139,7 +139,6 @@ export default function Dashboard() {
       return new Promise((resolve) => {
         const timeoutId = setTimeout(() => {
           xhr.abort();
-          console.log("Request timeout - no data available");
           setBusinessMetrics({
             totalSales: 0,
             totalDelivered: 0,
@@ -217,7 +216,7 @@ export default function Dashboard() {
                   return;
                 }
               } catch (parseError) {
-                console.log("Parse error - no data available", parseError);
+                // Parse error - no data available
               }
             }
 
@@ -236,7 +235,6 @@ export default function Dashboard() {
 
         xhr.onerror = function () {
           clearTimeout(timeoutId);
-          console.log("Network error - no data available");
           setBusinessMetrics({
             totalSales: 0,
             totalDelivered: 0,
@@ -254,7 +252,6 @@ export default function Dashboard() {
         xhr.send();
       });
     } catch (err) {
-      console.log("Business metrics error - no data available");
       setBusinessMetrics({
         totalSales: 0,
         totalDelivered: 0,
@@ -263,7 +260,6 @@ export default function Dashboard() {
         totalCancelled: 0,
         topSellingProducts: [],
       });
-      console.log(err);
     }
   }, []);
 
@@ -293,7 +289,6 @@ export default function Dashboard() {
       return new Promise((resolve) => {
         const timeoutId = setTimeout(() => {
           xhr.abort();
-          console.log("Commission request timeout - no data available");
           setCommissionCycle({
             currentCycleDue: 0,
             currentCycleOrders: 0,
@@ -335,10 +330,8 @@ export default function Dashboard() {
                   return;
                 }
               } catch (parseError) {
-                console.log(
-                  "Commission parse error - no data available",
-                  parseError
-                );
+                // Commission parse error - no data available
+              }
               }
             }
 
@@ -356,7 +349,6 @@ export default function Dashboard() {
 
         xhr.onerror = function () {
           clearTimeout(timeoutId);
-          console.log("Commission network error - no data available");
           setCommissionCycle({
             currentCycleDue: 0,
             currentCycleOrders: 0,
@@ -373,7 +365,6 @@ export default function Dashboard() {
         xhr.send();
       });
     } catch (err) {
-      console.log("Commission cycle error - no data available");
       setCommissionCycle({
         currentCycleDue: 0,
         currentCycleOrders: 0,
@@ -381,7 +372,6 @@ export default function Dashboard() {
         cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
         paymentStatus: "paid",
       });
-      console.log("Commission cycle error - no data available", err);
     }
   }, []);
 
@@ -402,7 +392,6 @@ export default function Dashboard() {
 
       setError(null);
     } catch (err) {
-      console.log("Data fetch error:", err.message);
       setError("Failed to load dashboard data. Please try again.");
     } finally {
       setLoading(false);
@@ -478,11 +467,8 @@ export default function Dashboard() {
       }));
 
       // Business metrics remain unchanged
-      console.log(
-        "Payment approved - Commission cycle reset, business metrics preserved"
-      );
     } catch (error) {
-      console.error("Payment approval error:", error);
+      // Payment approval error
     }
   };
 
@@ -493,7 +479,6 @@ export default function Dashboard() {
       Alert.alert("Copied!", `${label} copied to clipboard`);
     } catch (error) {
       Alert.alert("Error", "Failed to copy to clipboard");
-      console.log("Clipboard copy error:", error);
     }
   };
 

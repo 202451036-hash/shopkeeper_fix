@@ -1,14 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
-import React, { useEffect, useState } from "react";
-import { 
-  Alert, 
-  Dimensions, 
-  StyleSheet, 
-  Text, 
-  TouchableOpacity, 
-  useColorScheme, 
-  View 
+import { useEffect, useState } from "react";
+import {
+    Alert,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -58,7 +57,7 @@ const PaymentBlocker = ({ children }) => {
         }
       }
     } catch (err) {
-      console.error("Payment status check error:", err);
+      // Payment status check error
     } finally {
       setLoading(false);
     }

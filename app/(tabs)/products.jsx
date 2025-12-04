@@ -2,22 +2,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
 import * as ImagePicker from 'expo-image-picker';
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Dimensions,
-  FlatList,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useColorScheme,
+    ActivityIndicator,
+    Alert,
+    Dimensions,
+    FlatList,
+    Image,
+    Keyboard,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+    useColorScheme,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -86,7 +86,7 @@ export default function ProductCustomize() {
           setShopId(Number(savedUserId));
         }
       } catch (err) {
-        console.error("Failed to load token/userId from AsyncStorage:", err);
+        // Failed to load token/userId from AsyncStorage
       }
       finally {
         setAuthLoading(false);
@@ -101,7 +101,7 @@ export default function ProductCustomize() {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         setHasImagePermission(status === 'granted');
       } catch (err) {
-        console.warn('ImagePicker permission error', err);
+        // ImagePicker permission error
       }
     })();
   }, []);
@@ -169,7 +169,7 @@ export default function ProductCustomize() {
           setStocks(pStocks);
           setPrices(pPrices);
         } catch (err) {
-          console.warn('Could not fetch my products:', err.message || err);
+          // Could not fetch my products
         }
 
         // fetch global products
@@ -178,14 +178,13 @@ export default function ProductCustomize() {
           const gdata = await fetchJson(`${API_BASE}/global-products`);
           setGlobalProducts(gdata.products || gdata.products || []);
         } catch (err) {
-          console.warn('Could not fetch global products:', err.message || err);
+          // Could not fetch global products
         } finally {
           setLoadingGlobal(false);
         }
 
       } catch (err) {
         Alert.alert("Error", "Failed to load products: " + (err.message || err));
-        console.error("Fetch products error:", err);
       } finally {
         setLoading(false);
       }
@@ -211,7 +210,7 @@ export default function ProductCustomize() {
         setStocks(pStocks);
         setPrices(pPrices);
       } catch (err) {
-        console.warn('Could not fetch my products:', err.message || err);
+        // Could not fetch my products
       }
 
       try {
@@ -219,12 +218,12 @@ export default function ProductCustomize() {
         const gdata = await fetchJson(`${API_BASE}/global-products`);
         setGlobalProducts(gdata.products || []);
       } catch (err) {
-        console.warn('Could not fetch global products:', err.message || err);
+        // Could not fetch global products
       } finally {
         setLoadingGlobal(false);
       }
     } catch (err) {
-      console.error("Refresh products error:", err);
+      // Refresh products error
     } finally {
       setLoading(false);
     }
@@ -275,7 +274,6 @@ export default function ProductCustomize() {
       }
     } catch (err) {
       Alert.alert('Error', err.message || String(err));
-      console.error('Save product error:', err);
     } finally {
       setSavingIds((s) => ({ ...s, [productId]: false }));
     }
@@ -302,7 +300,6 @@ export default function ProductCustomize() {
           }
         } catch (err) {
           Alert.alert('Error', err.message || String(err));
-          console.error('Delete product error:', err);
         } finally {
           setSavingIds((s) => ({ ...s, [productId]: false }));
         }
@@ -341,7 +338,7 @@ export default function ProductCustomize() {
           const mimeType = ext.toLowerCase() === 'png' ? 'image/png' : 'image/jpeg';
           form.append('image', { uri: uri, name: `photo.${ext}`, type: mimeType });
         } catch (err) {
-          console.warn('Could not append image to form data', err);
+          // Could not append image to form data
         }
 
         const res = await fetch(`${API_BASE}/products`, {
@@ -357,7 +354,6 @@ export default function ProductCustomize() {
           data = text ? JSON.parse(text) : {};
         } catch (_err) {
           const snippet = text ? text.slice(0, 2000) : '<empty response>';
-          console.error('Raw server response for multipart POST:', text);
           Alert.alert('Server response (non-JSON)', `Status ${res.status}\n\n${snippet}`);
           throw new Error(`Invalid JSON response when creating product: HTTP ${res.status}`);
         }
@@ -387,11 +383,10 @@ export default function ProductCustomize() {
         setNewProduct({ name: '', description: '', category: '', price: '', stock: '', image: '' });
         setAddErrors({});
         Keyboard.dismiss();
-        refreshProducts().catch((e) => console.warn('refresh after add failed', e));
+        refreshProducts().catch((e) => {});
       }
     } catch (err) {
       Alert.alert('Error', err.message || String(err));
-      console.error('Add product error:', err);
     } finally {
       setSavingIds((s) => ({ ...s, add: false }));
     }
@@ -429,7 +424,6 @@ export default function ProductCustomize() {
       }
     } catch (err) {
       Alert.alert('Error', err.message || String(err));
-      console.error('Add from global error:', err);
     } finally {
       setSavingIds((s) => ({ ...s, addGlobal: false }));
     }
@@ -450,7 +444,7 @@ export default function ProductCustomize() {
         }
       }
     } catch (err) {
-      console.error('Pick image error', err);
+      // Pick image error
     }
   }
 
@@ -471,7 +465,7 @@ export default function ProductCustomize() {
         }
       }
     } catch (err) {
-      console.error('Pick image error', err);
+      // Pick image error
     }
   }
 
@@ -495,7 +489,7 @@ export default function ProductCustomize() {
           const mimeType = ext.toLowerCase() === 'png' ? 'image/png' : 'image/jpeg';
           form.append('image', { uri: uri, name: `photo.${ext}`, type: mimeType });
         } catch (err) {
-          console.warn('Could not append image to form data for update', err);
+          // Could not append image to form data for update
         }
 
         const res = await fetch(`${API_BASE}/products/${productId}`, {
@@ -531,7 +525,6 @@ export default function ProductCustomize() {
       }
     } catch (err) {
       Alert.alert('Error', err.message || String(err));
-      console.error('Update my product error:', err);
     } finally {
       setSavingIds((s) => ({ ...s, [productId]: false }));
     }
@@ -547,7 +540,6 @@ export default function ProductCustomize() {
   }
 
   if (!token || !shopId) {
-    console.log("DEBUG: Not logged in - token:", token, "shopId:", shopId);
     return (
       <SafeAreaView
         style={{
