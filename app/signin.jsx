@@ -93,8 +93,28 @@ export default function SignInScreen() {
           }
         ]);
       } else {
-        const errorMessage = data?.message || "Invalid email or password";
-        showAlert("Login Failed", errorMessage, "error");
+        // Handle different verification statuses
+        if (data?.status === 'pending' || data?.verification_status === 'pending') {
+          showAlert(
+            "Account Pending", 
+            "Your account is pending verification. Please wait for admin approval.", 
+            "warning",
+            [{ text: "OK" }]
+          );
+        } else if (data?.status === 'rejected' || data?.verification_status === 'rejected') {
+          showAlert(
+            "Account Denied", 
+            "Your account has been denied. Please contact support for more information.", 
+            "error",
+            [
+              { text: "Contact Support", style: 'primary' },
+              { text: "OK" }
+            ]
+          );
+        } else {
+          const errorMessage = data?.message || "Invalid email or password";
+          showAlert("Login Failed", errorMessage, "error");
+        }
       }
     } catch (error) {
       console.error("Login error:", error);
