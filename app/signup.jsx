@@ -6,7 +6,6 @@ import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    Alert,
     Dimensions,
     Image,
     ScrollView,
@@ -17,6 +16,8 @@ import {
     useColorScheme,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import CustomAlert from "../components/CustomAlert";
+import LoadingOverlay from "../components/LoadingOverlay";
 
 export default function SignUp() {
   const { width } = Dimensions.get("window");
@@ -46,14 +47,20 @@ export default function SignUp() {
   const [shopName, setShopName] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-
   const [location, setLocation] = useState(null);
-
-  // image picker state
   const [avatar, setAvatar] = useState("");
   const [hasImagePermission, setHasImagePermission] = useState(false);
+  const [alert, setAlert] = useState({ visible: false, title: '', message: '', type: 'info', buttons: [] });
 
-  const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || "https://nexbackend.onrender.com";
+
+  const showAlert = (title, message, type = 'info', buttons = [{ text: 'OK', style: 'primary' }]) => {
+    setAlert({ visible: true, title, message, type, buttons });
+  };
+
+  const closeAlert = () => {
+    setAlert({ visible: false, title: '', message: '', type: 'info', buttons: [] });
+  };
 
   // Fetch user's location on mount
   useEffect(() => {
@@ -61,20 +68,18 @@ export default function SignUp() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert(
+          showAlert(
             "Location Permission Required",
             "Location permission is required to set your shop location. You can still sign up and set your location manually.",
+            "warning",
             [
-              { text: "Continue", style: "default" },
+              { text: "Continue", style: "primary" },
               {
                 text: "Grant Permission",
-                style: "default",
                 onPress: () => {
-                  // Try to request permission again
                   Location.requestForegroundPermissionsAsync().then(
                     ({ status }) => {
                       if (status === "granted") {
-                        // Retry location fetch
                         Location.getCurrentPositionAsync({})
                           .then((loc) => {
                             const { latitude, longitude } = loc.coords;
@@ -118,10 +123,10 @@ export default function SignUp() {
         setLocation({ latitude, longitude });
         setAddress(humanAddress); // Set the live human-readable address automatically
       } catch (error) {
-        Alert.alert(
+        showAlert(
           "Location Error",
           "Unable to fetch your location automatically. Please enter your address manually.",
-          [{ text: "OK", style: "default" }]
+          "warning"
         );
       }
     })();
@@ -141,7 +146,7 @@ export default function SignUp() {
 
   const pickImageForSignup = async () => {
     if (!hasImagePermission) {
-      Alert.alert("Permission required", "Please allow photo library access in settings");
+      showAlert("Permission Required", "Please allow photo library access in settings", "warning");
       return;
     }
     try {
@@ -167,63 +172,84 @@ export default function SignUp() {
 
   const handleSignUp = async () => {
     if (!name || !email || !phone || !shopName || !address || !password) {
-      Alert.alert("Please fill all fields");
+      showAlert("Missing Information", "Please fill in all fields", "warning");
+      return;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      showAlert("Invalid Email", "Please enter a valid email address", "error");
+      return;
+    }
+
+    // Validate password strength
+    if (password.length < 6) {
+      showAlert("Weak Password", "Password must be at least 6 characters long", "warning");
       return;
     }
 
     setLoading(true);
     try {
-      // Use multipart/form-data to allow image upload
       const form = new FormData();
-      form.append("name", name);
-      form.append("email", email);
-      form.append("password", password);
-      form.append("phone", phone);
-      form.append("address", address);
-      form.append("shop_name", shopName);
+      form.append("name", name.trim());
+      form.append("email", email.trim().toLowerCase());
+      form.append("password", password.trim());
+      form.append("phone", phone.trim());
+      form.append("address", address.trim());
+      form.append("shop_name", shopName.trim());
+      
       if (location?.latitude) form.append("latitude", String(location.latitude));
       if (location?.longitude) form.append("longitude", String(location.longitude));
-      // append avatar as 'img' field if user picked one
+      
       if (avatar && !avatar.startsWith("http")) {
         const filename = avatar.split("/").pop();
         const match = /\.(\w+)$/.exec(filename ?? "");
         const type = match ? `image/${match[1]}` : `image`;
-        // In React Native, FormData file should be: { uri, name, type }
         form.append("img", { uri: avatar, name: filename, type });
       }
 
-      // Do NOT set Content-Type here; RN will set appropriate boundary for multipart
       const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signup`, {
         method: "POST",
         body: form,
       });
 
-      const contentType = response.headers.get("content-type") || "";
-      let data;
-      if (contentType.includes("application/json")) {
-        data = await response.json();
-      } else {
-        // Try parsing as json fallback
-        try {
-          data = await response.json();
-        } catch {
-          data = null;
-        }
-      }
+      const data = await response.json();
 
-      if (response.ok && data) {
+      if (response.ok && data?.token) {
         await AsyncStorage.setItem("token", String(data.token));
-        if (data.user && data.user.id) {
+        if (data.user?.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
           await AsyncStorage.setItem("shopId", String(data.user.id));
         }
-        Alert.alert("Success", "Account created!");
-        router.replace("/(tabs)/orders");
+        
+        showAlert("Welcome to NexKirana!", "Your shopkeeper account has been created successfully", "success", [
+          { 
+            text: "Get Started", 
+            style: 'primary',
+            onPress: () => router.replace("/(tabs)/orders")
+          }
+        ]);
       } else {
-        Alert.alert("Signup Failed", (data && data.message) || "Try again");
+        const errorMessage = data?.message || "Failed to create account";
+        showAlert("Signup Failed", errorMessage, "error");
       }
     } catch (error) {
-      Alert.alert(error.message || "Something went wrong");
+      console.error("Signup error:", error);
+      
+      if (error.message === "Network request failed") {
+        showAlert(
+          "Connection Error", 
+          "Unable to connect to server. Please check your internet connection and try again.", 
+          "error",
+          [
+            { text: "Retry", style: 'primary', onPress: handleSignUp },
+            { text: "Cancel" }
+          ]
+        );
+      } else {
+        showAlert("Error", "Something went wrong. Please try again.", "error");
+      }
     } finally {
       setLoading(false);
     }
@@ -455,6 +481,22 @@ export default function SignUp() {
           © {new Date().getFullYear()} NexKirana. All rights reserved.
         </Text>
       </View>
+
+      {/* Custom Alert */}
+      <CustomAlert
+        visible={alert.visible}
+        title={alert.title}
+        message={alert.message}
+        type={alert.type}
+        buttons={alert.buttons}
+        onClose={closeAlert}
+      />
+
+      {/* Loading Overlay */}
+      <LoadingOverlay 
+        visible={loading} 
+        message="Creating your account..." 
+      />
     </SafeAreaView>
   );
 }

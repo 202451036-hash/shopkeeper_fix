@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1057432734159",
+    "project_id": "nexkirana-c9da5",
+    "storage_bucket": "nexkirana-c9da5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1057432734159:android:shopkeeper4b6aba",
+        "android_client_info": {
+          "package_name": "com.frontedninjas.shopkeeper"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCA8VDY8-FfmupJpgeQal4nca322wCHxw4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

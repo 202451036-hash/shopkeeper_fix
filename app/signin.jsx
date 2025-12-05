@@ -4,7 +4,6 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    Alert,
     Dimensions,
     ScrollView,
     Text,
@@ -14,12 +13,16 @@ import {
     useColorScheme,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import CustomAlert from "../components/CustomAlert";
+import LoadingOverlay from "../components/LoadingOverlay";
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [alert, setAlert] = useState({ visible: false, title: '', message: '', type: 'info', buttons: [] });
+  
   const { width } = Dimensions.get("window");
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -39,11 +42,26 @@ export default function SignInScreen() {
     shadow: isDark ? "#000" : "#cbd5e1",
   };
 
-  const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || "https://nexbackend.onrender.com";
+
+  const showAlert = (title, message, type = 'info', buttons = [{ text: 'OK', style: 'primary' }]) => {
+    setAlert({ visible: true, title, message, type, buttons });
+  };
+
+  const closeAlert = () => {
+    setAlert({ visible: false, title: '', message: '', type: 'info', buttons: [] });
+  };
 
   const handleSignIn = async () => {
-    if (!email || !password) {
-      Alert.alert("Error", "Please fill all fields");
+    if (!email?.trim() || !password?.trim()) {
+      showAlert("Missing Information", "Please fill in all fields", "warning");
+      return;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      showAlert("Invalid Email", "Please enter a valid email address", "error");
       return;
     }
 
@@ -52,26 +70,48 @@ export default function SignInScreen() {
       const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signin`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ 
+          email: email.trim().toLowerCase(), 
+          password: password.trim() 
+        }),
       });
 
       const data = await response.json();
 
-      if (response.ok) {
-        Alert.alert("Success", "Login successful!");
-
+      if (response.ok && data?.token) {
         await AsyncStorage.setItem("token", String(data.token));
-        if (data.user && data.user.id) {
+        if (data.user?.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
           await AsyncStorage.setItem("shopId", String(data.user.id));
         }
 
-        router.replace("/(tabs)/orders");
+        showAlert("Welcome Back!", "Login successful", "success", [
+          { 
+            text: "Continue", 
+            style: 'primary',
+            onPress: () => router.replace("/(tabs)/orders")
+          }
+        ]);
       } else {
-        Alert.alert("Login Failed", data.message || "Invalid credentials");
+        const errorMessage = data?.message || "Invalid email or password";
+        showAlert("Login Failed", errorMessage, "error");
       }
     } catch (error) {
-      Alert.alert("Error", "Something went wrong");
+      console.error("Login error:", error);
+      
+      if (error.message === "Network request failed") {
+        showAlert(
+          "Connection Error", 
+          "Unable to connect to server. Please check your internet connection and try again.", 
+          "error",
+          [
+            { text: "Retry", style: 'primary', onPress: handleSignIn },
+            { text: "Cancel" }
+          ]
+        );
+      } else {
+        showAlert("Error", "Something went wrong. Please try again.", "error");
+      }
     } finally {
       setLoading(false);
     }
@@ -249,7 +289,7 @@ export default function SignInScreen() {
         </View>
       </ScrollView>
 
-      {/* Inline Footer */}
+      {/* Footer */}
       <View
         style={{
           paddingVertical: 18,
@@ -269,6 +309,22 @@ export default function SignInScreen() {
           {`© ${new Date().getFullYear()} NexKirana. All rights reserved.`}
         </Text>
       </View>
+
+      {/* Custom Alert */}
+      <CustomAlert
+        visible={alert.visible}
+        title={alert.title}
+        message={alert.message}
+        type={alert.type}
+        buttons={alert.buttons}
+        onClose={closeAlert}
+      />
+
+      {/* Loading Overlay */}
+      <LoadingOverlay 
+        visible={loading} 
+        message="Signing you in..." 
+      />
     </SafeAreaView>
   );
 }

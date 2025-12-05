@@ -42,9 +42,6 @@ class ShopkeeperApiService {
       config.body = JSON.stringify(config.body);
     }
 
-
-    }
-
     try {
       const response = await fetch(url, config);
 

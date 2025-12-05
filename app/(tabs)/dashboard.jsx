@@ -332,7 +332,6 @@ export default function Dashboard() {
               } catch (parseError) {
                 // Commission parse error - no data available
               }
-              }
             }
 
             // Set empty data for any non-200 status or parse error
