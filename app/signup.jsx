@@ -217,17 +217,18 @@ export default function SignUp() {
       const data = await response.json();
 
       if (response.ok && data?.token) {
-        await AsyncStorage.setItem("token", String(data.token));
+        await AsyncStorage.setItem("shopkeeperToken", String(data.token));
         if (data.user?.id) {
+          await AsyncStorage.setItem("shopkeeperId", String(data.user.id));
           await AsyncStorage.setItem("userId", String(data.user.id));
           await AsyncStorage.setItem("shopId", String(data.user.id));
         }
         
-        showAlert("Welcome to NexKirana!", "Your shopkeeper account has been created successfully", "success", [
+        showAlert("Account Created!", "Welcome to NexKirana! Now let's set up your shop scale to get started.", "success", [
           { 
-            text: "Get Started", 
+            text: "Continue Setup", 
             style: 'primary',
-            onPress: () => router.replace("/(tabs)/orders")
+            onPress: () => router.replace("/scale-selection")
           }
         ]);
       } else {

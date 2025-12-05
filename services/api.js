@@ -200,6 +200,30 @@ class ShopkeeperApiService {
       body: { token },
     });
   }
+
+  // Shop scale management
+  async updateShopScale(shopkeeperId, scale) {
+    return this.request(`/shopkeeper/update-scale/${shopkeeperId}`, {
+      method: 'PUT',
+      body: { shop_scale: scale }
+    });
+  }
+
+  // Billing and subscription
+  async getSubscriptionStatus() {
+    return this.request('/shopkeeper/subscription-status');
+  }
+
+  async submitPayment(amount, paymentMethod, transactionId, notes) {
+    return this.request('/shopkeeper/submit-payment', {
+      method: 'POST',
+      body: { amount, payment_method: paymentMethod, transaction_id: transactionId, notes }
+    });
+  }
+
+  async getPaymentHistory() {
+    return this.request('/shopkeeper/payment-history');
+  }
 }
 
 export default new ShopkeeperApiService();
