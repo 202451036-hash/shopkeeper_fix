@@ -1,17 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Alert,
-  ActivityIndicator,
-  Modal,
-  useColorScheme
-} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View
+} from 'react-native';
 import api from '../services/api';
 
 const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
@@ -41,7 +41,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
         }
       }
     } catch (error) {
-      console.error('Error checking stored location:', error);
+      // Error checking stored location
     }
   };
 
@@ -63,7 +63,6 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
       
       return true;
     } catch (error) {
-      console.error('Location permission error:', error);
       return false;
     }
   };
@@ -102,7 +101,6 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
           locationData.address = `${address.name || ''} ${address.street || ''}, ${address.city || ''}, ${address.region || ''} ${address.postalCode || ''}`.trim();
         }
       } catch (geocodeError) {
-        console.error('Geocoding error:', geocodeError);
         // Continue without address
       }
 
@@ -127,7 +125,6 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
       }
       
     } catch (error) {
-      console.error('Location capture error:', error);
       Alert.alert(
         'Location Error',
         'Unable to get your location. Please ensure GPS is enabled and try again.',
@@ -145,7 +142,6 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
         await api.updateLocation(userData.id, locationData);
       }
     } catch (error) {
-      console.error('Backend location update error:', error);
       // Don't block user if backend update fails
     }
   };

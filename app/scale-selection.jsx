@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
-import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api from '../services/api';
-import LoadingOverlay from '../components/LoadingOverlay';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomAlert from '../components/CustomAlert';
+import LoadingOverlay from '../components/LoadingOverlay';
+import api from '../services/api';
 
 const ScaleSelection = () => {
   const [selectedScale, setSelectedScale] = useState(null);
@@ -73,7 +73,6 @@ const ScaleSelection = () => {
         throw new Error(response.message || 'Failed to update shop scale');
       }
     } catch (error) {
-      console.error('Scale selection error:', error);
       showAlert('Error', error.message || 'Failed to set shop scale. Please try again.', 'error');
     } finally {
       setLoading(false);
