@@ -1,7 +1,7 @@
 export default {
   expo: {
     name: "NexKirana Shopkeeper",
-    slug: "nexkirana-shopkeeper",
+    slug: "nexkirana",
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
@@ -40,7 +40,7 @@ export default {
       MAX_RETRY_ATTEMPTS: 3,
       
       eas: {
-        projectId: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+        projectId: "fbd890f0-0d96-491e-8b75-ef1c56738c5a"
       }
     },
     plugins: [
