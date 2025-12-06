@@ -146,16 +146,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
     }
   };
 
-  const updateLocation = () => {
-    Alert.alert(
-      'Update Shop Location',
-      'This will update your shop location to your current GPS position. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Update', onPress: captureCurrentLocation }
-      ]
-    );
-  };
+
 
   if (!showLocationModal && hasStoredLocation) {
     return null;

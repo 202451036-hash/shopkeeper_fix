@@ -40,7 +40,7 @@ export default {
       MAX_RETRY_ATTEMPTS: 3,
       
       eas: {
-        projectId: "your-shopkeeper-project-id"
+        projectId: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
       }
     },
     plugins: [
