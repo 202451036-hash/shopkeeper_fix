@@ -17,23 +17,20 @@ const ScaleSelection = () => {
     {
       id: 'small',
       title: 'Small Scale Shop',
-      description: 'Local neighborhood store\n• Basic product catalog\n• Standard features\n• ₹299/month after trial',
+      description: 'Local neighborhood store\n• Basic product catalog\n• Standard features\n• Perfect for local community',
       features: ['Basic inventory', 'Order management', 'Customer support'],
-      price: '₹299/month'
     },
     {
       id: 'medium', 
       title: 'Medium Scale Shop',
-      description: 'Growing business store\n• Extended product catalog\n• Advanced features\n• ₹599/month after trial',
+      description: 'Growing business store\n• Extended product catalog\n• Advanced features\n• Suitable for expanding business',
       features: ['Advanced inventory', 'Analytics dashboard', 'Priority support', 'Bulk ordering'],
-      price: '₹599/month'
     },
     {
       id: 'large',
       title: 'Large Scale Shop', 
-      description: 'Enterprise level store\n• Full product catalog\n• Premium features\n• ₹999/month after trial',
+      description: 'Enterprise level store\n• Full product catalog\n• Premium features\n• Complete business solution',
       features: ['Complete inventory', 'Advanced analytics', '24/7 support', 'Custom integrations', 'Multi-location'],
-      price: '₹999/month'
     }
   ];
 
@@ -61,20 +58,14 @@ const ScaleSelection = () => {
       const response = await api.updateShopScale(shopkeeperId, selectedScale);
       
       if (response.success) {
-        // Set trial period (90 days from now)
-        const trialEndDate = new Date();
-        trialEndDate.setDate(trialEndDate.getDate() + 90);
-        
         await AsyncStorage.setItem('shopScale', selectedScale);
-        await AsyncStorage.setItem('trialEndsAt', trialEndDate.toISOString());
-        await AsyncStorage.setItem('subscriptionStatus', 'trial');
         
         showAlert(
           'Welcome to NexKirana!', 
-          `Your ${scales.find(s => s.id === selectedScale)?.title} is now active!\n\n🎉 You get 90 days FREE trial\n💰 Billing starts after trial period\n📱 Enjoy all features during trial`,
+          `Your ${scales.find(s => s.id === selectedScale)?.title} is now set up!\n\n🎉 You're ready to start managing your shop\n📱 Access all features from your dashboard`,
           'success',
           [{ 
-            text: 'Start Shopping', 
+            text: 'Start Managing', 
             onPress: () => router.replace('/(tabs)/dashboard')
           }]
         );
@@ -106,7 +97,7 @@ const ScaleSelection = () => {
         <Text style={styles.title}>Choose Your Shop Scale</Text>
         <Text style={styles.subtitle}>
           Select the scale that best fits your business size.
-          You can upgrade anytime from your profile.
+          This helps us provide relevant products and features.
         </Text>
 
         <View style={styles.scalesContainer}>
@@ -125,12 +116,6 @@ const ScaleSelection = () => {
                   selectedScale === scale.id && styles.selectedText
                 ]}>
                   {scale.title}
-                </Text>
-                <Text style={[
-                  styles.scalePrice,
-                  selectedScale === scale.id && styles.selectedText
-                ]}>
-                  {scale.price}
                 </Text>
               </View>
               
@@ -161,12 +146,12 @@ const ScaleSelection = () => {
           ))}
         </View>
 
-        <View style={styles.trialInfo}>
-          <Text style={styles.trialText}>
-            🎉 90 Days FREE Trial for all new shopkeepers!
+        <View style={styles.infoBox}>
+          <Text style={styles.infoText}>
+            💡 Scale selection helps us customize your experience
           </Text>
-          <Text style={styles.trialSubtext}>
-            No charges during trial period. Billing starts after 90 days.
+          <Text style={styles.infoSubtext}>
+            You can change your scale anytime from your profile settings.
           </Text>
         </View>
 
@@ -234,20 +219,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#007AFF',
   },
   cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     marginBottom: 12,
   },
   scaleTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1a1a1a',
-  },
-  scalePrice: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#007AFF',
   },
   scaleDescription: {
     fontSize: 14,
@@ -279,23 +256,23 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  trialInfo: {
-    backgroundColor: '#e8f5e8',
+  infoBox: {
+    backgroundColor: '#e8f4fd',
     borderRadius: 8,
     padding: 16,
     marginBottom: 20,
     borderLeftWidth: 4,
-    borderLeftColor: '#28a745',
+    borderLeftColor: '#007AFF',
   },
-  trialText: {
+  infoText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#155724',
+    color: '#1e40af',
     marginBottom: 4,
   },
-  trialSubtext: {
+  infoSubtext: {
     fontSize: 14,
-    color: '#155724',
+    color: '#1e40af',
   },
   continueButton: {
     backgroundColor: '#007AFF',

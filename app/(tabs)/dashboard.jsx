@@ -103,9 +103,8 @@ export default function Dashboard() {
   const [paymentStatus, setPaymentStatus] = useState("none");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   
-  // Subscription and billing states
-  const [subscriptionStatus, setSubscriptionStatus] = useState(null);
-  const [paymentHistory, setPaymentHistory] = useState([]);
+  // Shop scale state
+  const [shopScale, setShopScale] = useState(null);
 
   const [paymentInfo] = useState({
     upi_id: "admin@nexkirana",
@@ -260,7 +259,7 @@ export default function Dashboard() {
           resolve();
         };
 
-        xhr.open("GET", `${BACKEND_URL}/api/orders/live`, true);
+        xhr.open("GET", `${BACKEND_URL}/api/shopkeeper/orders`, true);
         xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
@@ -277,81 +276,15 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Fetch subscription status
-  const fetchSubscriptionStatus = useCallback(async () => {
+  // Fetch shop scale
+  const fetchShopScale = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem("shopkeeperToken");
-      if (!token || !BACKEND_URL) {
-        setSubscriptionStatus({
-          shop_scale: null,
-          subscription_status: 'trial',
-          days_remaining: 90,
-          is_trial_active: true
-        });
-        return;
+      const storedScale = await AsyncStorage.getItem("shopScale");
+      if (storedScale) {
+        setShopScale(storedScale);
       }
-
-      const xhr = new XMLHttpRequest();
-      return new Promise((resolve) => {
-        const timeoutId = setTimeout(() => {
-          xhr.abort();
-          setSubscriptionStatus({
-            shop_scale: null,
-            subscription_status: 'trial',
-            days_remaining: 90,
-            is_trial_active: true
-          });
-          resolve();
-        }, 8000);
-
-        xhr.onreadystatechange = function () {
-          if (xhr.readyState === 4) {
-            clearTimeout(timeoutId);
-            if (xhr.status === 200) {
-              try {
-                const data = JSON.parse(xhr.responseText);
-                if (data.success) {
-                  setSubscriptionStatus(data.data);
-                  resolve();
-                  return;
-                }
-              } catch (parseError) {
-                // Parse error
-              }
-            }
-            setSubscriptionStatus({
-              shop_scale: null,
-              subscription_status: 'trial',
-              days_remaining: 90,
-              is_trial_active: true
-            });
-            resolve();
-          }
-        };
-
-        xhr.onerror = function () {
-          clearTimeout(timeoutId);
-          setSubscriptionStatus({
-            shop_scale: null,
-            subscription_status: 'trial',
-            days_remaining: 90,
-            is_trial_active: true
-          });
-          resolve();
-        };
-
-        xhr.open("GET", `${BACKEND_URL}/api/shopkeeper/subscription-status`, true);
-        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-        xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.send();
-      });
     } catch (err) {
-      setSubscriptionStatus({
-        shop_scale: null,
-        subscription_status: 'trial',
-        days_remaining: 90,
-        is_trial_active: true
-      });
+      console.error("Error fetching shop scale:", err);
     }
   }, []);
 
@@ -450,7 +383,7 @@ export default function Dashboard() {
           resolve();
         };
 
-        xhr.open("GET", `${BACKEND_URL}/api/orders/live`, true);
+        xhr.open("GET", `${BACKEND_URL}/api/shopkeeper/orders`, true);
         xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
@@ -478,8 +411,8 @@ export default function Dashboard() {
         return;
       }
 
-      // Fetch both business metrics, payment cycle, and subscription status
-      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchSubscriptionStatus()]);
+      // Fetch business metrics, payment cycle, and shop scale
+      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchShopScale()]);
 
       setError(null);
     } catch (err) {
@@ -533,38 +466,25 @@ export default function Dashboard() {
     );
   }
 
-  // Calculate total due payment amount (includes subscription + commission)
+  // Calculate total due payment amount (transaction fees only)
   const calculateDuePayment = () => {
-    if (!commissionCycle || !subscriptionStatus) return 0;
+    if (!commissionCycle) return 0;
     
-    let totalDue = 0;
-    
-    // Add commission/transaction fees
+    // Only transaction fees, no subscription fees
     const transactionFees = commissionCycle.currentCycleDue || 0;
-    totalDue += transactionFees;
-    
-    // Add subscription fee if not in trial
-    if (subscriptionStatus.subscription_status !== 'trial' && subscriptionStatus.shop_scale) {
-      const subscriptionFee = getScalePricing(subscriptionStatus.shop_scale);
-      totalDue += subscriptionFee;
-    }
-    
-    const gst = totalDue * 0.18; // 18% GST
-    return totalDue + gst; // Total amount due
+    const gst = transactionFees * 0.18; // 18% GST
+    return transactionFees + gst; // Total amount due
   };
 
   // Get detailed payment breakdown
   const getPaymentBreakdown = () => {
-    if (!commissionCycle || !subscriptionStatus) return { transactionFees: 0, subscriptionFee: 0, gst: 0, total: 0 };
+    if (!commissionCycle) return { transactionFees: 0, gst: 0, total: 0 };
     
     const transactionFees = commissionCycle.currentCycleDue || 0;
-    const subscriptionFee = (subscriptionStatus.subscription_status !== 'trial' && subscriptionStatus.shop_scale) 
-      ? getScalePricing(subscriptionStatus.shop_scale) : 0;
-    const subtotal = transactionFees + subscriptionFee;
-    const gst = subtotal * 0.18;
-    const total = subtotal + gst;
+    const gst = transactionFees * 0.18;
+    const total = transactionFees + gst;
     
-    return { transactionFees, subscriptionFee, gst, total, subtotal };
+    return { transactionFees, gst, total };
   };
 
   // Handle payment approval and cycle reset
@@ -824,8 +744,18 @@ export default function Dashboard() {
                     { color: isDark ? zinc[400] : zinc[600] },
                   ]}
                 >
-                  Track and manage your commission payments
+                  Track and manage your transaction fees
                 </Text>
+                {shopScale && (
+                  <Text
+                    style={[
+                      styles.scaleInfo,
+                      { color: isDark ? zinc[300] : zinc[700] },
+                    ]}
+                  >
+                    Shop Scale: {shopScale.toUpperCase()}
+                  </Text>
+                )}
               </View>
               <TouchableOpacity
                 style={[
@@ -844,39 +774,6 @@ export default function Dashboard() {
                 </Text>
               </TouchableOpacity>
             </View>
-
-            {/* Subscription Status */}
-            {subscriptionStatus && (
-              <View style={styles.subscriptionStatus}>
-                <View style={styles.subscriptionHeader}>
-                  <Text style={[styles.subscriptionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-                    Subscription Status
-                  </Text>
-                  <View style={[
-                    styles.subscriptionBadge,
-                    { backgroundColor: subscriptionStatus.subscription_status === 'trial' ? '#10b981' : 
-                      subscriptionStatus.subscription_status === 'active' ? '#3b82f6' : '#dc2626' }
-                  ]}>
-                    <Text style={styles.subscriptionBadgeText}>
-                      {subscriptionStatus.subscription_status === 'trial' ? 'FREE TRIAL' :
-                       subscriptionStatus.subscription_status === 'active' ? 'ACTIVE' : 'OVERDUE'}
-                    </Text>
-                  </View>
-                </View>
-                
-                {subscriptionStatus.subscription_status === 'trial' && subscriptionStatus.is_trial_active && (
-                  <Text style={[styles.trialInfo, { color: '#10b981' }]}>
-                    🎉 {subscriptionStatus.days_remaining} days left in your free trial
-                  </Text>
-                )}
-                
-                {subscriptionStatus.shop_scale && (
-                  <Text style={[styles.scaleInfo, { color: isDark ? zinc[300] : zinc[700] }]}>
-                    Current Plan: {subscriptionStatus.shop_scale.toUpperCase()} Scale - ₹{getScalePricing(subscriptionStatus.shop_scale)}/month
-                  </Text>
-                )}
-              </View>
-            )}
 
             <View style={styles.financialStats}>
               <View style={styles.financialStat}>
@@ -900,10 +797,10 @@ export default function Dashboard() {
                     { color: isDark ? zinc[400] : zinc[600] },
                   ]}
                 >
-                  Subscription Fee
+                  GST (18%)
                 </Text>
-                <Text style={[styles.financialStatValue, { color: "#3b82f6" }]}>
-                  ₹{getPaymentBreakdown().subscriptionFee}
+                <Text style={[styles.financialStatValue, { color: "#f59e0b" }]}>
+                  ₹{getPaymentBreakdown().gst.toFixed(2)}
                 </Text>
               </View>
               <View style={styles.financialStatDivider} />
@@ -988,26 +885,6 @@ export default function Dashboard() {
                     </Text>
                     <Text style={[styles.feeValue, { color: "#10b981" }]}>
                       ₹{getPaymentBreakdown().transactionFees}
-                    </Text>
-                  </View>
-                  
-                  {getPaymentBreakdown().subscriptionFee > 0 && (
-                    <View style={styles.feeItem}>
-                      <Text style={[styles.feeLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                        Subscription Fee ({subscriptionStatus?.shop_scale} scale):
-                      </Text>
-                      <Text style={[styles.feeValue, { color: "#3b82f6" }]}>
-                        ₹{getPaymentBreakdown().subscriptionFee}
-                      </Text>
-                    </View>
-                  )}
-                  
-                  <View style={styles.feeItem}>
-                    <Text style={[styles.feeLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                      Subtotal:
-                    </Text>
-                    <Text style={[styles.feeValue, { color: isDark ? zinc[300] : zinc[700] }]}>
-                      ₹{getPaymentBreakdown().subtotal}
                     </Text>
                   </View>
                   
@@ -1124,8 +1001,7 @@ export default function Dashboard() {
         )}
 
         {/* Quick Payment Button */}
-        {(commissionCycle && commissionCycle.currentCycleDue > 0) || 
-         (subscriptionStatus && subscriptionStatus.subscription_status !== 'trial' && subscriptionStatus.shop_scale) ? (
+        {commissionCycle && commissionCycle.currentCycleDue > 0 && (
           <TouchableOpacity
             style={[styles.quickPayButton, { backgroundColor: "#dc2626" }]}
             onPress={handleUpiPayment}
@@ -1134,7 +1010,7 @@ export default function Dashboard() {
               💰 Pay Now - ₹{getPaymentBreakdown().total.toFixed(2)}
             </Text>
           </TouchableOpacity>
-        ) : null}
+        )}
 
         {/* Performance Insights */}
         <View style={styles.insightsSection}>
@@ -1364,111 +1240,7 @@ export default function Dashboard() {
               </View>
             </View>
 
-            {/* Subscription Plans */}
-            <View style={[styles.commissionHeader, { marginTop: 20, borderTopWidth: 1, borderTopColor: isDark ? zinc[700] : zinc[200], paddingTop: 20 }]}>
-              <Text
-                style={[
-                  styles.commissionHeaderTitle,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                Subscription Plans
-              </Text>
-              <Text
-                style={[
-                  styles.commissionHeaderSubtitle,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                Monthly subscription fees by shop scale
-              </Text>
-            </View>
 
-            <View style={styles.commissionTiers}>
-              <View style={styles.commissionTier}>
-                <View
-                  style={[styles.tierIcon, { backgroundColor: "#f59e0b15" }]}
-                >
-                  <Text style={[styles.tierIconText, { color: "#f59e0b" }]}>
-                    SMALL
-                  </Text>
-                </View>
-                <View style={styles.tierContent}>
-                  <Text
-                    style={[
-                      styles.tierTitle,
-                      { color: isDark ? zinc[100] : zinc[900] },
-                    ]}
-                  >
-                    Small Scale
-                  </Text>
-                  <Text
-                    style={[
-                      styles.tierDescription,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Local neighborhood store • ₹299/month
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.commissionTier}>
-                <View
-                  style={[styles.tierIcon, { backgroundColor: "#3b82f615" }]}
-                >
-                  <Text style={[styles.tierIconText, { color: "#3b82f6" }]}>
-                    MED
-                  </Text>
-                </View>
-                <View style={styles.tierContent}>
-                  <Text
-                    style={[
-                      styles.tierTitle,
-                      { color: isDark ? zinc[100] : zinc[900] },
-                    ]}
-                  >
-                    Medium Scale
-                  </Text>
-                  <Text
-                    style={[
-                      styles.tierDescription,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Growing business store • ₹599/month
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.commissionTier}>
-                <View
-                  style={[styles.tierIcon, { backgroundColor: "#8b5cf615" }]}
-                >
-                  <Text style={[styles.tierIconText, { color: "#8b5cf6" }]}>
-                    LARGE
-                  </Text>
-                </View>
-                <View style={styles.tierContent}>
-                  <Text
-                    style={[
-                      styles.tierTitle,
-                      { color: isDark ? zinc[100] : zinc[900] },
-                    ]}
-                  >
-                    Large Scale
-                  </Text>
-                  <Text
-                    style={[
-                      styles.tierDescription,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Enterprise level store • ₹999/month
-                  </Text>
-                </View>
-              </View>
-            </View>
 
             <View
               style={[
@@ -1482,7 +1254,7 @@ export default function Dashboard() {
                   { color: isDark ? zinc[300] : zinc[700] },
                 ]}
               >
-                NOTE: New shopkeepers get 90 days FREE trial. After trial, payments are processed every 15 days after admin approval. GST (18%) is applicable on all payments.
+                NOTE: Transaction fees are charged per order based on order value. Payments are processed every 15 days after admin approval. GST (18%) is applicable on all transaction fees.
               </Text>
             </View>
           </View>
@@ -2003,6 +1775,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "500",
     opacity: 0.7,
+  },
+  scaleInfo: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 4,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   actionButton: {
     paddingHorizontal: 16,

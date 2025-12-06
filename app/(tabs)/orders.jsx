@@ -234,7 +234,7 @@ const CustomerOrders = () => {
   const fetchOrders = useCallback(async () => {
     if (!token || !userId) return;
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders/live`, {
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -362,6 +362,50 @@ const CustomerOrders = () => {
     );
   };
 
+  // Handler for starting timer for an order
+  const handleStartTimer = async (orderId) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/start-timer`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ timer_duration: 420 }), // 7 minutes
+      });
+      
+      const data = await res.json();
+      
+      if (data.success) {
+        // Update the order to show it has a timer and pickup code
+        setOrders((prev) => {
+          const updated = prev.map((o) =>
+            Number(o.id) === Number(orderId) 
+              ? { 
+                  ...o, 
+                  has_timer: true, 
+                  pickup_code: data.pickup_code,
+                  timer_started_at: new Date().toISOString(),
+                  timer_expires_at: data.expires_at
+                } 
+              : o
+          );
+          return sortOrders(updated);
+        });
+        
+        Alert.alert(
+          "Timer Started", 
+          `7-minute pickup timer started!\n\nPickup Code: ${data.pickup_code}\n\nShare this code with the customer when they arrive.`
+        );
+      } else {
+        Alert.alert("Error", data.message || "Failed to start timer");
+      }
+    } catch (err) {
+      console.error("Start timer error:", err);
+      Alert.alert("Error", "Failed to start timer. Please try again.");
+    }
+  };
+
   // Handler for stopping timer with code verification - automatically set to Delivered
   const handleStopTimer = async (orderId, stopCode) => {
     // Find the order to check if timer expired (check both timer orders and all orders)
@@ -397,15 +441,15 @@ const CustomerOrders = () => {
       return;
     }
 
-    // Production mode - call backend API
+    // Use backend timer API to stop timer and complete order
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/stop-timer`, {
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/stop-timer`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ stop_code: stopCode }),
+        body: JSON.stringify({ pickup_code: stopCode }),
       });
       
       const data = await res.json();
@@ -424,16 +468,8 @@ const CustomerOrders = () => {
           return sortOrders(updated);
         });
         
-        // Show different message based on timer status
-        const message = timerOrder
-          ? (timerExpired 
-              ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
-              : "Pickup code verified! Order completed on time (customer receives full rewards).")
-          : order?.timer_expired
-            ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
-            : "Pickup code verified! Order completed successfully.";
-        
-        Alert.alert("Success", message);
+        // Show message from backend
+        Alert.alert("Success", data.message);
       } else {
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
@@ -473,7 +509,7 @@ const CustomerOrders = () => {
     Alert.alert("Order Cancelled", "Order has been cancelled.");
     
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders/${numericId}/status`, {
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${numericId}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -495,6 +531,7 @@ const CustomerOrders = () => {
       order={item} 
       onStatusChange={handleStatusChange}
       onDeliverWithCode={handleStopTimer}
+      onStartTimer={handleStartTimer}
     />
   );
 
@@ -612,7 +649,15 @@ const CustomerOrders = () => {
 const getStyles = (isDark) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: isDark ? "#0a0a0a" : "#fff" },
-    title: { fontSize: 26, fontWeight: "bold", marginBottom: 16, alignSelf: "center", color: isDark ? "#fff" : "#000", marginTop: 20, paddingHorizontal: 16 },
+    headerRow: { 
+      flexDirection: 'row', 
+      justifyContent: 'space-between', 
+      alignItems: 'center', 
+      paddingHorizontal: 16, 
+      marginTop: 20, 
+      marginBottom: 16 
+    },
+    title: { fontSize: 26, fontWeight: "bold", color: isDark ? "#fff" : "#000" },
 
 
 
@@ -948,17 +993,6 @@ const getTimerStyles = (isDark) =>
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
-    },
-    testHelper: {
-      marginTop: 12,
-      paddingVertical: 8,
-      paddingHorizontal: 16,
-      borderRadius: 6,
-      alignItems: 'center',
-    },
-    testHelperText: {
-      fontSize: 12,
-      fontWeight: '500',
     },
 
   });

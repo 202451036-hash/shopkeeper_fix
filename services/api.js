@@ -1,7 +1,24 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
-const API_BASE_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
+// Environment-based API URL configuration
+const getApiBaseUrl = () => {
+  // Check for environment-specific URL from app config
+  const configUrl = Constants.expoConfig?.extra?.BACKEND_URL;
+  if (configUrl) return configUrl;
+  
+  // Check for development environment
+  if (__DEV__) {
+    // Try localhost first for development
+    const devUrl = Constants.expoConfig?.extra?.DEV_BACKEND_URL || 'http://localhost:5000';
+    return devUrl;
+  }
+  
+  // Production fallback
+  return 'https://nexbackend.onrender.com';
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 class ShopkeeperApiService {
   constructor() {
@@ -35,6 +52,7 @@ class ShopkeeperApiService {
         ...(token && { Authorization: `Bearer ${token}` }),
         ...options.headers,
       },
+      timeout: 30000, // 30 second timeout
       ...options,
     };
 
@@ -43,29 +61,47 @@ class ShopkeeperApiService {
     }
 
     try {
-      const response = await fetch(url, config);
-
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), config.timeout);
+      
+      const response = await fetch(url, {
+        ...config,
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
       
       // Check if response is JSON
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
-        const textResponse = await response.text();
-        throw new Error('Server returned non-JSON response. Check server logs.');
+        throw new Error('Server returned invalid response format');
       }
       
       const data = await response.json();
-
       
       if (!response.ok) {
+        // Handle specific error codes
         if (response.status === 401 || response.status === 403) {
           await this.setToken(null);
           throw new Error('Session expired. Please login again.');
+        } else if (response.status === 429) {
+          throw new Error('Too many requests. Please try again later.');
+        } else if (response.status >= 500) {
+          throw new Error('Server error. Please try again later.');
         }
+        
         throw new Error(data.message || `Request failed with status ${response.status}`);
       }
       
       return data;
     } catch (error) {
+      // Provide user-friendly error messages
+      if (error.name === 'AbortError') {
+        throw new Error('Request timeout. Please check your connection.');
+      } else if (error.message.includes('Network request failed')) {
+        throw new Error('Network error. Please check your internet connection.');
+      }
+      
       throw error;
     }
   }
@@ -209,20 +245,48 @@ class ShopkeeperApiService {
     });
   }
 
-  // Billing and subscription
-  async getSubscriptionStatus() {
-    return this.request('/shopkeeper/subscription-status');
-  }
-
-  async submitPayment(amount, paymentMethod, transactionId, notes) {
-    return this.request('/shopkeeper/submit-payment', {
-      method: 'POST',
-      body: { amount, payment_method: paymentMethod, transaction_id: transactionId, notes }
+  // Location management
+  async updateLocation(shopkeeperId, locationData) {
+    return this.request(`/shopkeeper/profile/${shopkeeperId}`, {
+      method: 'PUT',
+      body: {
+        latitude: locationData.latitude,
+        longitude: locationData.longitude,
+        address: locationData.address
+      }
     });
   }
 
-  async getPaymentHistory() {
-    return this.request('/shopkeeper/payment-history');
+  async verifyLocation(locationData) {
+    return this.request('/shopkeeper/verify-location', {
+      method: 'POST',
+      body: locationData
+    });
+  }
+
+  // Timer management
+  async startOrderTimer(orderId, timerDuration = 420) {
+    return this.request(`/shopkeeper/orders/${orderId}/start-timer`, {
+      method: 'POST',
+      body: { timer_duration: timerDuration }
+    });
+  }
+
+  async stopOrderTimer(orderId, pickupCode) {
+    return this.request(`/shopkeeper/orders/${orderId}/stop-timer`, {
+      method: 'POST',
+      body: { pickup_code: pickupCode }
+    });
+  }
+
+  async getOrderTimer(orderId) {
+    return this.request(`/shopkeeper/orders/${orderId}/timer`);
+  }
+
+  async cleanupExpiredTimers() {
+    return this.request('/shopkeeper/cleanup-expired-timers', {
+      method: 'POST'
+    });
   }
 }
 
