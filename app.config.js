@@ -74,7 +74,8 @@ export default {
           }
         }
       ],
-      "@react-native-firebase/messaging"
+      "@react-native-firebase/messaging",
+      "./plugins/withAndroidManifestFix.js"
     ],
     experiments: {
       typedRoutes: true

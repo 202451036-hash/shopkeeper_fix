@@ -17,8 +17,7 @@
       },
       "cache": {
         "disabled": true
-      },
-      "prebuildCommand": "mkdir -p build && cp -r android build/ || true"
+      }
     },
     "preview": {
       "distribution": "internal",
@@ -32,8 +31,7 @@
       },
       "cache": {
         "disabled": true
-      },
-      "prebuildCommand": "mkdir -p build && cp -r android build/ || true"
+      }
     },
     "production": {
       "autoIncrement": true,
@@ -43,8 +41,7 @@
       },
       "env": {
         "EXPO_NO_CAPABILITY_SYNC": "1"
-      },
-      "prebuildCommand": "mkdir -p build && cp -r android build/ || true"
+      }
     }
   },
   "submit": {
