@@ -1,9 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from '@react-navigation/native';
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useFocusEffect } from '@react-navigation/native';
 import {
     ActivityIndicator,
     Alert,
@@ -17,10 +18,9 @@ import {
     useColorScheme,
     View
 } from "react-native";
-import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
-import api from '../../services/api';
 import SimpleLocationCapture from '../../components/SimpleLocationCapture';
+import api from '../../services/api';
 
 // Optimized components to prevent unnecessary re-renders
 const ProfileHeader = React.memo(({ isDark, zinc }) => (
@@ -33,6 +33,7 @@ const ProfileHeader = React.memo(({ isDark, zinc }) => (
     </Text>
   </View>
 ));
+ProfileHeader.displayName = 'ProfileHeader';
 
 const AvatarSection = React.memo(({ userData, isDark, zinc, onPickImage, avatarError, resolveAvatarSource, hashStringToColor, getInitials }) => (
   <View style={[styles.profileCard, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
@@ -58,6 +59,7 @@ const AvatarSection = React.memo(({ userData, isDark, zinc, onPickImage, avatarE
     </View>
   </View>
 ));
+AvatarSection.displayName = 'AvatarSection';
 
 const PersonalInfoSection = React.memo(({ userData, setUser, isDark, zinc }) => (
   <View style={[styles.section, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
@@ -115,6 +117,7 @@ const PersonalInfoSection = React.memo(({ userData, setUser, isDark, zinc }) => 
     </View>
   </View>
 ));
+PersonalInfoSection.displayName = 'PersonalInfoSection';
 
 const BusinessInfoSection = React.memo(({ userData, setUser, currentScale, scales, onScalePress, isDark, zinc }) => (
   <View style={[styles.section, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
@@ -151,6 +154,7 @@ const BusinessInfoSection = React.memo(({ userData, setUser, currentScale, scale
     </View>
   </View>
 ));
+BusinessInfoSection.displayName = 'BusinessInfoSection';
 
 const PaymentInfoSection = React.memo(({ userData, setUser, onPickUpiQr, isDark, zinc }) => (
   <View style={[styles.section, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
@@ -197,6 +201,7 @@ const PaymentInfoSection = React.memo(({ userData, setUser, onPickUpiQr, isDark,
     </View>
   </View>
 ));
+PaymentInfoSection.displayName = 'PaymentInfoSection';
 
 const ActionButtons = React.memo(({ saving, onSave, onLogout, onSetLocation }) => (
   <View style={styles.actionButtons}>
@@ -231,6 +236,7 @@ const ActionButtons = React.memo(({ saving, onSave, onLogout, onSetLocation }) =
     </TouchableOpacity>
   </View>
 ));
+ActionButtons.displayName = 'ActionButtons';
 
 const ScaleCard = React.memo(({ currentScale, scales, onPress, isDark, zinc }) => (
   <TouchableOpacity 
@@ -263,6 +269,7 @@ const ScaleCard = React.memo(({ currentScale, scales, onPress, isDark, zinc }) =
     <Ionicons name="chevron-forward" size={20} color={isDark ? zinc[400] : zinc[500]} />
   </TouchableOpacity>
 ));
+ScaleCard.displayName = 'ScaleCard';
 
 const Profile = () => {
   const router = useRouter();

@@ -6,13 +6,45 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
+        "withoutCredentials": true
+      },
+      "env": {
+        "EXPO_NO_CAPABILITY_SYNC": "1"
+      },
+      "cache": {
+        "disabled": true
+      },
+      "prebuildCommand": "mkdir -p build && cp -r android build/ || true"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
+        "withoutCredentials": true
+      },
+      "env": {
+        "EXPO_NO_CAPABILITY_SYNC": "1"
+      },
+      "cache": {
+        "disabled": true
+      },
+      "prebuildCommand": "mkdir -p build && cp -r android build/ || true"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle",
+        "image": "ubuntu-22.04-jdk-17-ndk-r26b"
+      },
+      "env": {
+        "EXPO_NO_CAPABILITY_SYNC": "1"
+      },
+      "prebuildCommand": "mkdir -p build && cp -r android build/ || true"
     }
   },
   "submit": {

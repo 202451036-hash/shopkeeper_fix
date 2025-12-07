@@ -1,15 +1,12 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  Modal,
-  Dimensions,
-  useColorScheme,
+    Modal,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    View
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-
-const { width } = Dimensions.get('window');
 
 export default function CustomAlert({ 
   visible, 

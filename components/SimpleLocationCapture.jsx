@@ -1,16 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { openSettings } from 'expo-linking';
 import * as Location from 'expo-location';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View
+    ActivityIndicator,
+    Alert,
+    Modal,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    View
 } from 'react-native';
 import api from '../services/api';
 
@@ -24,11 +25,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
   const isDark = scheme === 'dark';
   const styles = getStyles(isDark);
 
-  useEffect(() => {
-    checkStoredLocation();
-  }, []);
-
-  const checkStoredLocation = async () => {
+  const checkStoredLocation = useCallback(async () => {
     try {
       const storedLocation = await AsyncStorage.getItem('shop_location');
       if (storedLocation) {
@@ -40,10 +37,14 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
           onLocationCaptured(location);
         }
       }
-    } catch (error) {
+    } catch (_error) {
       // Error checking stored location
     }
-  };
+  }, [onLocationCaptured]);
+
+  useEffect(() => {
+    checkStoredLocation();
+  }, [checkStoredLocation]);
 
   const requestLocationPermission = async () => {
     try {
@@ -55,14 +56,14 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
           'Please enable location access to set your shop location for customers.',
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Location.openAppSettingsAsync() }
+            { text: 'Open Settings', onPress: () => openSettings() }
           ]
         );
         return false;
       }
       
       return true;
-    } catch (error) {
+    } catch (_error) {
       return false;
     }
   };
@@ -100,7 +101,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
           const address = reverseGeocode[0];
           locationData.address = `${address.name || ''} ${address.street || ''}, ${address.city || ''}, ${address.region || ''} ${address.postalCode || ''}`.trim();
         }
-      } catch (geocodeError) {
+      } catch (_geocodeError) {
         // Continue without address
       }
 
@@ -124,7 +125,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
         onLocationCaptured(locationData);
       }
       
-    } catch (error) {
+    } catch (_error) {
       Alert.alert(
         'Location Error',
         'Unable to get your location. Please ensure GPS is enabled and try again.',
@@ -141,7 +142,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
       if (userData.id) {
         await api.updateLocation(userData.id, locationData);
       }
-    } catch (error) {
+    } catch (_error) {
       // Don't block user if backend update fails
     }
   };
@@ -179,7 +180,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
           </Text>
           
           <Text style={styles.description}>
-            We'll use GPS to get your exact shop location so customers can find you easily and get accurate delivery estimates.
+            We&apos;ll use GPS to get your exact shop location so customers can find you easily and get accurate delivery estimates.
           </Text>
 
           {currentLocation && (

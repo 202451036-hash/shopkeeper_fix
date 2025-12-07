@@ -219,7 +219,7 @@ const CustomerOrders = () => {
         const storedUserId = await AsyncStorage.getItem("userId");
         if (storedToken) setToken(storedToken);
         if (storedUserId) setUserId(storedUserId);
-      } catch (e) {
+      } catch (_e) {
         // Failed to load token/userId
       }
     };
@@ -266,7 +266,7 @@ const CustomerOrders = () => {
         );
         setActiveTimerOrders(timerOrders);
       }
-    } catch (err) {
+    } catch (_err) {
       Alert.alert("Error", "Cannot fetch orders from server.");
     } finally {
       setLoading(false);
@@ -473,7 +473,7 @@ const CustomerOrders = () => {
       } else {
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
-    } catch (err) {
+    } catch (_err) {
       Alert.alert("Error", "Failed to stop timer. Please try again.");
     }
   };
@@ -521,7 +521,7 @@ const CustomerOrders = () => {
       if (!data.success) {
         Alert.alert("Error", data.message || "Failed to update status");
       }
-    } catch (err) {
+    } catch (_err) {
       Alert.alert("Error", "Failed to update status");
     }
   };
@@ -849,21 +849,21 @@ const getCompactTimerStyles = (isDark) =>
 
   });
 
-const getTimerStyles = (isDark) =>
-  StyleSheet.create({
-    container: {
-      backgroundColor: isDark ? "#1f2937" : "#fff",
-      borderRadius: 12,
-      padding: 20,
-      marginBottom: 16,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.1,
-      shadowRadius: 8,
-      elevation: 4,
-      borderWidth: 2,
-      borderColor: '#dc2626',
-    },
+// const getTimerStyles = (isDark) =>
+//   StyleSheet.create({
+//     container: {
+//       backgroundColor: isDark ? "#1f2937" : "#fff",
+//       borderRadius: 12,
+//       padding: 20,
+//       marginBottom: 16,
+//       shadowColor: "#000",
+//       shadowOffset: { width: 0, height: 4 },
+//       shadowOpacity: 0.1,
+//       shadowRadius: 8,
+//       elevation: 4,
+//       borderWidth: 2,
+//       borderColor: '#dc2626',
+//     },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -992,9 +992,9 @@ const getTimerStyles = (isDark) =>
       fontSize: 16,
       fontWeight: '700',
       textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    },
+      // letterSpacing: 0.5,
+    // },
 
-  });
+  // });
 
 export default CustomerOrders;

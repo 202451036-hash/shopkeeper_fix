@@ -121,14 +121,14 @@ export default function Dashboard() {
   };
 
   // Get scale-based pricing
-  const getScalePricing = (scale) => {
-    const pricing = {
-      small: 299,
-      medium: 599,
-      large: 999
-    };
-    return pricing[scale] || 299;
-  };
+  // const getScalePricing = (scale) => {
+  //   const pricing = {
+  //     small: 299,
+  //     medium: 599,
+  //     large: 999
+  //   };
+  //   return pricing[scale] || 299;
+  // };
 
   // Fetch business metrics with proper HTTP-only requests
   const fetchBusinessMetrics = useCallback(async () => {
@@ -228,7 +228,7 @@ export default function Dashboard() {
                   resolve();
                   return;
                 }
-              } catch (parseError) {
+              } catch (_parseError) {
                 // Parse error - no data available
               }
             }
@@ -264,7 +264,7 @@ export default function Dashboard() {
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
       });
-    } catch (err) {
+    } catch (_err) {
       setBusinessMetrics({
         totalSales: 0,
         totalDelivered: 0,
@@ -354,7 +354,7 @@ export default function Dashboard() {
                   resolve();
                   return;
                 }
-              } catch (parseError) {
+              } catch (_parseError) {
                 // Commission parse error - no data available
               }
             }
@@ -388,7 +388,7 @@ export default function Dashboard() {
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
       });
-    } catch (err) {
+    } catch (_err) {
       setCommissionCycle({
         currentCycleDue: 0,
         currentCycleOrders: 0,
@@ -415,13 +415,13 @@ export default function Dashboard() {
       await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchShopScale()]);
 
       setError(null);
-    } catch (err) {
+    } catch (_err) {
       setError("Failed to load dashboard data. Please try again.");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [fetchBusinessMetrics, fetchCommissionCycle]);
+  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale]);
 
   useEffect(() => {
     fetchAllData();
@@ -467,14 +467,14 @@ export default function Dashboard() {
   }
 
   // Calculate total due payment amount (transaction fees only)
-  const calculateDuePayment = () => {
-    if (!commissionCycle) return 0;
-    
-    // Only transaction fees, no subscription fees
-    const transactionFees = commissionCycle.currentCycleDue || 0;
-    const gst = transactionFees * 0.18; // 18% GST
-    return transactionFees + gst; // Total amount due
-  };
+  // const calculateDuePayment = () => {
+  //   if (!commissionCycle) return 0;
+  //   
+  //   // Only transaction fees, no subscription fees
+  //   const transactionFees = commissionCycle.currentCycleDue || 0;
+  //   const gst = transactionFees * 0.18; // 18% GST
+  //   return transactionFees + gst; // Total amount due
+  // };
 
   // Get detailed payment breakdown
   const getPaymentBreakdown = () => {
@@ -504,7 +504,7 @@ export default function Dashboard() {
       }));
 
       // Business metrics remain unchanged
-    } catch (error) {
+    } catch (_error) {
       // Payment approval error
     }
   };
@@ -514,7 +514,7 @@ export default function Dashboard() {
     try {
       await Clipboard.setStringAsync(text);
       Alert.alert("Copied!", `${label} copied to clipboard`);
-    } catch (error) {
+    } catch (_error) {
       Alert.alert("Error", "Failed to copy to clipboard");
     }
   };
@@ -1683,10 +1683,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 4,
   },
-  scaleInfo: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
+
   // Payment Breakdown Styles
   paymentBreakdown: {
     marginTop: 16,

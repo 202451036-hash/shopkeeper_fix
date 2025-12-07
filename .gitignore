@@ -36,6 +36,7 @@ DerivedData
 *.xcuserstate
 
 # Android
+android/
 *.apk
 *.aab
 *.dex

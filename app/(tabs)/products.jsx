@@ -85,7 +85,7 @@ export default function ProductCustomize() {
           setToken(savedToken);
           setShopId(Number(savedUserId));
         }
-      } catch (err) {
+      } catch (_err) {
         // Failed to load token/userId from AsyncStorage
       }
       finally {
@@ -100,7 +100,7 @@ export default function ProductCustomize() {
       try {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         setHasImagePermission(status === 'granted');
-      } catch (err) {
+      } catch (_err) {
         // ImagePicker permission error
       }
     })();
@@ -168,7 +168,7 @@ export default function ProductCustomize() {
           setMyProductsMap(mp);
           setStocks(pStocks);
           setPrices(pPrices);
-        } catch (err) {
+        } catch (_err) {
           // Could not fetch my products
         }
 
@@ -177,7 +177,7 @@ export default function ProductCustomize() {
           setLoadingGlobal(true);
           const gdata = await fetchJson(`${API_BASE}/global-products`);
           setGlobalProducts(gdata.products || gdata.products || []);
-        } catch (err) {
+        } catch (_err) {
           // Could not fetch global products
         } finally {
           setLoadingGlobal(false);
@@ -209,7 +209,7 @@ export default function ProductCustomize() {
         setMyProductsMap(mp);
         setStocks(pStocks);
         setPrices(pPrices);
-      } catch (err) {
+      } catch (_err) {
         // Could not fetch my products
       }
 
