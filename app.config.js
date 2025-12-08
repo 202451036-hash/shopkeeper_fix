@@ -2,15 +2,14 @@ export default {
   expo: {
     name: "shopkeeper",
     slug: "nexkirana",
+    owner: "mb06",
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/images/icon.png",
     scheme: "shopkeeper",
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
-    assetBundlePatterns: [
-      "**/*"
-    ],
+    assetBundlePatterns: ["**/*"],
     ios: {
       supportsTablet: true,
       bundleIdentifier: "com.nexkirana",
@@ -81,22 +80,15 @@ export default {
       typedRoutes: true
     },
     extra: {
-      // Environment-based backend URLs
       BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || "https://nexbackend.onrender.com",
       DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL || "http://localhost:5000",
-      
-      // Environment info
       NODE_ENV: process.env.NODE_ENV || "production",
-      
-      // Security settings
       API_TIMEOUT: 30000,
       MAX_RETRY_ATTEMPTS: 3,
-      
       router: {},
       eas: {
-        projectId: "fbd890f0-0d96-491e-8b75-ef1c56738c5a"
+        projectId: "e4dd6e64-1d52-422e-b46a-1af3c8f42675"
       }
-    },
-    owner: "waheedshaikhh"
+    }
   }
 };
