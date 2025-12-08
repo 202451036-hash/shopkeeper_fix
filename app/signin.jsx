@@ -60,7 +60,7 @@ export default function SignInScreen() {
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
+    if (!emailRegex.test(email.trim()) {
       showAlert("Invalid Email", "Please enter a valid email address", "error");
       return;
     }

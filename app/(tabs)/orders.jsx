@@ -152,7 +152,7 @@ const CompactOrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
 
 
 
-const CustomerOrders = () => {
+const MyOrdersScreen = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(null);
@@ -849,4 +849,4 @@ const getCompactTimerStyles = (isDark) =>
 
   });
 
-export default CustomerOrders;
+export default MyOrdersScreen;

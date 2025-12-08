@@ -828,3 +828,6 @@ export default function ProductCustomize() {
     </SafeAreaView>
   );
 }
+
+}
+]

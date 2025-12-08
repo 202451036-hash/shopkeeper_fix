@@ -1,0 +1,7 @@
+# EAS Build Ignore
+node_modules/
+.expo/
+.git/
+*.log
+.env.local
+.env.*.local

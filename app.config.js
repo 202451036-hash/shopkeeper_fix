@@ -1,7 +1,7 @@
 export default {
   expo: {
     name: "shopkeeper",
-    slug: "nexkirana",
+    slug: "shopkeeper-local",
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/images/icon.png",
@@ -58,29 +58,23 @@ export default {
         }
       ],
       "expo-secure-store",
-      "expo-web-browser",
       [
         "expo-notifications",
         {
           icon: "./assets/images/icon.png",
           color: "#ffffff"
         }
-      ],
-      [
-        "@react-native-firebase/app",
-        {
-          android: {
-            googleServicesFile: "./google-services.json"
-          }
-        }
-      ],
-      "@react-native-firebase/messaging",
-      "./plugins/withAndroidManifestFix.js"
+      ]
     ],
     experiments: {
       typedRoutes: true
     },
     extra: {
+      // EAS Project Configuration
+      eas: {
+        projectId: "553a2836-6609-4dbd-9b21-effc96af50b1"
+      },
+      
       // Environment-based backend URLs
       BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || "https://nexbackend.onrender.com",
       DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL || "http://localhost:5000",
@@ -92,11 +86,7 @@ export default {
       API_TIMEOUT: 30000,
       MAX_RETRY_ATTEMPTS: 3,
       
-      router: {},
-      eas: {
-        projectId: "fbd890f0-0d96-491e-8b75-ef1c56738c5a"
-      }
-    },
-    owner: "waheedshaikhh"
+      router: {}
+    }
   }
 };
