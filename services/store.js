@@ -266,6 +266,17 @@ export const useShopkeeperStore = create(
         }
       },
 
+      // Payment Info - Get admin payment credentials
+      fetchPaymentInfo: async () => {
+        try {
+          const response = await shopkeeperApi.getPaymentInfo();
+          return response;
+        } catch (error) {
+          set({ error: error.message });
+          throw error;
+        }
+      },
+
       // Stats
       fetchStats: async () => {
         try {

@@ -224,6 +224,11 @@ class ShopkeeperApiService {
     return this.request('/shopkeeper/earnings/status');
   }
 
+  // Payment Info - Get admin payment credentials
+  async getPaymentInfo() {
+    return this.request('/shopkeeper/payment-info');
+  }
+
   // Stats
   async getStats() {
     return this.request('/shopkeeper/stats');
