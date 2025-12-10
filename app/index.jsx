@@ -1,8 +1,7 @@
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-
-import React, { useEffect } from "react";
+import * as SecureStore from "expo-secure-store";
+import { useEffect } from "react";
 import {
     Dimensions,
     Image,
@@ -34,7 +33,7 @@ export default function WelcomeScreen() {
     // Auto-redirect if already logged in
   useEffect(() => {
     (async () => {
-      const token = await AsyncStorage.getItem("token");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (token) {
         router.replace("/(tabs)/orders");
       }

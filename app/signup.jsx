@@ -4,6 +4,7 @@ import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import {
     Dimensions,
@@ -18,6 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomAlert from "../components/CustomAlert";
 import LoadingOverlay from "../components/LoadingOverlay";
+import logger from "../utils/logger";
 
 export default function SignUp() {
   const { width } = Dimensions.get("window");
@@ -178,7 +180,7 @@ export default function SignUp() {
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim()) {
+    if (!emailRegex.test(email.trim())) {
       showAlert("Invalid Email", "Please enter a valid email address", "error");
       return;
     }
@@ -217,7 +219,9 @@ export default function SignUp() {
       const data = await response.json();
 
       if (response.ok && data?.token) {
-        await AsyncStorage.setItem("shopkeeperToken", String(data.token));
+        // Store token securely using SecureStore
+        await SecureStore.setItemAsync("shopkeeperToken", String(data.token));
+        // Store non-sensitive user IDs in AsyncStorage
         if (data.user?.id) {
           await AsyncStorage.setItem("shopkeeperId", String(data.user.id));
           await AsyncStorage.setItem("userId", String(data.user.id));
@@ -236,7 +240,7 @@ export default function SignUp() {
         showAlert("Signup Failed", errorMessage, "error");
       }
     } catch (error) {
-      console.error("Signup error:", error);
+      logger.error("Signup error:", error);
       
       if (error.message === "Network request failed") {
         showAlert(

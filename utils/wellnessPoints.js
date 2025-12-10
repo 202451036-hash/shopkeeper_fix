@@ -3,7 +3,7 @@
 // Points: 20, 15, 10, 5 | Coin Value: ₹0.05
 
 // Calculate wellness points based on delivery time performance
-export const calculateWellnessPoints = (timeRemaining, totalDuration = 7 * 60 * 1000) => {
+export const calculateWellnessPoints = (timeRemaining, _totalDuration = 7 * 60 * 1000) => {
   const minutesRemaining = Math.floor(timeRemaining / (60 * 1000));
   
   if (minutesRemaining >= 5) {

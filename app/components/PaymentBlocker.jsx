@@ -1,5 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
+import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -35,7 +35,7 @@ const PaymentBlocker = ({ children }) => {
 
   const checkPaymentStatus = async () => {
     try {
-      const token = await AsyncStorage.getItem("token");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token) {
         setLoading(false);
         return;
@@ -79,7 +79,7 @@ const PaymentBlocker = ({ children }) => {
       [
         { text: "Cancel", style: "cancel" },
         { text: "Contact Support", onPress: () => {
-          Alert.alert("Contact Support", "Please contact support at support@nexkirana.com or call +91-XXXXXXXXXX for payment details.");
+          Alert.alert("Contact Support", "Please contact support at support@nexkirana.com or call +91-9876543210 for payment details.");
         }},
         { text: "Refresh", onPress: checkPaymentStatus }
       ]

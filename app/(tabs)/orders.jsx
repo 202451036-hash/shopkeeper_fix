@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import { useCallback, useEffect, useState } from "react";
+import * as SecureStore from "expo-secure-store";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -15,54 +16,54 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { io } from "socket.io-client";
-
+import logger from "../../utils/logger";
 import OrderCard from "../components/orderscard";
 
 
 
 // Compact Timer Component for Active Orders
 const CompactOrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
-  const [timeLeft, setTimeLeft] = useState(420); // 7 minutes in seconds
+  // Initialize state from order.timer_duration or default to 420 seconds
+  const initialTime = order.timer_duration !== undefined ? order.timer_duration : 420;
+  const [timeLeft, setTimeLeft] = useState(initialTime);
   const [stopCode, setStopCode] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [hasExpired, setHasExpired] = useState(false);
+  const [isActive, setIsActive] = useState(initialTime > 0);
   const [showDetails, setShowDetails] = useState(false);
+  const hasExpiredRef = useRef(initialTime === 0);
 
-  useEffect(() => {
-    // Get timer from backend or use default 7 minutes
-    if (order.timer_duration !== undefined) {
-      setTimeLeft(order.timer_duration);
-      // If timer is already 0 (expired), set as expired immediately
-      if (order.timer_duration === 0) {
-        setIsActive(false);
-        setHasExpired(true);
-      }
-    }
-  }, [order.timer_duration]);
-
+  // Handle timer countdown and expiration
   useEffect(() => {
     let interval = null;
     if (isActive && timeLeft > 0) {
       interval = setInterval(() => {
-        setTimeLeft(timeLeft => timeLeft - 1);
+        setTimeLeft(prev => {
+          const newTime = prev - 1;
+          
+          // Handle expiration when timer reaches 0
+          if (newTime <= 0 && !hasExpiredRef.current) {
+            hasExpiredRef.current = true;
+            setIsActive(false);
+            
+            // Timer expired - immediately remove from active timers and show as regular pending order
+            if (onTimerExpired) {
+              onTimerExpired(order.id);
+            }
+            
+            Alert.alert(
+              "Timer Expired", 
+              "The 7-minute pickup timer has expired. Customer will receive reduced rewards if they pick up now.",
+              [{ text: "OK" }]
+            );
+            
+            return 0;
+          }
+          
+          return newTime;
+        });
       }, 1000);
-    } else if (timeLeft === 0 && !hasExpired) {
-      setIsActive(false);
-      setHasExpired(true);
-      
-      // Timer expired - immediately remove from active timers and show as regular pending order
-      if (onTimerExpired) {
-        onTimerExpired(order.id);
-      }
-      
-      Alert.alert(
-        "Timer Expired", 
-        "The 7-minute pickup timer has expired. Customer will receive reduced rewards if they pick up now.",
-        [{ text: "OK" }]
-      );
     }
     return () => clearInterval(interval);
-  }, [isActive, timeLeft, hasExpired, order.id, onTimerExpired]);
+  }, [isActive, timeLeft, order.id, onTimerExpired]);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -215,7 +216,7 @@ const MyOrdersScreen = () => {
   useEffect(() => {
     const getAuth = async () => {
       try {
-        const storedToken = await AsyncStorage.getItem("token");
+        const storedToken = await SecureStore.getItemAsync("shopkeeperToken");
         const storedUserId = await AsyncStorage.getItem("userId");
         if (storedToken) setToken(storedToken);
         if (storedUserId) setUserId(storedUserId);
@@ -317,7 +318,7 @@ const MyOrdersScreen = () => {
       }
     });
 
-    socket.on("connect_error", (err) => {});
+    socket.on("connect_error", (_err) => {});
 
     return () => socket.disconnect();
   }, [BACKEND_URL, token]);
@@ -401,7 +402,7 @@ const MyOrdersScreen = () => {
         Alert.alert("Error", data.message || "Failed to start timer");
       }
     } catch (err) {
-      console.error("Start timer error:", err);
+      logger.error("Start timer error:", err);
       Alert.alert("Error", "Failed to start timer. Please try again.");
     }
   };

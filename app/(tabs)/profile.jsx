@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     ActivityIndicator,
@@ -21,6 +22,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import SimpleLocationCapture from '../../components/SimpleLocationCapture';
 import api from '../../services/api';
+import logger from '../../utils/logger';
 
 // Optimized components to prevent unnecessary re-renders
 const ProfileHeader = React.memo(({ isDark, zinc }) => (
@@ -276,7 +278,7 @@ const Profile = () => {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
 
-  const zinc = {
+  const zinc = useMemo(() => ({
     50: '#fafafa',
     100: '#f4f4f5',
     200: '#e4e4e7',
@@ -287,7 +289,7 @@ const Profile = () => {
     700: '#3f3f46',
     800: '#27272a',
     900: '#18181b',
-  };
+  }), []);
 
   const BACKEND_URL =
     Constants.expoConfig.extra.BACKEND_URL || process.env.BACKEND_URL;
@@ -296,12 +298,13 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasImagePermission, setHasImagePermission] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
+  const [avatarError] = useState(false);
   const [showScaleModal, setShowScaleModal] = useState(false);
   const [selectedScale, setSelectedScale] = useState(null);
   const [currentScale, setCurrentScale] = useState(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
-  const [shopLocation, setShopLocation] = useState(null);
+  // eslint-disable-next-line no-unused-vars
+  const [_shopLocation, setShopLocation] = useState(null);
 
   // Scale options - memoized for performance
   const scales = useMemo(() => [
@@ -376,7 +379,7 @@ const Profile = () => {
 
     setSaving(true);
     try {
-      const token = await AsyncStorage.getItem('token');
+      const token = await SecureStore.getItemAsync('shopkeeperToken');
       const shopkeeperId = await AsyncStorage.getItem('userId');
       
       if (!token || !shopkeeperId) {
@@ -400,7 +403,7 @@ const Profile = () => {
         throw new Error(response.message || 'Failed to update shop scale');
       }
     } catch (error) {
-      console.error('Scale update error:', error);
+      logger.error('Scale update error:', error);
       
       // Check if it's a session expiry error
       if (error.message && error.message.includes('Session expired')) {
@@ -433,14 +436,14 @@ const Profile = () => {
         setCurrentScale(storedScale);
       }
     } catch (error) {
-      console.error('Error loading scale:', error);
+      logger.error('Error loading scale:', error);
     }
   }, []);
 
   // Add token validation function
   const validateSession = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem('token');
+      const token = await SecureStore.getItemAsync('shopkeeperToken');
       const userId = await AsyncStorage.getItem('userId');
       
       if (!token || !userId) {
@@ -450,7 +453,7 @@ const Profile = () => {
       
       return true;
     } catch (error) {
-      console.error('Session validation error:', error);
+      logger.error('Session validation error:', error);
       router.replace('/signin');
       return false;
     }
@@ -529,7 +532,7 @@ const Profile = () => {
     setSaving(true);
     try {
       const userId = await AsyncStorage.getItem("userId");
-      const token = await AsyncStorage.getItem("token");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!userId) throw new Error("User ID not found");
       if (!token) throw new Error("Authentication token not found");
       // If there are no local files to upload, prefer a simple JSON PUT to avoid multipart issues
@@ -675,7 +678,7 @@ const Profile = () => {
       try {
         setLoading(true);
         const userId = await AsyncStorage.getItem("userId");
-        const token = await AsyncStorage.getItem("token");
+        const token = await SecureStore.getItemAsync("shopkeeperToken");
         if (!userId || !token) {
           router.replace("/signin");
           return;
@@ -736,27 +739,8 @@ const Profile = () => {
     initializeProfile();
   }, [fetchProfile, loadCurrentScale, validateSession]);
 
-  // Check session when tab is focused
-  useFocusEffect(
-    useCallback(() => {
-      validateSession();
-    }, [validateSession])
-  );
-
-  // live address controls removed — shopkeeper will set address manually
-
-  if (loading) {
-    return (
-      <SafeAreaView style={[styles.container, styles.centered, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}>
-        <ActivityIndicator size="large" color="#059669" />
-        <Text style={[styles.loadingText, { color: isDark ? zinc[100] : zinc[900] }]}>
-          Loading profile...
-        </Text>
-      </SafeAreaView>
-    );
-  }
-
-  const userData = user || {
+  // Prepare userData before any conditional returns
+  const userData = useMemo(() => user || {
     name: "",
     email: "",
     avatar: "https://randomuser.me/api/portraits/men/32.jpg",
@@ -764,7 +748,7 @@ const Profile = () => {
     address: "",
     upi_id: "",
     upi_qr: "",
-  };
+  }, [user]);
 
   // Create sections data for FlatList to optimize performance
   const sections = useMemo(() => [
@@ -869,6 +853,26 @@ const Profile = () => {
     offset: 200 * index,
     index,
   }), []);
+
+  // Check session when tab is focused
+  useFocusEffect(
+    useCallback(() => {
+      validateSession();
+    }, [validateSession])
+  );
+
+  // live address controls removed — shopkeeper will set address manually
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, styles.centered, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}>
+        <ActivityIndicator size="large" color="#059669" />
+        <Text style={[styles.loadingText, { color: isDark ? zinc[100] : zinc[900] }]}>
+          Loading profile...
+        </Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : zinc[50] }]}>

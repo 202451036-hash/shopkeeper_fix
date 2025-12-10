@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { useState } from 'react';
 import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomAlert from '../components/CustomAlert';
 import LoadingOverlay from '../components/LoadingOverlay';
@@ -47,7 +48,7 @@ const ScaleSelection = () => {
 
     setLoading(true);
     try {
-      const token = await AsyncStorage.getItem('shopkeeperToken');
+      const token = await SecureStore.getItemAsync('shopkeeperToken');
       const shopkeeperId = await AsyncStorage.getItem('shopkeeperId');
       
       if (!token || !shopkeeperId) {

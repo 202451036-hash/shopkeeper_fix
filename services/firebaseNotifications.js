@@ -1,6 +1,6 @@
 import messaging from '@react-native-firebase/messaging';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import logger from '../utils/logger';
 
 class ShopkeeperFirebaseNotificationService {
   constructor() {
@@ -19,13 +19,13 @@ class ShopkeeperFirebaseNotificationService {
         authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
       if (!enabled) {
-        console.log('Firebase notification permission denied');
+        logger.log('Firebase notification permission denied');
         return false;
       }
 
       // Get FCM token
       this.fcmToken = await messaging().getToken();
-      console.log('Shopkeeper FCM Token:', this.fcmToken);
+      logger.log('Shopkeeper FCM Token:', this.fcmToken);
 
       // Configure Expo notifications
       await Notifications.setNotificationHandler({
@@ -38,12 +38,12 @@ class ShopkeeperFirebaseNotificationService {
 
       // Handle background messages
       messaging().setBackgroundMessageHandler(async remoteMessage => {
-        console.log('Shopkeeper message handled in the background!', remoteMessage);
+        logger.log('Shopkeeper message handled in the background!', remoteMessage);
       });
 
       // Handle foreground messages
       messaging().onMessage(async remoteMessage => {
-        console.log('A new FCM message arrived for shopkeeper!', remoteMessage);
+        logger.log('A new FCM message arrived for shopkeeper!', remoteMessage);
         
         // Show local notification when app is in foreground
         await Notifications.scheduleNotificationAsync({
@@ -58,7 +58,7 @@ class ShopkeeperFirebaseNotificationService {
 
       // Handle notification opened app
       messaging().onNotificationOpenedApp(remoteMessage => {
-        console.log('Notification caused shopkeeper app to open from background state:', remoteMessage);
+        logger.log('Notification caused shopkeeper app to open from background state:', remoteMessage);
       });
 
       // Check whether an initial notification is available
@@ -66,14 +66,14 @@ class ShopkeeperFirebaseNotificationService {
         .getInitialNotification()
         .then(remoteMessage => {
           if (remoteMessage) {
-            console.log('Notification caused shopkeeper app to open from quit state:', remoteMessage);
+            logger.log('Notification caused shopkeeper app to open from quit state:', remoteMessage);
           }
         });
 
       this.isInitialized = true;
       return true;
     } catch (error) {
-      console.error('Shopkeeper Firebase notification initialization failed:', error);
+      logger.error('Shopkeeper Firebase notification initialization failed:', error);
       return false;
     }
   }
@@ -90,10 +90,10 @@ class ShopkeeperFirebaseNotificationService {
       const token = await this.getFCMToken();
       if (token && apiService) {
         await apiService.savePushToken(token);
-        console.log('Shopkeeper FCM token sent to server successfully');
+        logger.log('Shopkeeper FCM token sent to server successfully');
       }
     } catch (error) {
-      console.error('Failed to send shopkeeper FCM token to server:', error);
+      logger.error('Failed to send shopkeeper FCM token to server:', error);
     }
   }
 
@@ -102,9 +102,9 @@ class ShopkeeperFirebaseNotificationService {
     try {
       await messaging().subscribeToTopic('shopkeepers');
       await messaging().subscribeToTopic(`shopkeeper_${shopkeeperId}`);
-      console.log(`Subscribed to shopkeeper topics for ID: ${shopkeeperId}`);
+      logger.log(`Subscribed to shopkeeper topics for ID: ${shopkeeperId}`);
     } catch (error) {
-      console.error(`Failed to subscribe to shopkeeper topics:`, error);
+      logger.error(`Failed to subscribe to shopkeeper topics:`, error);
     }
   }
 
@@ -113,9 +113,9 @@ class ShopkeeperFirebaseNotificationService {
     try {
       await messaging().unsubscribeFromTopic('shopkeepers');
       await messaging().unsubscribeFromTopic(`shopkeeper_${shopkeeperId}`);
-      console.log(`Unsubscribed from shopkeeper topics for ID: ${shopkeeperId}`);
+      logger.log(`Unsubscribed from shopkeeper topics for ID: ${shopkeeperId}`);
     } catch (error) {
-      console.error(`Failed to unsubscribe from shopkeeper topics:`, error);
+      logger.error(`Failed to unsubscribe from shopkeeper topics:`, error);
     }
   }
 }

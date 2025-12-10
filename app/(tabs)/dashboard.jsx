@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useState } from "react";
 import {
     Alert,
@@ -15,6 +16,7 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import logger from "../../utils/logger";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
@@ -133,7 +135,7 @@ export default function Dashboard() {
   // Fetch business metrics with proper HTTP-only requests
   const fetchBusinessMetrics = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem("token");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token || !BACKEND_URL) {
         setBusinessMetrics({
           totalSales: 0,
@@ -284,14 +286,14 @@ export default function Dashboard() {
         setShopScale(storedScale);
       }
     } catch (err) {
-      console.error("Error fetching shop scale:", err);
+      logger.error("Error fetching shop scale:", err);
     }
   }, []);
 
   // Fetch payment cycle with proper HTTP-only requests
   const fetchCommissionCycle = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem("token");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token || !BACKEND_URL) {
         setCommissionCycle({
           currentCycleDue: 0,
@@ -403,7 +405,7 @@ export default function Dashboard() {
   const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
-      const token = await AsyncStorage.getItem("token");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
 
       if (!token) {
         setError("You are not logged in. Please sign in again.");

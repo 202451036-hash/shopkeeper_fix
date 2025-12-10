@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
 import {
     Dimensions,
@@ -15,6 +16,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomAlert from "../components/CustomAlert";
 import LoadingOverlay from "../components/LoadingOverlay";
+import logger from "../utils/logger";
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -60,7 +62,7 @@ export default function SignInScreen() {
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim()) {
+    if (!emailRegex.test(email.trim())) {
       showAlert("Invalid Email", "Please enter a valid email address", "error");
       return;
     }
@@ -79,7 +81,9 @@ export default function SignInScreen() {
       const data = await response.json();
 
       if (response.ok && data?.token) {
-        await AsyncStorage.setItem("token", String(data.token));
+        // Store token securely using SecureStore
+        await SecureStore.setItemAsync("shopkeeperToken", String(data.token));
+        // Store non-sensitive user IDs in AsyncStorage
         if (data.user?.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
           await AsyncStorage.setItem("shopId", String(data.user.id));
@@ -117,7 +121,7 @@ export default function SignInScreen() {
         }
       }
     } catch (error) {
-      console.error("Login error:", error);
+      logger.error("Login error:", error);
       
       if (error.message === "Network request failed") {
         showAlert(

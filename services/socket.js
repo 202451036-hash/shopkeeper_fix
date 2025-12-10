@@ -39,11 +39,11 @@ class ShopkeeperSocketService {
         }
       });
 
-      this.socket.on('disconnect', (reason) => {
+      this.socket.on('disconnect', (_reason) => {
         this.isConnected = false;
       });
 
-      this.socket.on('connect_error', (error) => {
+      this.socket.on('connect_error', (_error) => {
         this.isConnected = false;
       });
 

@@ -218,6 +218,7 @@ export const storage = {
 // Network status
 export const checkNetworkStatus = async () => {
   try {
+    // eslint-disable-next-line import/no-unresolved
     const { getNetworkStateAsync } = await import('expo-network');
     const networkState = await getNetworkStateAsync();
     return networkState.isConnected;

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
 import * as ImagePicker from 'expo-image-picker';
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     ActivityIndicator,
@@ -23,7 +24,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
-export default function ProductCustomize() {
+function ProductCustomize() {
   // this screen shows only the shopkeeper's own products
   const { width } = Dimensions.get('window');
   const colorScheme = useColorScheme();
@@ -79,7 +80,7 @@ export default function ProductCustomize() {
   useEffect(() => {
     async function loadAuth() {
       try {
-        const savedToken = await AsyncStorage.getItem("token");
+        const savedToken = await SecureStore.getItemAsync("shopkeeperToken");
         const savedUserId = await AsyncStorage.getItem("userId");
         if (savedToken && savedUserId) {
           setToken(savedToken);
@@ -383,7 +384,7 @@ export default function ProductCustomize() {
         setNewProduct({ name: '', description: '', category: '', price: '', stock: '', image: '' });
         setAddErrors({});
         Keyboard.dismiss();
-        refreshProducts().catch((e) => {});
+        refreshProducts().catch((_e) => {});
       }
     } catch (err) {
       Alert.alert('Error', err.message || String(err));
@@ -829,5 +830,4 @@ export default function ProductCustomize() {
   );
 }
 
-}
-]
+export default ProductCustomize;

@@ -2,20 +2,26 @@ import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
 // Environment-based API URL configuration
+// Requirements: 5.1, 5.2, 5.3, 5.4
 const getApiBaseUrl = () => {
-  // Check for environment-specific URL from app config
-  const configUrl = Constants.expoConfig?.extra?.BACKEND_URL;
-  if (configUrl) return configUrl;
+  const extra = Constants.expoConfig?.extra;
   
-  // Check for development environment
+  // In development, prefer DEV_BACKEND_URL
   if (__DEV__) {
-    // Try localhost first for development
-    const devUrl = Constants.expoConfig?.extra?.DEV_BACKEND_URL || 'http://localhost:5000';
+    const devUrl = extra?.DEV_BACKEND_URL || 'http://localhost:5000';
     return devUrl;
   }
   
-  // Production fallback
-  return 'https://nexbackend.onrender.com';
+  // In production, use BACKEND_URL with safe fallback
+  const prodUrl = extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
+  
+  // Verify production URL uses HTTPS
+  if (!prodUrl.startsWith('https://')) {
+    console.error('Production API URL must use HTTPS. Falling back to default.');
+    return 'https://nexbackend.onrender.com';
+  }
+  
+  return prodUrl;
 };
 
 const API_BASE_URL = getApiBaseUrl();

@@ -1,7 +1,8 @@
 {
   "cli": {
     "version": ">= 16.18.1",
-    "appVersionSource": "remote"
+    "appVersionSource": "remote",
+    "promptToConfigurePushNotifications": false
   },
   "build": {
     "development": {
@@ -13,7 +14,8 @@
         "withoutCredentials": true
       },
       "env": {
-        "EXPO_NO_CAPABILITY_SYNC": "1"
+        "EXPO_NO_CAPABILITY_SYNC": "1",
+        "EAS_BUILD_AUTODETECT_NATIVE_PROJECTS": "0"
       },
       "cache": {
         "disabled": true
@@ -27,7 +29,8 @@
         "withoutCredentials": true
       },
       "env": {
-        "EXPO_NO_CAPABILITY_SYNC": "1"
+        "EXPO_NO_CAPABILITY_SYNC": "1",
+        "EAS_BUILD_AUTODETECT_NATIVE_PROJECTS": "0"
       },
       "cache": {
         "disabled": true
@@ -40,7 +43,8 @@
         "image": "ubuntu-22.04-jdk-17-ndk-r26b"
       },
       "env": {
-        "EXPO_NO_CAPABILITY_SYNC": "1"
+        "EXPO_NO_CAPABILITY_SYNC": "1",
+        "EAS_BUILD_AUTODETECT_NATIVE_PROJECTS": "0"
       }
     }
   },

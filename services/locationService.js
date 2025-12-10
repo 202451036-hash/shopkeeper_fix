@@ -1,6 +1,7 @@
-import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
+import * as Location from 'expo-location';
+import { Alert, Linking, Platform } from 'react-native';
+import logger from '../utils/logger';
 
 class LocationService {
   constructor() {
@@ -21,7 +22,13 @@ class LocationService {
           'GPS location is mandatory for shopkeeper operations. Please enable location access in settings.',
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Location.openAppSettingsAsync() }
+            { text: 'Open Settings', onPress: () => {
+              if (Platform.OS === 'ios') {
+                Linking.openURL('app-settings:');
+              } else {
+                Linking.openSettings();
+              }
+            }}
           ]
         );
         return false;
@@ -29,7 +36,7 @@ class LocationService {
       
       return true;
     } catch (error) {
-      console.error('Location permission error:', error);
+      logger.error('Location permission error:', error);
       return false;
     }
   }
@@ -57,7 +64,7 @@ class LocationService {
 
       return this.currentLocation;
     } catch (error) {
-      console.error('GPS location error:', error);
+      logger.error('GPS location error:', error);
       throw new Error('Unable to get GPS location. Please ensure GPS is enabled and try again.');
     }
   }
@@ -94,7 +101,7 @@ class LocationService {
       
       return locationData;
     } catch (error) {
-      console.error('Error storing location:', error);
+      logger.error('Error storing location:', error);
       throw new Error('Failed to save location data');
     }
   }
@@ -111,7 +118,7 @@ class LocationService {
       
       return null;
     } catch (error) {
-      console.error('Error retrieving location:', error);
+      logger.error('Error retrieving location:', error);
       return null;
     }
   }
@@ -165,7 +172,7 @@ class LocationService {
         };
       }
     } catch (error) {
-      console.error('Location verification error:', error);
+      logger.error('Location verification error:', error);
       throw error;
     }
   }
@@ -188,7 +195,7 @@ class LocationService {
 
       return location;
     } catch (error) {
-      console.error('Reverse geocoding error:', error);
+      logger.error('Reverse geocoding error:', error);
       return location;
     }
   }
@@ -225,7 +232,7 @@ class LocationService {
         ]
       );
     } catch (error) {
-      console.error('Change location error:', error);
+      logger.error('Change location error:', error);
       throw error;
     }
   }
@@ -237,7 +244,7 @@ class LocationService {
       this.registeredLocation = null;
       this.isLocationVerified = false;
     } catch (error) {
-      console.error('Error clearing location:', error);
+      logger.error('Error clearing location:', error);
     }
   }
 
@@ -278,7 +285,7 @@ class LocationService {
 
       return subscription;
     } catch (error) {
-      console.error('Location monitoring error:', error);
+      logger.error('Location monitoring error:', error);
       return null;
     }
   }
