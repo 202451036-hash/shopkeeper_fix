@@ -4,19 +4,21 @@ import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useState } from "react";
 import {
-    Alert,
-    Image,
-    Linking,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    useColorScheme,
-    View,
+  Alert,
+  Image,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import logger from "../../utils/logger";
+import shopkeeperApi from "../../services/api";
+import { TextInput } from "react-native";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
@@ -104,7 +106,11 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState("none");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  
+
+
+  const [transactionId, setTransactionId] = useState("");
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+
   // Shop scale state
   const [shopScale, setShopScale] = useState(null);
 
@@ -214,9 +220,9 @@ export default function Dashboard() {
                   const topSellingProducts =
                     Object.keys(productCounts).length > 0
                       ? Object.entries(productCounts)
-                          .sort((a, b) => b[1] - a[1])
-                          .slice(0, 5)
-                          .map(([name, sold]) => ({ name, sold }))
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5)
+                        .map(([name, sold]) => ({ name, sold }))
                       : [];
 
                   setBusinessMetrics({
@@ -481,11 +487,11 @@ export default function Dashboard() {
   // Get detailed payment breakdown
   const getPaymentBreakdown = () => {
     if (!commissionCycle) return { transactionFees: 0, gst: 0, total: 0 };
-    
+
     const transactionFees = commissionCycle.currentCycleDue || 0;
     const gst = transactionFees * 0.18;
     const total = transactionFees + gst;
-    
+
     return { transactionFees, gst, total };
   };
 
@@ -521,7 +527,38 @@ export default function Dashboard() {
     }
   };
 
-  // Handle UPI payment
+  // Handle Payment Submission to Backend
+  const handleSubmitPayment = async () => {
+    if (!transactionId.trim()) {
+      Alert.alert("Error", "Please enter the Transaction ID / Reference Number");
+      return;
+    }
+
+    try {
+      setIsSubmittingPayment(true);
+      const amount = getPaymentBreakdown().total;
+
+      // Call backend API
+      await shopkeeperApi.submitPaymentRequest(amount, "UPI", transactionId.trim());
+
+      setPaymentStatus("pending");
+      setTransactionId(""); // Clear input
+
+      Alert.alert(
+        "Payment Submitted!",
+        "Your payment has been submitted for admin approval. Thank you!",
+        [{ text: "OK" }]
+      );
+
+    } catch (err) {
+      console.error("Payment submission error:", err);
+      Alert.alert("Error", err.message || "Failed to submit payment. Please try again.");
+    } finally {
+      setIsSubmittingPayment(false);
+    }
+  };
+
+  // Handle UPI payment flow
   const handleUpiPayment = () => {
     if (!paymentInfo?.upi_id) {
       Alert.alert(
@@ -536,36 +573,15 @@ export default function Dashboard() {
 
     Linking.openURL(upiUrl)
       .then(() => {
-        setTimeout(() => {
-          Alert.alert(
-            "Payment Confirmation",
-            "Have you completed the payment?",
-            [
-              { text: "No", style: "cancel" },
-              {
-                text: "Yes, I've paid",
-                onPress: () => {
-                  setPaymentStatus("pending");
-                  Alert.alert(
-                    "Payment Submitted!",
-                    "Your payment has been submitted for admin approval."
-                  );
-                },
-              },
-            ]
-          );
-        }, 2000);
+        // After opening UPI app, prompt user to confirm and enter transaction ID
+        setPaymentStatus("input_required");
       })
       .catch(() => {
         Alert.alert(
           "UPI App Not Found",
-          "Please install a UPI app like PhonePe, Google Pay, Paytm, or BHIM to make payments.",
+          "Please install a UPI app to make payments. You can also pay manually and enter the Transaction ID.",
           [
-            { text: "OK" },
-            {
-              text: "Copy UPI ID",
-              onPress: () => copyToClipboard(paymentInfo.upi_id, "UPI ID"),
-            },
+            { text: "OK", onPress: () => setPaymentStatus("input_required") }
           ]
         );
       });
@@ -616,7 +632,7 @@ export default function Dashboard() {
               <Text
                 style={[
                   styles.headerSubtitle,
-                  { color: isDark ? zinc[400] : zinc[500] , textAlign: 'center' },
+                  { color: isDark ? zinc[400] : zinc[500], textAlign: 'center' },
                 ]}
               >
                 {new Date().toLocaleDateString("en-US", {
@@ -686,7 +702,7 @@ export default function Dashboard() {
               Top Selling Products:
             </Text>
             {businessMetrics?.topSellingProducts &&
-            businessMetrics.topSellingProducts.length > 0 ? (
+              businessMetrics.topSellingProducts.length > 0 ? (
               businessMetrics.topSellingProducts.map((product, index) => (
                 <Text
                   key={index}
@@ -859,13 +875,13 @@ export default function Dashboard() {
               <Text style={[styles.amountValue, { color: "#dc2626" }]}>
                 ₹{getPaymentBreakdown().total.toFixed(2)}
               </Text>
-              
+
               {/* Detailed Breakdown */}
               <View style={styles.paymentBreakdown}>
                 <Text style={[styles.breakdownTitle, { color: isDark ? zinc[300] : zinc[700] }]}>
                   Payment Breakdown:
                 </Text>
-                
+
                 {/* Products & Orders Summary */}
                 <View style={styles.orderSummary}>
                   <Text style={[styles.summaryText, { color: isDark ? zinc[400] : zinc[600] }]}>
@@ -878,7 +894,7 @@ export default function Dashboard() {
                     💰 Total Order Value: ₹{(businessMetrics?.totalSales || 0).toLocaleString()}
                   </Text>
                 </View>
-                
+
                 {/* Fee Breakdown */}
                 <View style={styles.feeBreakdown}>
                   <View style={styles.feeItem}>
@@ -889,7 +905,7 @@ export default function Dashboard() {
                       ₹{getPaymentBreakdown().transactionFees}
                     </Text>
                   </View>
-                  
+
                   <View style={styles.feeItem}>
                     <Text style={[styles.feeLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
                       GST (18%):
@@ -898,7 +914,7 @@ export default function Dashboard() {
                       ₹{getPaymentBreakdown().gst.toFixed(2)}
                     </Text>
                   </View>
-                  
+
                   <View style={[styles.feeItem, styles.totalFeeItem]}>
                     <Text style={[styles.feeLabel, styles.totalFeeLabel, { color: isDark ? zinc[100] : zinc[900] }]}>
                       Total Amount:
@@ -977,19 +993,52 @@ export default function Dashboard() {
                   </Text>
                 </TouchableOpacity>
 
-                {paymentStatus === "pending" && (
-                  <TouchableOpacity
-                    style={[
-                      styles.actionButton,
-                      { backgroundColor: "#059669", marginTop: 12 },
-                    ]}
-                    onPress={_handlePaymentApproval}
-                  >
-                    <Text style={styles.actionButtonText}>
-                      Mark as Paid (Admin)
+                {(paymentStatus === "input_required" || paymentStatus === "pending") && (
+                  <View style={styles.transactionInputContainer}>
+                    <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>
+                      Enter Transaction ID / Reference No:
                     </Text>
-                  </TouchableOpacity>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: isDark ? zinc[700] : "#fff",
+                          color: isDark ? "#fff" : "#000",
+                          borderColor: isDark ? zinc[600] : zinc[300]
+                        }
+                      ]}
+                      placeholder="e.g. T23081912345"
+                      placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+                      value={transactionId}
+                      onChangeText={setTransactionId}
+                      editable={paymentStatus !== "pending"}
+                    />
+
+                    {paymentStatus === "input_required" && (
+                      <TouchableOpacity
+                        style={[
+                          styles.submitButton,
+                          { backgroundColor: isSubmittingPayment ? "#9ca3af" : "#2563eb" }
+                        ]}
+                        onPress={handleSubmitPayment}
+                        disabled={isSubmittingPayment}
+                      >
+                        <Text style={styles.submitButtonText}>
+                          {isSubmittingPayment ? "Submitting..." : "Submit Payment Details"}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {paymentStatus === "pending" && (
+                      <View style={styles.pendingMessage}>
+                        <Text style={{ color: "#f59e0b", textAlign: "center", fontWeight: '600' }}>
+                          Payment submitted. Waiting for Admin Approval.
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 )}
+
 
                 <TouchableOpacity
                   style={[styles.closeButton, { backgroundColor: "#6b7280" }]}
@@ -1072,12 +1121,12 @@ export default function Dashboard() {
               <Text style={[styles.insightValue, { color: "#3b82f6" }]}>
                 {businessMetrics?.totalDelivered > 0
                   ? Math.round(
-                      (businessMetrics.totalDelivered /
-                        (businessMetrics.totalDelivered +
-                          businessMetrics.totalPending +
-                          (businessMetrics.totalCancelled || 0))) *
-                        100
-                    )
+                    (businessMetrics.totalDelivered /
+                      (businessMetrics.totalDelivered +
+                        businessMetrics.totalPending +
+                        (businessMetrics.totalCancelled || 0))) *
+                    100
+                  )
                   : 0}
                 %
               </Text>
@@ -1525,6 +1574,44 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "bold",
   },
+  transactionInputContainer: {
+    width: "100%",
+    marginTop: 16,
+    padding: 12,
+    backgroundColor: "rgba(0,0,0,0.02)",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.05)",
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    marginBottom: 8,
+  },
+  input: {
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+    fontSize: 16,
+  },
+  submitButton: {
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  submitButtonText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 15,
+  },
+  pendingMessage: {
+    padding: 12,
+    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    borderRadius: 8,
+    marginTop: 8,
+  },
   // Commission Info Styles
   commissionInfo: {
     borderRadius: 12,
@@ -1936,7 +2023,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 4,
     textAlign: "center",
-    
+
   },
   tierDescription: {
     fontSize: 14,

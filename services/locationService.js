@@ -15,25 +15,27 @@ class LocationService {
   async requestLocationPermission() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      
+
       if (status !== 'granted') {
         Alert.alert(
           'Location Permission Required',
           'GPS location is mandatory for shopkeeper operations. Please enable location access in settings.',
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => {
-              if (Platform.OS === 'ios') {
-                Linking.openURL('app-settings:');
-              } else {
-                Linking.openSettings();
+            {
+              text: 'Open Settings', onPress: () => {
+                if (Platform.OS === 'ios') {
+                  Linking.openURL('app-settings:');
+                } else {
+                  Linking.openSettings();
+                }
               }
-            }}
+            }
           ]
         );
         return false;
       }
-      
+
       return true;
     } catch (error) {
       logger.error('Location permission error:', error);
@@ -50,9 +52,9 @@ class LocationService {
       }
 
       const location = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.BestForNavigation,
-        timeout: 15000,
-        maximumAge: 0
+        accuracy: Location.Accuracy.High,
+        timeout: 10000,
+        maximumAge: 1000
       });
 
       this.currentLocation = {
@@ -77,10 +79,10 @@ class LocationService {
     const Δφ = (lat2 - lat1) * Math.PI / 180;
     const Δλ = (lon2 - lon1) * Math.PI / 180;
 
-    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-              Math.cos(φ1) * Math.cos(φ2) *
-              Math.sin(Δλ/2) * Math.sin(Δλ/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+      Math.cos(φ1) * Math.cos(φ2) *
+      Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
     return R * c; // Distance in meters
   }
@@ -98,7 +100,7 @@ class LocationService {
 
       await AsyncStorage.setItem('shopkeeper_registered_location', JSON.stringify(locationData));
       this.registeredLocation = locationData;
-      
+
       return locationData;
     } catch (error) {
       logger.error('Error storing location:', error);
@@ -110,12 +112,12 @@ class LocationService {
   async getRegisteredLocation() {
     try {
       const storedLocation = await AsyncStorage.getItem('shopkeeper_registered_location');
-      
+
       if (storedLocation) {
         this.registeredLocation = JSON.parse(storedLocation);
         return this.registeredLocation;
       }
-      
+
       return null;
     } catch (error) {
       logger.error('Error retrieving location:', error);
@@ -134,7 +136,7 @@ class LocationService {
         const locationWithAddress = await this.getLocationAddress(currentLoc);
         await this.storeRegisteredLocation(locationWithAddress);
         this.isLocationVerified = true;
-        
+
         return {
           verified: true,
           isFirstTime: true,
@@ -215,13 +217,13 @@ class LocationService {
                 const currentLoc = await this.getCurrentLocation();
                 const locationWithAddress = await this.getLocationAddress(currentLoc);
                 await this.storeRegisteredLocation(locationWithAddress);
-                
+
                 Alert.alert(
                   'Location Updated',
                   'Your shop location has been updated successfully.',
                   [{ text: 'OK' }]
                 );
-                
+
                 return locationWithAddress;
               } catch (error) {
                 Alert.alert('Error', 'Failed to update location. Please try again.');
@@ -276,7 +278,7 @@ class LocationService {
             accuracy: location.coords.accuracy,
             timestamp: new Date().toISOString()
           };
-          
+
           if (callback) {
             callback(this.currentLocation);
           }

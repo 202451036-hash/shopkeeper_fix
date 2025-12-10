@@ -7,17 +7,17 @@ import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Image,
-    Modal,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    useColorScheme,
-    View
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  Modal,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useColorScheme,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import SimpleLocationCapture from '../../components/SimpleLocationCapture';
@@ -44,7 +44,7 @@ const AvatarSection = React.memo(({ userData, isDark, zinc, onPickImage, avatarE
         <Image
           source={resolveAvatarSource(userData)}
           style={styles.avatar}
-          onError={() => {}}
+          onError={() => { }}
         />
         {avatarError && (
           <View style={[styles.avatarFallback, { backgroundColor: hashStringToColor(userData.email || userData.name) }]}>
@@ -68,7 +68,7 @@ const PersonalInfoSection = React.memo(({ userData, setUser, isDark, zinc }) => 
     <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
       Personal Information
     </Text>
-    
+
     <View style={styles.inputGroup}>
       <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Full Name</Text>
       <TextInput
@@ -76,7 +76,7 @@ const PersonalInfoSection = React.memo(({ userData, setUser, isDark, zinc }) => 
         onChangeText={(name) => setUser({ ...userData, name })}
         placeholder="Enter your full name"
         placeholderTextColor={isDark ? zinc[500] : zinc[400]}
-        style={[styles.input, { 
+        style={[styles.input, {
           color: isDark ? zinc[100] : zinc[900],
           backgroundColor: isDark ? zinc[700] : zinc[50],
           borderColor: isDark ? zinc[600] : zinc[200]
@@ -91,7 +91,7 @@ const PersonalInfoSection = React.memo(({ userData, setUser, isDark, zinc }) => 
         editable={false}
         placeholder="Email address"
         placeholderTextColor={isDark ? zinc[500] : zinc[400]}
-        style={[styles.input, styles.disabledInput, { 
+        style={[styles.input, styles.disabledInput, {
           color: isDark ? zinc[400] : zinc[500],
           backgroundColor: isDark ? zinc[800] : zinc[100],
           borderColor: isDark ? zinc[700] : zinc[300]
@@ -110,7 +110,7 @@ const PersonalInfoSection = React.memo(({ userData, setUser, isDark, zinc }) => 
         placeholder="Enter your phone number"
         placeholderTextColor={isDark ? zinc[500] : zinc[400]}
         keyboardType="phone-pad"
-        style={[styles.input, { 
+        style={[styles.input, {
           color: isDark ? zinc[100] : zinc[900],
           backgroundColor: isDark ? zinc[700] : zinc[50],
           borderColor: isDark ? zinc[600] : zinc[200]
@@ -126,7 +126,7 @@ const BusinessInfoSection = React.memo(({ userData, setUser, currentScale, scale
     <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
       Business Information
     </Text>
-    
+
     <View style={styles.inputGroup}>
       <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Business Address</Text>
       <TextInput
@@ -136,7 +136,7 @@ const BusinessInfoSection = React.memo(({ userData, setUser, currentScale, scale
         placeholderTextColor={isDark ? zinc[500] : zinc[400]}
         multiline
         numberOfLines={3}
-        style={[styles.input, styles.textArea, { 
+        style={[styles.input, styles.textArea, {
           color: isDark ? zinc[100] : zinc[900],
           backgroundColor: isDark ? zinc[700] : zinc[50],
           borderColor: isDark ? zinc[600] : zinc[200]
@@ -146,7 +146,7 @@ const BusinessInfoSection = React.memo(({ userData, setUser, currentScale, scale
 
     <View style={styles.inputGroup}>
       <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>Shop Scale</Text>
-      <ScaleCard 
+      <ScaleCard
         currentScale={currentScale}
         scales={scales}
         onPress={onScalePress}
@@ -163,7 +163,7 @@ const PaymentInfoSection = React.memo(({ userData, setUser, onPickUpiQr, isDark,
     <Text style={[styles.sectionTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
       Payment Information
     </Text>
-    
+
     <View style={styles.inputGroup}>
       <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>UPI ID</Text>
       <TextInput
@@ -171,7 +171,7 @@ const PaymentInfoSection = React.memo(({ userData, setUser, onPickUpiQr, isDark,
         onChangeText={(upi_id) => setUser({ ...userData, upi_id })}
         placeholder="yourname@upi (optional)"
         placeholderTextColor={isDark ? zinc[500] : zinc[400]}
-        style={[styles.input, { 
+        style={[styles.input, {
           color: isDark ? zinc[100] : zinc[900],
           backgroundColor: isDark ? zinc[700] : zinc[50],
           borderColor: isDark ? zinc[600] : zinc[200]
@@ -181,7 +181,7 @@ const PaymentInfoSection = React.memo(({ userData, setUser, onPickUpiQr, isDark,
 
     <View style={styles.inputGroup}>
       <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>UPI QR Code</Text>
-      <TouchableOpacity onPress={onPickUpiQr} style={[styles.qrUpload, { 
+      <TouchableOpacity onPress={onPickUpiQr} style={[styles.qrUpload, {
         backgroundColor: isDark ? zinc[700] : zinc[50],
         borderColor: isDark ? zinc[600] : zinc[200]
       }]} activeOpacity={0.7}>
@@ -241,7 +241,7 @@ const ActionButtons = React.memo(({ saving, onSave, onLogout, onSetLocation }) =
 ActionButtons.displayName = 'ActionButtons';
 
 const ScaleCard = React.memo(({ currentScale, scales, onPress, isDark, zinc }) => (
-  <TouchableOpacity 
+  <TouchableOpacity
     style={[{
       flexDirection: 'row',
       alignItems: 'center',
@@ -251,7 +251,7 @@ const ScaleCard = React.memo(({ currentScale, scales, onPress, isDark, zinc }) =
       borderWidth: 1,
       backgroundColor: isDark ? zinc[700] : zinc[50],
       borderColor: isDark ? zinc[600] : zinc[200]
-    }]} 
+    }]}
     onPress={onPress}
     activeOpacity={0.7}
   >
@@ -315,14 +315,14 @@ const Profile = () => {
       icon: '🏪'
     },
     {
-      id: 'medium', 
+      id: 'medium',
       title: 'Medium Scale Shop',
       description: 'Growing business with advanced features',
       icon: '🏬'
     },
     {
       id: 'large',
-      title: 'Large Scale Shop', 
+      title: 'Large Scale Shop',
       description: 'Enterprise level with premium features',
       icon: '🏢'
     }
@@ -350,7 +350,7 @@ const Profile = () => {
 
   const getGeneratedAvatarUri = useCallback((name, email) => {
     const display = name && name.trim().length > 0 ? name : (email || "User");
-    const bg = hashStringToColor(email || display).replace('#','');
+    const bg = hashStringToColor(email || display).replace('#', '');
     // Use ui-avatars service to generate a simple avatar with initials
     const uri = `https://ui-avatars.com/api/?name=${encodeURIComponent(display)}&background=${bg}&color=ffffff&size=256&rounded=true`;
     return uri;
@@ -381,22 +381,22 @@ const Profile = () => {
     try {
       const token = await SecureStore.getItemAsync('shopkeeperToken');
       const shopkeeperId = await AsyncStorage.getItem('userId');
-      
+
       if (!token || !shopkeeperId) {
         Alert.alert('Error', 'Authentication error. Please login again.');
         return;
       }
 
       const response = await api.updateShopScale(shopkeeperId, selectedScale);
-      
+
       if (response.success) {
         await AsyncStorage.setItem('shopScale', selectedScale);
         setCurrentScale(selectedScale);
         setShowScaleModal(false);
         setSelectedScale(null);
-        
+
         Alert.alert(
-          'Scale Updated!', 
+          'Scale Updated!',
           `Your shop scale has been updated to ${scales.find(s => s.id === selectedScale)?.title}.`
         );
       } else {
@@ -404,7 +404,7 @@ const Profile = () => {
       }
     } catch (error) {
       logger.error('Scale update error:', error);
-      
+
       // Check if it's a session expiry error
       if (error.message && error.message.includes('Session expired')) {
         Alert.alert(
@@ -445,12 +445,12 @@ const Profile = () => {
     try {
       const token = await SecureStore.getItemAsync('shopkeeperToken');
       const userId = await AsyncStorage.getItem('userId');
-      
+
       if (!token || !userId) {
         router.replace('/signin');
         return false;
       }
-      
+
       return true;
     } catch (error) {
       logger.error('Session validation error:', error);
@@ -489,8 +489,8 @@ const Profile = () => {
       const canceled = pickerResult.hasOwnProperty("cancelled")
         ? pickerResult.canceled
         : pickerResult.hasOwnProperty("canceled")
-        ? pickerResult.canceled
-        : false;
+          ? pickerResult.canceled
+          : false;
       const uri = pickerResult.uri || (pickerResult.assets && pickerResult.assets[0] && pickerResult.assets[0].uri);
       if (!canceled && uri) {
         setUser((prev) => ({ ...prev, avatar: uri }));
@@ -516,8 +516,8 @@ const Profile = () => {
       const canceled = pickerResult.hasOwnProperty("canceled")
         ? pickerResult.canceled
         : pickerResult.hasOwnProperty("canceled")
-        ? pickerResult.canceled
-        : false;
+          ? pickerResult.canceled
+          : false;
       const uri = pickerResult.uri || (pickerResult.assets && pickerResult.assets[0] && pickerResult.assets[0].uri);
       if (!canceled && uri) {
         setUser((prev) => ({ ...prev, upi_qr: uri }));
@@ -675,57 +675,57 @@ const Profile = () => {
 
   // Fetch Profile - memoized for performance
   const fetchProfile = useCallback(async () => {
-      try {
-        setLoading(true);
-        const userId = await AsyncStorage.getItem("userId");
-        const token = await SecureStore.getItemAsync("shopkeeperToken");
-        if (!userId || !token) {
-          router.replace("/signin");
-          return;
-        }
-
-        const res = await fetch(
-          `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-        if (!res.ok) throw new Error("Failed to fetch profile");
-
-        const data = await res.json();
-        const userData = data.user || data || {}; // Handle different response structures
-        setUser({
-          ...userData,
-          name: userData.name || "",
-          email: userData.email || "",
-          avatar:
-            userData.img || userData.avatar || " https://randomuser.me/api/portraits/men/32.jpg",
-          phone: userData.phone || "",
-          address: userData.address || "",
-          upi_id: userData.upi_id || "",
-          upi_qr: userData.upi_qr || "",
-          latitude: userData.latitude || null,
-          longitude: userData.longitude || null,
-          expo_push_token: userData.expo_push_token || null,
-        });
-      } catch (err) {
-        Alert.alert("Error", err.message || "Failed to load profile");
-        // Set default user data if API fails
-        setUser({
-          name: "",
-          email: "",
-          avatar: "https://randomuser.me/api/portraits/men/32.jpg",
-          phone: "",
-          address: "",
-          upi_id: "",
-          upi_qr: "",
-        });
-      } finally {
-        setLoading(false);
+    try {
+      setLoading(true);
+      const userId = await AsyncStorage.getItem("userId");
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
+      if (!userId || !token) {
+        router.replace("/signin");
+        return;
       }
-    }, [BACKEND_URL, router]);
+
+      const res = await fetch(
+        `${BACKEND_URL}/api/shopkeeper/profile/${userId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      if (!res.ok) throw new Error("Failed to fetch profile");
+
+      const data = await res.json();
+      const userData = data.user || data || {}; // Handle different response structures
+      setUser({
+        ...userData,
+        name: userData.name || "",
+        email: userData.email || "",
+        avatar:
+          userData.img || userData.avatar || " https://randomuser.me/api/portraits/men/32.jpg",
+        phone: userData.phone || "",
+        address: userData.address || "",
+        upi_id: userData.upi_id || "",
+        upi_qr: userData.upi_qr || "",
+        latitude: userData.latitude || null,
+        longitude: userData.longitude || null,
+        expo_push_token: userData.expo_push_token || null,
+      });
+    } catch (err) {
+      Alert.alert("Error", err.message || "Failed to load profile");
+      // Set default user data if API fails
+      setUser({
+        name: "",
+        email: "",
+        avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+        phone: "",
+        address: "",
+        upi_id: "",
+        upi_qr: "",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [BACKEND_URL, router]);
 
   useEffect(() => {
     const initializeProfile = async () => {
@@ -735,7 +735,7 @@ const Profile = () => {
         loadCurrentScale();
       }
     };
-    
+
     initializeProfile();
   }, [fetchProfile, loadCurrentScale, validateSession]);
 
@@ -766,8 +766,8 @@ const Profile = () => {
       "Are you sure you want to logout?",
       [
         { text: "Cancel", style: "cancel" },
-        { 
-          text: "Logout", 
+        {
+          text: "Logout",
           style: "destructive",
           onPress: async () => {
             try {
@@ -790,7 +790,7 @@ const Profile = () => {
         return <ProfileHeader isDark={isDark} zinc={zinc} />;
       case 'avatar':
         return (
-          <AvatarSection 
+          <AvatarSection
             userData={userData}
             isDark={isDark}
             zinc={zinc}
@@ -803,7 +803,7 @@ const Profile = () => {
         );
       case 'personal':
         return (
-          <PersonalInfoSection 
+          <PersonalInfoSection
             userData={userData}
             setUser={setUser}
             isDark={isDark}
@@ -812,7 +812,7 @@ const Profile = () => {
         );
       case 'business':
         return (
-          <BusinessInfoSection 
+          <BusinessInfoSection
             userData={userData}
             setUser={setUser}
             currentScale={currentScale}
@@ -824,7 +824,7 @@ const Profile = () => {
         );
       case 'payment':
         return (
-          <PaymentInfoSection 
+          <PaymentInfoSection
             userData={userData}
             setUser={setUser}
             onPickUpiQr={handlePickUpiQr}
@@ -834,7 +834,7 @@ const Profile = () => {
         );
       case 'actions':
         return (
-          <ActionButtons 
+          <ActionButtons
             saving={saving}
             onSave={handleSave}
             onLogout={handleLogout}
@@ -918,12 +918,12 @@ const Profile = () => {
                   key={scale.id}
                   style={[
                     styles.scaleOption,
-                    { 
-                      backgroundColor: selectedScale === scale.id 
-                        ? '#007AFF' 
+                    {
+                      backgroundColor: selectedScale === scale.id
+                        ? '#007AFF'
                         : (isDark ? zinc[700] : '#fff'),
-                      borderColor: selectedScale === scale.id 
-                        ? '#007AFF' 
+                      borderColor: selectedScale === scale.id
+                        ? '#007AFF'
                         : (isDark ? zinc[600] : zinc[200])
                     }
                   ]}
@@ -934,9 +934,9 @@ const Profile = () => {
                   <View style={styles.scaleOptionContent}>
                     <Text style={[
                       styles.scaleOptionTitle,
-                      { 
-                        color: selectedScale === scale.id 
-                          ? '#fff' 
+                      {
+                        color: selectedScale === scale.id
+                          ? '#fff'
                           : (isDark ? zinc[100] : zinc[900])
                       }
                     ]}>
@@ -944,9 +944,9 @@ const Profile = () => {
                     </Text>
                     <Text style={[
                       styles.scaleOptionDescription,
-                      { 
-                        color: selectedScale === scale.id 
-                          ? '#fff' 
+                      {
+                        color: selectedScale === scale.id
+                          ? '#fff'
                           : (isDark ? zinc[400] : zinc[600])
                       }
                     ]}>
@@ -962,7 +962,7 @@ const Profile = () => {
 
             <View style={styles.modalActions}>
               <TouchableOpacity
-                style={[styles.cancelButton, { 
+                style={[styles.cancelButton, {
                   borderColor: isDark ? zinc[600] : zinc[300],
                   backgroundColor: isDark ? zinc[700] : '#fff'
                 }]}
@@ -1006,6 +1006,7 @@ const Profile = () => {
           setShopLocation(location);
           setShowLocationModal(false);
         }}
+        onClose={() => setShowLocationModal(false)}
       />
     </SafeAreaView>
   );

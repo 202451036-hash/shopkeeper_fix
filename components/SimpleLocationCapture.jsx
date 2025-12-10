@@ -4,23 +4,24 @@ import { openSettings } from 'expo-linking';
 import * as Location from 'expo-location';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    useColorScheme,
-    View
+  ActivityIndicator,
+  Alert,
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View
 } from 'react-native';
 import api from '../services/api';
 
-const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
+const SimpleLocationCapture = ({ onLocationCaptured, showModal = true, onClose }) => {
   const [isCapturing, setIsCapturing] = useState(false);
   const [currentLocation, setCurrentLocation] = useState(null);
   const [showLocationModal, setShowLocationModal] = useState(showModal);
   const [hasStoredLocation, setHasStoredLocation] = useState(false);
-  
+  const [statusMessage, setStatusMessage] = useState("Getting your location...");
+
   const scheme = useColorScheme();
   const isDark = scheme === 'dark';
   const styles = getStyles(isDark);
@@ -44,12 +45,16 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
 
   useEffect(() => {
     checkStoredLocation();
-  }, [checkStoredLocation]);
+  }, []);
+
+  useEffect(() => {
+    setShowLocationModal(showModal);
+  }, [showModal]);
 
   const requestLocationPermission = async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      
+
       if (status !== 'granted') {
         Alert.alert(
           'Location Permission Required',
@@ -61,7 +66,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
         );
         return false;
       }
-      
+
       return true;
     } catch (_error) {
       return false;
@@ -71,16 +76,19 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
   const captureCurrentLocation = async () => {
     try {
       setIsCapturing(true);
-      
+      setStatusMessage("Requesting permissions...");
+
       const hasPermission = await requestLocationPermission();
       if (!hasPermission) {
         return;
       }
 
+      setStatusMessage("Finding your location...");
+      // Use High accuracy instead of BestForNavigation for faster results
       const location = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.BestForNavigation,
-        timeout: 15000,
-        maximumAge: 0
+        accuracy: Location.Accuracy.High,
+        timeout: 10000, // Reduced timeout
+        maximumAge: 1000 // Accept slightly cached location (1s)
       });
 
       const locationData = {
@@ -92,6 +100,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
 
       // Get address from coordinates
       try {
+        setStatusMessage("Getting address...");
         const reverseGeocode = await Location.reverseGeocodeAsync({
           latitude: locationData.latitude,
           longitude: locationData.longitude
@@ -106,33 +115,35 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
       }
 
       // Store location locally
+      setStatusMessage("Saving...");
       await AsyncStorage.setItem('shop_location', JSON.stringify(locationData));
-      
+
       // Update backend
       await updateBackendLocation(locationData);
-      
+
       setCurrentLocation(locationData);
       setHasStoredLocation(true);
       setShowLocationModal(false);
-      
+
       Alert.alert(
         'Location Saved',
         'Your shop location has been saved successfully. Customers will now see your accurate location.',
         [{ text: 'OK' }]
       );
-      
+
       if (onLocationCaptured) {
         onLocationCaptured(locationData);
       }
-      
-    } catch (_error) {
+
+    } catch (error) {
       Alert.alert(
         'Location Error',
-        'Unable to get your location. Please ensure GPS is enabled and try again.',
+        error.message || 'Unable to get your location. Please ensure GPS is enabled and try again.',
         [{ text: 'OK' }]
       );
     } finally {
       setIsCapturing(false);
+      setStatusMessage("Getting your location...");
     }
   };
 
@@ -142,8 +153,10 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
       if (userData.id) {
         await api.updateLocation(userData.id, locationData);
       }
-    } catch (_error) {
-      // Don't block user if backend update fails
+    } catch (error) {
+      console.error('Backend location update failed:', error);
+      // We want to alert the user if the backend fails, so they know it wasn't synced
+      throw new Error('Failed to sync location to server. ' + (error.message || ''));
     }
   };
 
@@ -159,9 +172,8 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={() => {
-        if (hasStoredLocation) {
-          setShowLocationModal(false);
-        }
+        setShowLocationModal(false);
+        if (onClose) onClose();
       }}
     >
       <View style={styles.container}>
@@ -178,7 +190,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
           <Text style={styles.title}>
             {hasStoredLocation ? 'Update Shop Location' : 'Set Your Shop Location'}
           </Text>
-          
+
           <Text style={styles.description}>
             We&apos;ll use GPS to get your exact shop location so customers can find you easily and get accurate delivery estimates.
           </Text>
@@ -202,7 +214,7 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
             {isCapturing ? (
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color="#4caf50" />
-                <Text style={styles.loadingText}>Getting your location...</Text>
+                <Text style={styles.loadingText}>{statusMessage}</Text>
               </View>
             ) : (
               <>
@@ -219,7 +231,10 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true }) => {
                 {hasStoredLocation && (
                   <TouchableOpacity
                     style={[styles.button, styles.secondaryButton]}
-                    onPress={() => setShowLocationModal(false)}
+                    onPress={() => {
+                      setShowLocationModal(false);
+                      if (onClose) onClose();
+                    }}
                   >
                     <Ionicons name="checkmark" size={20} color="#4caf50" />
                     <Text style={[styles.buttonText, { color: '#4caf50' }]}>

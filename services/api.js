@@ -3,24 +3,19 @@ import * as SecureStore from 'expo-secure-store';
 
 // Environment-based API URL configuration
 // Requirements: 5.1, 5.2, 5.3, 5.4
+// Top-level function: getApiBaseUrl
 const getApiBaseUrl = () => {
   const extra = Constants.expoConfig?.extra;
-  
-  // In development, prefer DEV_BACKEND_URL
-  if (__DEV__) {
-    const devUrl = extra?.DEV_BACKEND_URL || 'http://localhost:5000';
-    return devUrl;
-  }
-  
-  // In production, use BACKEND_URL with safe fallback
+
+  // Always use production URL, even in local/dev runs
   const prodUrl = extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
-  
+
   // Verify production URL uses HTTPS
   if (!prodUrl.startsWith('https://')) {
     console.error('Production API URL must use HTTPS. Falling back to default.');
     return 'https://nexbackend.onrender.com';
   }
-  
+
   return prodUrl;
 };
 
@@ -51,7 +46,7 @@ class ShopkeeperApiService {
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}/api${endpoint}`;
     const token = await this.getToken();
-    
+
     const config = {
       headers: {
         'Content-Type': 'application/json',
@@ -69,23 +64,24 @@ class ShopkeeperApiService {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), config.timeout);
-      
+
       const response = await fetch(url, {
         ...config,
         signal: controller.signal
       });
-      
+
       clearTimeout(timeoutId);
-      
+
       // Check if response is JSON
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
         throw new Error('Server returned invalid response format');
       }
-      
+
       const data = await response.json();
-      
+
       if (!response.ok) {
+        console.log(`DEBUG: API Error ${response.status} on ${url}`);
         // Handle specific error codes
         if (response.status === 401 || response.status === 403) {
           await this.setToken(null);
@@ -93,12 +89,13 @@ class ShopkeeperApiService {
         } else if (response.status === 429) {
           throw new Error('Too many requests. Please try again later.');
         } else if (response.status >= 500) {
-          throw new Error('Server error. Please try again later.');
+          // Prefer detailed error from backend (data.error) over generic message
+          throw new Error(`Server error: ${data.error || data.message || 'Unknown error'}`);
         }
-        
+
         throw new Error(data.message || `Request failed with status ${response.status}`);
       }
-      
+
       return data;
     } catch (error) {
       // Provide user-friendly error messages
@@ -107,7 +104,7 @@ class ShopkeeperApiService {
       } else if (error.message.includes('Network request failed')) {
         throw new Error('Network error. Please check your internet connection.');
       }
-      
+
       throw error;
     }
   }
@@ -118,11 +115,11 @@ class ShopkeeperApiService {
       method: 'POST',
       body: { email, password },
     });
-    
+
     if (response.success && response.token) {
       await this.setToken(response.token);
     }
-    
+
     return response;
   }
 
@@ -220,7 +217,7 @@ class ShopkeeperApiService {
   }
 
   async submitPaymentRequest(amount, paymentMethod, transactionId) {
-    return this.request('/shopkeeper/earnings/payment', {
+    return this.request('/shopkeeper/submit-payment', {
       method: 'POST',
       body: { amount, payment_method: paymentMethod, transaction_id: transactionId },
     });

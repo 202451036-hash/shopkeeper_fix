@@ -1,4 +1,7 @@
 
+// File top (entry)
+import 'react-native-gesture-handler';
+import 'react-native-reanimated';
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useEffect } from "react";
@@ -11,7 +14,8 @@ import {
     useColorScheme,
     View,
 } from "react-native";
-import './globals.css';
+// Removed CSS import because default Metro config doesn't support CSS files.
+// import './globals.css';
 export default function WelcomeScreen() {
   const { width } = Dimensions.get("window");
   const colorScheme = useColorScheme();
