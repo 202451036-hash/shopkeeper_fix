@@ -5,10 +5,5 @@ module.exports = function (api) {
       ["babel-preset-expo", { jsxImportSource: "nativewind" }],
       "nativewind/babel",
     ],
-    plugins: [
-      // Removed incompatible react-native-worklets plugin
-      "react-native-reanimated/plugin",
-    ],
-
   };
 };

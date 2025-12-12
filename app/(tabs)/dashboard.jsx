@@ -534,9 +534,15 @@ export default function Dashboard() {
       return;
     }
 
+    const amount = getPaymentBreakdown().total;
+    
+    if (!amount || amount <= 0) {
+      Alert.alert("Error", "No payment amount due. Cannot submit payment.");
+      return;
+    }
+
     try {
       setIsSubmittingPayment(true);
-      const amount = getPaymentBreakdown().total;
 
       // Call backend API
       await shopkeeperApi.submitPaymentRequest(amount, "UPI", transactionId.trim());

@@ -1,47 +1,28 @@
 export default {
   expo: {
     name: "shopkeeper",
-    slug: "shopkeeper-local",
-    scheme: "nexkirana",
+    slug: "shopkeeper",
     version: "1.0.0",
-    newArchEnabled: true,
+    orientation: "portrait",
     userInterfaceStyle: "automatic",
-    assetBundlePatterns: [
-      "**/*"
-    ],
-    android: {
-      package: "com.nexkirana"
-    },
+    scheme: "shopkeeper",
+    jsEngine: "hermes",
+    platforms: ["ios", "android"],
+    assetBundlePatterns: ["**/*"],
     ios: {
-      bundleIdentifier: "com.nexkirana"
+      supportsTablet: true
     },
-    web: {
-      bundler: "metro",
-      output: "static",
-      favicon: "./assets/images/icon.png"
+    android: {
+      adaptiveIcon: {
+        backgroundColor: "#ffffff"
+      }
     },
-    experiments: {
-      typedRoutes: true
-    },
-    // Inside the `extra` object
     extra: {
-      // EAS Project Configuration
-      eas: {
-        projectId: "553a2836-6609-4dbd-9b21-effc96af50b1"
-      },
-
-      // Environment-based backend URLs
-      BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || "https://nexbackend.onrender.com",
-      DEV_BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || "https://nexbackend.onrender.com",
-
-      // Environment info
-      NODE_ENV: process.env.NODE_ENV || "production",
-
-      // Security settings
-      API_TIMEOUT: 30000,
-      MAX_RETRY_ATTEMPTS: 3,
-
-      router: {}
+      BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL,
+      DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL,
+      NODE_ENV: process.env.NODE_ENV,
+      API_TIMEOUT: process.env.API_TIMEOUT ? parseInt(process.env.API_TIMEOUT) : undefined,
+      MAX_RETRY_ATTEMPTS: process.env.MAX_RETRY_ATTEMPTS ? parseInt(process.env.MAX_RETRY_ATTEMPTS) : undefined,
     }
   }
 };

@@ -6,17 +6,20 @@ import * as SecureStore from 'expo-secure-store';
 // Top-level function: getApiBaseUrl
 const getApiBaseUrl = () => {
   const extra = Constants.expoConfig?.extra;
+  const backendUrl = extra?.BACKEND_URL;
 
-  // Always use production URL, even in local/dev runs
-  const prodUrl = extra?.BACKEND_URL || 'https://nexbackend.onrender.com';
-
-  // Verify production URL uses HTTPS
-  if (!prodUrl.startsWith('https://')) {
-    console.error('Production API URL must use HTTPS. Falling back to default.');
-    return 'https://nexbackend.onrender.com';
+  if (!backendUrl) {
+    console.error('BACKEND_URL is not configured in environment variables.');
+    throw new Error('BACKEND_URL must be configured in .env file');
   }
 
-  return prodUrl;
+  // Verify production URL uses HTTPS in non-dev mode
+  if (!__DEV__ && !backendUrl.startsWith('https://')) {
+    console.error('Production API URL must use HTTPS.');
+    throw new Error('Production BACKEND_URL must use HTTPS');
+  }
+
+  return backendUrl;
 };
 
 const API_BASE_URL = getApiBaseUrl();

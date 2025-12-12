@@ -44,7 +44,7 @@ export default function SignInScreen() {
     shadow: isDark ? "#000" : "#cbd5e1",
   };
 
-  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || "https://nexbackend.onrender.com";
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
 
   const showAlert = (title, message, type = 'info', buttons = [{ text: 'OK', style: 'primary' }]) => {
     setAlert({ visible: true, title, message, type, buttons });

@@ -97,40 +97,28 @@ class EnvironmentVerification {
   }
 
   /**
-   * Verify fallback values are safe
+   * Verify all required values are configured
    * Requirements: 5.4
    */
   verifyFallbackValues() {
-    const fallbacks = {
-      BACKEND_URL: 'https://nexbackend.onrender.com',
-      DEV_BACKEND_URL: 'http://localhost:5000',
-      NODE_ENV: 'production',
-      API_TIMEOUT: 30000,
-      MAX_RETRY_ATTEMPTS: 3
-    };
-
     let allSafe = true;
 
-    // Verify production fallback is HTTPS
-    if (!fallbacks.BACKEND_URL.startsWith('https://')) {
-      this.errors.push('Production fallback BACKEND_URL must use HTTPS');
+    // Verify required environment variables are set
+    if (!this.config.BACKEND_URL) {
+      this.errors.push('BACKEND_URL must be configured in .env file');
       allSafe = false;
     }
 
-    // Verify production fallback is not localhost
-    if (fallbacks.BACKEND_URL.includes('localhost')) {
-      this.errors.push('Production fallback BACKEND_URL cannot be localhost');
-      allSafe = false;
+    // Verify timeout is reasonable if set (between 10s and 60s)
+    const apiTimeout = this.config.API_TIMEOUT;
+    if (apiTimeout && (apiTimeout < 10000 || apiTimeout > 60000)) {
+      this.warnings.push(`API_TIMEOUT (${apiTimeout}ms) is outside recommended range (10000-60000ms)`);
     }
 
-    // Verify timeout is reasonable (between 10s and 60s)
-    if (fallbacks.API_TIMEOUT < 10000 || fallbacks.API_TIMEOUT > 60000) {
-      this.warnings.push(`API_TIMEOUT fallback (${fallbacks.API_TIMEOUT}ms) is outside recommended range (10000-60000ms)`);
-    }
-
-    // Verify retry attempts is reasonable (1-5)
-    if (fallbacks.MAX_RETRY_ATTEMPTS < 1 || fallbacks.MAX_RETRY_ATTEMPTS > 5) {
-      this.warnings.push(`MAX_RETRY_ATTEMPTS fallback (${fallbacks.MAX_RETRY_ATTEMPTS}) is outside recommended range (1-5)`);
+    // Verify retry attempts is reasonable if set (1-5)
+    const maxRetries = this.config.MAX_RETRY_ATTEMPTS;
+    if (maxRetries && (maxRetries < 1 || maxRetries > 5)) {
+      this.warnings.push(`MAX_RETRY_ATTEMPTS (${maxRetries}) is outside recommended range (1-5)`);
     }
 
     if (allSafe) {
@@ -214,11 +202,11 @@ class EnvironmentVerification {
    */
   getConfig() {
     return {
-      backendUrl: this.config.BACKEND_URL || 'https://nexbackend.onrender.com',
-      devBackendUrl: this.config.DEV_BACKEND_URL || 'http://localhost:5000',
-      nodeEnv: this.config.NODE_ENV || 'production',
-      apiTimeout: this.config.API_TIMEOUT || 30000,
-      maxRetries: this.config.MAX_RETRY_ATTEMPTS || 3,
+      backendUrl: this.config.BACKEND_URL,
+      devBackendUrl: this.config.DEV_BACKEND_URL,
+      nodeEnv: this.config.NODE_ENV,
+      apiTimeout: this.config.API_TIMEOUT,
+      maxRetries: this.config.MAX_RETRY_ATTEMPTS,
       isDevelopment: __DEV__
     };
   }

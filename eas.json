@@ -1,51 +1,18 @@
 {
   "cli": {
     "version": ">= 16.18.1",
-    "appVersionSource": "remote",
-    "promptToConfigurePushNotifications": false
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
-      "developmentClient": false,
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk",
-        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
-        "withoutCredentials": true
-      },
-      "env": {
-        "EXPO_NO_CAPABILITY_SYNC": "1",
-        "EAS_BUILD_AUTODETECT_NATIVE_PROJECTS": "0"
-      },
-      "cache": {
-        "disabled": true
-      }
+      "developmentClient": true,
+      "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk",
-        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
-        "withoutCredentials": true
-      },
-      "env": {
-        "EXPO_NO_CAPABILITY_SYNC": "1",
-        "EAS_BUILD_AUTODETECT_NATIVE_PROJECTS": "0"
-      },
-      "cache": {
-        "disabled": true
-      }
+      "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true,
-      "android": {
-        "buildType": "app-bundle",
-        "image": "ubuntu-22.04-jdk-17-ndk-r26b"
-      },
-      "env": {
-        "EXPO_NO_CAPABILITY_SYNC": "1",
-        "EAS_BUILD_AUTODETECT_NATIVE_PROJECTS": "0"
-      }
+      "autoIncrement": true
     }
   },
   "submit": {
