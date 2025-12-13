@@ -276,8 +276,24 @@ const MyOrdersScreen = () => {
 
   // Setup Socket.IO connection
   useEffect(() => {
-    if (!token) return;
-    const socket = io(BACKEND_URL, { transports: ["websocket"], auth: { token } });
+    if (!token || !userId) return;
+    
+    // Decode token to get shopkeeper ID
+    let shopkeeperId = userId;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      shopkeeperId = payload.id || userId;
+    } catch (e) {
+      logger.error("Token decode error:", e);
+    }
+    
+    const socket = io(BACKEND_URL, { transports: ["websocket", "polling"], auth: { token } });
+
+    socket.on("connect", () => {
+      // Join shopkeeper-specific room for real-time order updates
+      socket.emit("joinShop", shopkeeperId);
+      logger.info("Socket connected, joined shop room:", shopkeeperId);
+    });
 
     socket.on("newOrder", (order) => {
       const normalizedOrder = {

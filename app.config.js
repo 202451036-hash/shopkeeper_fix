@@ -1,20 +1,23 @@
 export default {
   expo: {
-    name: "shopkeeper",
-    slug: "nexkirana",
+    name: "Shopkeeper",
+    slug: "shopkeeper",
     version: "1.0.0",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
     scheme: "shopkeeper",
     jsEngine: "hermes",
+    icon: "./assets/images/icon.png",
     platforms: ["ios", "android"],
     assetBundlePatterns: ["**/*"],
     ios: {
       supportsTablet: true
     },
     android: {
+      package: "com.nexkirana.shopkeeper",
       permissions: ["INTERNET"],
       adaptiveIcon: {
+        foregroundImage: "./assets/images/icon.png",
         backgroundColor: "#ffffff"
       }
     },
