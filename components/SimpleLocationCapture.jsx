@@ -149,9 +149,18 @@ const SimpleLocationCapture = ({ onLocationCaptured, showModal = true, onClose }
 
   const updateBackendLocation = async (locationData) => {
     try {
-      const userData = JSON.parse(await AsyncStorage.getItem('shopkeeperUser') || '{}');
-      if (userData.id) {
-        await api.updateLocation(userData.id, locationData);
+      // Try multiple storage keys for user ID (different parts of app may use different keys)
+      let userId = await AsyncStorage.getItem('userId');
+      if (!userId) {
+        const userData = JSON.parse(await AsyncStorage.getItem('shopkeeperUser') || '{}');
+        userId = userData.id;
+      }
+      
+      if (userId) {
+        await api.updateLocation(userId, locationData);
+        console.log('Location synced to backend:', locationData.latitude, locationData.longitude);
+      } else {
+        console.warn('No user ID found, location not synced to backend');
       }
     } catch (error) {
       console.error('Backend location update failed:', error);
