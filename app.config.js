@@ -8,6 +8,11 @@ export default {
     scheme: "shopkeeper",
     jsEngine: "hermes",
     icon: "./assets/images/icon.png",
+    splash: {
+      image: "./assets/images/icon.png",
+      resizeMode: "contain",
+      backgroundColor: "#ffffff"
+    },
     platforms: ["ios", "android"],
     assetBundlePatterns: ["**/*"],
     ios: {
@@ -21,6 +26,17 @@ export default {
         backgroundColor: "#ffffff"
       }
     },
+    plugins: [
+      [
+        "expo-splash-screen",
+        {
+          image: "./assets/images/icon.png",
+          imageWidth: 200,
+          resizeMode: "contain",
+          backgroundColor: "#ffffff"
+        }
+      ]
+    ],
     extra: {
       BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL,
       DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL,
@@ -28,7 +44,7 @@ export default {
       API_TIMEOUT: process.env.API_TIMEOUT ? parseInt(process.env.API_TIMEOUT) : undefined,
       MAX_RETRY_ATTEMPTS: process.env.MAX_RETRY_ATTEMPTS ? parseInt(process.env.MAX_RETRY_ATTEMPTS) : undefined,
       eas: {
-        projectId: "309f84cf-7a28-436c-a51a-e988a0dd0828"
+        projectId: "fc8b5bef-dc79-4dfd-9a98-b61b82124399"
       }
     }
   }

@@ -1,6 +1,4 @@
 package com.nexkirana.shopkeeper
-
-import com.nexkirana.shopkeeper.BuildConfig
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

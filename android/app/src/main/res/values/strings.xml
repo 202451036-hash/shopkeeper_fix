@@ -1,4 +1,4 @@
 <resources>
-  <string name="app_name">shopkeeper</string>
+  <string name="app_name">Shopkeeper</string>
   <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
 </resources>

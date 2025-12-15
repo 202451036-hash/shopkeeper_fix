@@ -8,20 +8,17 @@ class ShopkeeperNotificationIntegration {
   }
 
   async initialize() {
-    if (this.isInitialized) return;
+    if (this.isInitialized) return true;
 
     try {
       // Initialize Firebase notifications
-      const firebaseSuccess = await firebaseNotifications.initialize();
+      const success = await firebaseNotifications.initialize();
       
-      if (firebaseSuccess) {
+      if (success) {
         logger.log('✅ Shopkeeper Firebase notifications initialized');
         
         // Send FCM token to server
         await firebaseNotifications.sendTokenToServer(shopkeeperApi);
-        
-        // Subscribe to shopkeeper topics
-        await firebaseNotifications.subscribeToTopic('shopkeepers');
         
         this.isInitialized = true;
         return true;
@@ -55,6 +52,10 @@ class ShopkeeperNotificationIntegration {
 
   async getFCMToken() {
     return await firebaseNotifications.getFCMToken();
+  }
+
+  cleanup() {
+    // FCM doesn't need explicit cleanup
   }
 }
 

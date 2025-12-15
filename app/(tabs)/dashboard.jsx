@@ -114,11 +114,13 @@ export default function Dashboard() {
   // Shop scale state
   const [shopScale, setShopScale] = useState(null);
 
-  const [paymentInfo] = useState({
-    upi_id: "admin@nexkirana",
-    upi_qr:
-      "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=admin@nexkirana&pn=NexKirana&cu=INR",
-    payment_note: "Commission payment to NexKirana admin",
+  // Payment info from backend (UPI ID and QR code)
+  const [paymentInfo, setPaymentInfo] = useState({
+    upi_id: "",
+    qr_code: null,
+    bank_account: "",
+    ifsc_code: "",
+    account_holder: "NexKirana Admin",
   });
 
   // Calculate payment due per order (shopkeeper pays to admin)
@@ -296,6 +298,25 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Fetch payment info (UPI ID and QR code) from backend
+  const fetchPaymentInfo = useCallback(async () => {
+    try {
+      const response = await shopkeeperApi.getPaymentInfo();
+      if (response.success && response.data) {
+        setPaymentInfo({
+          upi_id: response.data.upi_id || "",
+          qr_code: response.data.qr_code || null,
+          bank_account: response.data.bank_account || "",
+          ifsc_code: response.data.ifsc_code || "",
+          account_holder: response.data.account_holder || "NexKirana Admin",
+        });
+      }
+    } catch (err) {
+      logger.error("Error fetching payment info:", err);
+      // Keep default values on error
+    }
+  }, []);
+
   // Fetch payment cycle with proper HTTP-only requests
   const fetchCommissionCycle = useCallback(async () => {
     try {
@@ -419,8 +440,8 @@ export default function Dashboard() {
         return;
       }
 
-      // Fetch business metrics, payment cycle, and shop scale
-      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchShopScale()]);
+      // Fetch business metrics, payment cycle, shop scale, and payment info
+      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchShopScale(), fetchPaymentInfo()]);
 
       setError(null);
     } catch (_err) {
@@ -429,7 +450,7 @@ export default function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale]);
+  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo]);
 
   useEffect(() => {
     fetchAllData();
@@ -951,22 +972,57 @@ export default function Dashboard() {
                       { color: isDark ? zinc[300] : zinc[700] },
                     ]}
                   >
-                    UPI ID: {paymentInfo.upi_id}
+                    UPI ID: {paymentInfo.upi_id || "Not available"}
                   </Text>
-                  <TouchableOpacity
-                    style={styles.copyButton}
-                    onPress={() =>
-                      copyToClipboard(paymentInfo.upi_id, "UPI ID")
-                    }
-                  >
-                    <Text style={styles.copyButtonText}>Copy</Text>
-                  </TouchableOpacity>
+                  {paymentInfo.upi_id && (
+                    <TouchableOpacity
+                      style={styles.copyButton}
+                      onPress={() =>
+                        copyToClipboard(paymentInfo.upi_id, "UPI ID")
+                      }
+                    >
+                      <Text style={styles.copyButtonText}>Copy</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
+
+                {/* Bank Account Details */}
+                {paymentInfo.bank_account && (
+                  <View style={[styles.bankDetails, { marginTop: 12, padding: 12, backgroundColor: isDark ? zinc[700] : zinc[100], borderRadius: 8 }]}>
+                    <Text style={[styles.bankTitle, { color: isDark ? zinc[200] : zinc[800], fontWeight: '600', marginBottom: 8 }]}>
+                      Bank Transfer Details:
+                    </Text>
+                    <View style={styles.bankRow}>
+                      <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Account Holder:</Text>
+                      <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.account_holder}</Text>
+                    </View>
+                    <View style={styles.bankRow}>
+                      <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Account No:</Text>
+                      <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.bank_account}</Text>
+                      <TouchableOpacity
+                        style={[styles.copyButton, { marginLeft: 8 }]}
+                        onPress={() => copyToClipboard(paymentInfo.bank_account, "Account Number")}
+                      >
+                        <Text style={styles.copyButtonText}>Copy</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.bankRow}>
+                      <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>IFSC Code:</Text>
+                      <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.ifsc_code}</Text>
+                      <TouchableOpacity
+                        style={[styles.copyButton, { marginLeft: 8 }]}
+                        onPress={() => copyToClipboard(paymentInfo.ifsc_code, "IFSC Code")}
+                      >
+                        <Text style={styles.copyButtonText}>Copy</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
 
                 <View style={styles.qrContainer}>
                   <Image
                     source={{
-                      uri: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${getPaymentBreakdown().total.toFixed(2)}&cu=INR&tn=NexKirana Payment`,
+                      uri: paymentInfo.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${getPaymentBreakdown().total.toFixed(2)}&cu=INR&tn=NexKirana Payment`,
                     }}
                     style={styles.qrCode}
                     resizeMode="contain"
@@ -1641,6 +1697,29 @@ const styles = StyleSheet.create({
   paymentCard: {
     borderLeftWidth: 4,
     borderLeftColor: "#dc2626",
+  },
+  // Bank Details Styles
+  bankDetails: {
+    width: "100%",
+  },
+  bankTitle: {
+    fontSize: 14,
+  },
+  bankRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
+    flexWrap: "wrap",
+  },
+  bankLabel: {
+    fontSize: 13,
+    marginRight: 8,
+    minWidth: 100,
+  },
+  bankValue: {
+    fontSize: 13,
+    fontWeight: "500",
+    flex: 1,
   },
   paymentCardSubtitle: {
     fontSize: 11,

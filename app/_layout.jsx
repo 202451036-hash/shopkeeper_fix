@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { useEffect } from "react";
 import environmentVerification from "../utils/environmentVerification";
 import logger from "../utils/logger";
+import notificationIntegration from "../utils/notificationIntegration";
 
 export default function RootLayout() {
   // Verify environment configuration on app startup
@@ -11,6 +12,18 @@ export default function RootLayout() {
     if (!result.success) {
       logger.error('Environment configuration errors detected. App may not function correctly.');
     }
+
+    // Initialize push notifications
+    notificationIntegration.initialize().then(success => {
+      if (success) {
+        logger.log('Push notifications initialized successfully');
+      }
+    });
+
+    // Cleanup on unmount
+    return () => {
+      notificationIntegration.cleanup();
+    };
   }, []);
 
   return (
