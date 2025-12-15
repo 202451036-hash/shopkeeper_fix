@@ -151,6 +151,17 @@ class ShopkeeperApiService {
     });
   }
 
+  async updateExpoPushToken(expoPushToken) {
+    const shopkeeperId = await SecureStore.getItemAsync('userId');
+    if (!shopkeeperId) {
+      throw new Error('User ID not found');
+    }
+    return this.request(`/shopkeeper/profile/${shopkeeperId}`, {
+      method: 'PUT',
+      body: { expo_push_token: expoPushToken },
+    });
+  }
+
   // Order methods
   async getOrders(status = null) {
     const query = status ? `?status=${status}` : '';
