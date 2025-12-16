@@ -477,36 +477,8 @@ const MyOrdersScreen = () => {
     const timerOrder = activeTimerOrders.find(o => Number(o.id) === Number(orderId));
     const allOrder = orders.find(o => Number(o.id) === Number(orderId));
     const order = timerOrder || allOrder;
-    const timerExpired = timerOrder && timerOrder.timeLeft <= 0;
-    
-    if (stopCode === order.pickupCode) {
-      // Remove from active timer orders if it was there
-      setActiveTimerOrders((prev) => 
-        prev.filter(o => Number(o.id) !== Number(orderId))
-      );
-      
-      // Update order status to Delivered automatically
-      setOrders((prev) => {
-        const updated = prev.map((o) =>
-          Number(o.id) === Number(orderId) ? { ...o, status: 'Delivered' } : o
-        );
-        return sortOrders(updated);
-      });
-      
-      // Show different message based on timer status
-      const message = timerOrder
-        ? (timerExpired 
-            ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
-            : "Pickup code verified! Order completed on time (customer receives full rewards).")
-        : order?.timer_expired
-          ? "Pickup code verified! Order completed (customer receives reduced rewards due to late pickup)."
-          : "Pickup code verified! Order completed successfully.";
-      
-      Alert.alert("Success", message);
-      return;
-    }
 
-    // Use backend timer API to stop timer and complete order
+    // Always use backend API to stop timer and complete order (ensures proper points award)
     try {
       const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/stop-timer`, {
         method: "POST",
@@ -536,10 +508,12 @@ const MyOrdersScreen = () => {
         // Show message from backend
         Alert.alert("Success", data.message);
       } else {
+        // Show specific error message from backend
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
-    } catch (_err) {
-      Alert.alert("Error", "Failed to stop timer. Please try again.");
+    } catch (err) {
+      logger.error("Stop timer error:", err);
+      Alert.alert("Error", "Network error. Please check your connection and try again.");
     }
   };
 
