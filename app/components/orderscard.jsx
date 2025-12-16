@@ -127,9 +127,9 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode, onStartTimer }) =
           </Text>
         </View>
 
-  <Text style={styles.address}>
-    📍 {order.customer?.landmark || 'Landmark N/A'}, {order.customer?.subLocality || 'Area N/A'} - {order.customer?.pincode || 'PIN N/A'}
-  </Text>
+        <Text style={styles.address}>
+          📍 {order.customer?.address || order.delivery_address || 'Address N/A'}
+        </Text>
 
         <Text style={styles.total}>
           Total: <Text style={styles.totalAmount}>₹{order.total_amount || order.total}</Text>

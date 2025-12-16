@@ -123,7 +123,7 @@ const CompactOrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
             <Text style={timerStyles.value}>₹{order.total_amount || 0}</Text>
           </View>
           <Text style={timerStyles.address} numberOfLines={2}>
-            📍 {order.customer?.landmark || 'N/A'}, {order.customer?.subLocality || 'Area'} - {order.customer?.pincode || 'PIN'}
+            📍 {order.customer?.address || order.delivery_address || 'Address N/A'}
           </Text>
           
           <View style={timerStyles.actionSection}>
