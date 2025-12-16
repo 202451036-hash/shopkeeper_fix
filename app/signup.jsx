@@ -54,7 +54,10 @@ export default function SignUp() {
   const [hasImagePermission, setHasImagePermission] = useState(false);
   const [alert, setAlert] = useState({ visible: false, title: '', message: '', type: 'info', buttons: [] });
 
-  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
+  // Get backend URL with fallback
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || 
+                      process.env.EXPO_PUBLIC_BACKEND_URL || 
+                      'https://nexbackend.onrender.com';
 
   const showAlert = (title, message, type = 'info', buttons = [{ text: 'OK', style: 'primary' }]) => {
     setAlert({ visible: true, title, message, type, buttons });
@@ -193,30 +196,57 @@ export default function SignUp() {
 
     setLoading(true);
     try {
-      const form = new FormData();
-      form.append("name", name.trim());
-      form.append("email", email.trim().toLowerCase());
-      form.append("password", password.trim());
-      form.append("phone", phone.trim());
-      form.append("address", address.trim());
-      form.append("shop_name", shopName.trim());
+      logger.log("Signup attempt - Backend URL:", BACKEND_URL);
+      const signupUrl = `${BACKEND_URL}/api/shopkeeper/signup`;
       
-      if (location?.latitude) form.append("latitude", String(location.latitude));
-      if (location?.longitude) form.append("longitude", String(location.longitude));
+      const hasImage = avatar && !avatar.startsWith("http");
+      let response;
       
-      if (avatar && !avatar.startsWith("http")) {
+      if (hasImage) {
+        // Use FormData for image upload
+        const form = new FormData();
+        form.append("name", name.trim());
+        form.append("email", email.trim().toLowerCase());
+        form.append("password", password.trim());
+        form.append("phone", phone.trim());
+        form.append("address", address.trim());
+        form.append("shop_name", shopName.trim());
+        
+        if (location?.latitude) form.append("latitude", String(location.latitude));
+        if (location?.longitude) form.append("longitude", String(location.longitude));
+        
         const filename = avatar.split("/").pop();
         const match = /\.(\w+)$/.exec(filename ?? "");
         const type = match ? `image/${match[1]}` : `image`;
         form.append("img", { uri: avatar, name: filename, type });
+        
+        response = await fetch(signupUrl, {
+          method: "POST",
+          body: form,
+        });
+      } else {
+        // Use JSON when no image - more reliable
+        const payload = {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password: password.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          shop_name: shopName.trim(),
+          latitude: location?.latitude || null,
+          longitude: location?.longitude || null,
+        };
+        
+        response = await fetch(signupUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
       }
 
-      const response = await fetch(`${BACKEND_URL}/api/shopkeeper/signup`, {
-        method: "POST",
-        body: form,
-      });
-
       const data = await response.json();
+      logger.log("Signup response status:", response.status);
+      logger.log("Signup response data:", JSON.stringify(data));
 
       if (response.ok && data?.token) {
         // Store token securely using SecureStore

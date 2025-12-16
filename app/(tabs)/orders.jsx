@@ -232,14 +232,28 @@ const MyOrdersScreen = () => {
 
 
   // Fetch initial orders
+  const [verificationStatus, setVerificationStatus] = useState(null);
+  
   const fetchOrders = useCallback(async () => {
     if (!token || !userId) return;
     try {
+      logger.log("Fetching orders from:", `${BACKEND_URL}/api/shopkeeper/orders`);
       const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
+      logger.log("Orders response status:", res.status, "data:", JSON.stringify(data).slice(0, 200));
+      
+      // Handle verification status errors
+      if (res.status === 403) {
+        setVerificationStatus(data.verification_status || 'pending');
+        setLoading(false);
+        return;
+      }
+      
       if (data.success) {
+        setVerificationStatus('approved');
+        logger.log("Orders fetched:", data.orders?.length || 0);
         // Normalize each order to match backend response structure
         const normalizedOrders = Array.isArray(data.orders)
           ? data.orders.map((order) => {
@@ -268,7 +282,7 @@ const MyOrdersScreen = () => {
         setActiveTimerOrders(timerOrders);
       }
     } catch (_err) {
-      Alert.alert("Error", "Cannot fetch orders from server.");
+      logger.error("Fetch orders error:", _err);
     } finally {
       setLoading(false);
     }
@@ -359,10 +373,44 @@ const MyOrdersScreen = () => {
     );
   }
 
+  // Show verification pending/rejected message
+  if (verificationStatus && verificationStatus !== 'approved') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Text style={{ fontSize: 48, marginBottom: 16 }}>
+            {verificationStatus === 'pending' ? '⏳' : '❌'}
+          </Text>
+          <Text style={[styles.title, { textAlign: 'center', marginBottom: 12 }]}>
+            {verificationStatus === 'pending' ? 'Verification Pending' : 'Account Not Verified'}
+          </Text>
+          <Text style={{ 
+            fontSize: 15, 
+            color: isDark ? '#9ca3af' : '#6b7280', 
+            textAlign: 'center',
+            lineHeight: 22 
+          }}>
+            {verificationStatus === 'pending' 
+              ? 'Your account is awaiting admin approval. You will be able to receive orders once verified.'
+              : 'Your account verification was denied. Please contact support for assistance.'}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (!orders.length) {
     return (
       <SafeAreaView style={styles.container}>
-        <Text style={[styles.title, { marginTop: 40 }]}>No orders yet.</Text>
+        <Text style={[styles.title, { marginTop: 40, textAlign: 'center', padding: 20 }]}>No orders yet.</Text>
+        <Text style={{ 
+          fontSize: 14, 
+          color: isDark ? '#9ca3af' : '#6b7280', 
+          textAlign: 'center',
+          paddingHorizontal: 20 
+        }}>
+          Orders from customers will appear here.
+        </Text>
       </SafeAreaView>
     );
   }

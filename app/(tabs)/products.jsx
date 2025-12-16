@@ -58,6 +58,7 @@ function ProductCustomize() {
   // global products
   const [globalProducts, setGlobalProducts] = useState([]);
   const [, setLoadingGlobal] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState(null);
 
   // viewMode: "my" | "global"
   const [viewMode, setViewMode] = useState("my");
@@ -82,12 +83,13 @@ function ProductCustomize() {
       try {
         const savedToken = await SecureStore.getItemAsync("shopkeeperToken");
         const savedUserId = await AsyncStorage.getItem("userId");
+        console.log("Products: Loaded auth - userId:", savedUserId, "token:", savedToken ? "exists" : "missing");
         if (savedToken && savedUserId) {
           setToken(savedToken);
           setShopId(Number(savedUserId));
         }
-      } catch (_err) {
-        // Failed to load token/userId from AsyncStorage
+      } catch (err) {
+        console.log("Products: Auth load error:", err);
       }
       finally {
         setAuthLoading(false);
@@ -136,8 +138,18 @@ function ProductCustomize() {
       }
 
       if (!res.ok) {
+        // Handle verification status errors
+        if (res.status === 403 && data?.verification_status) {
+          setVerificationStatus(data.verification_status);
+          throw new Error('VERIFICATION_REQUIRED');
+        }
         const serverMsg = (data && data.message) ? data.message : JSON.stringify(data);
         throw new Error(`HTTP ${res.status} ${res.statusText}: ${serverMsg}`);
+      }
+      
+      // If we got here, user is verified
+      if (verificationStatus !== 'approved') {
+        setVerificationStatus('approved');
       }
 
       return data;
@@ -159,8 +171,11 @@ function ProductCustomize() {
 
         // fetch shopkeeper-owned products (created by this shop)
         try {
+          console.log("Fetching products from:", `${API_BASE}/products`);
           const myData = await fetchJson(`${API_BASE}/products`);
+          console.log("Products response:", JSON.stringify(myData).slice(0, 500));
           const products = myData.products || [];
+          console.log("Products count:", products.length);
           setMyProducts(products);
           const mp = {};
           const pStocks = {};
@@ -169,8 +184,11 @@ function ProductCustomize() {
           setMyProductsMap(mp);
           setStocks(pStocks);
           setPrices(pPrices);
-        } catch (_err) {
-          // Could not fetch my products
+        } catch (err) {
+          console.log("Products fetch error:", err.message);
+          if (err.message !== 'VERIFICATION_REQUIRED') {
+            // Only show alert for non-verification errors
+          }
         }
 
         // fetch global products
@@ -582,6 +600,27 @@ function ProductCustomize() {
     );
   }
 
+  // Show verification pending/rejected message
+  if (verificationStatus && verificationStatus !== 'approved') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <Text style={{ fontSize: 48, marginBottom: 16 }}>
+            {verificationStatus === 'pending' ? '⏳' : '❌'}
+          </Text>
+          <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text, textAlign: 'center', marginBottom: 12 }}>
+            {verificationStatus === 'pending' ? 'Verification Pending' : 'Account Not Verified'}
+          </Text>
+          <Text style={{ fontSize: 15, color: colors.subtext, textAlign: 'center', lineHeight: 22 }}>
+            {verificationStatus === 'pending' 
+              ? 'Your account is awaiting admin approval. You will be able to manage products once verified.'
+              : 'Your account verification was denied. Please contact support for assistance.'}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
@@ -641,7 +680,7 @@ function ProductCustomize() {
           data={filtered}
           keyExtractor={(item) => (viewMode === "global" ? `g-${item.id}` : (item.id ? item.id.toString() : Math.random().toString()))}
           extraData={{ prices, stocks, savingIds, myProductsMap, editing, viewMode }}
-          contentContainerStyle={{ paddingHorizontal: width < 500 ? 8 : 32, paddingBottom: 40, paddingTop: 6 }}
+          contentContainerStyle={{ paddingHorizontal: width < 500 ? 8 : 32, paddingBottom: 40, paddingTop: 6, flexGrow: 1 }}
           renderItem={({ item }) => {
             const isGlobal = viewMode === "global";
             // Prefer explicit category fields; fallback to common alternate keys or to first line of description
