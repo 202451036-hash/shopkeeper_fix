@@ -142,12 +142,12 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode, onStartTimer }) =
                 <View style={styles.productRow}>
                   <Image
                     source={{
-                      uri: item.image || order.productPhoto || order.product_photo_url,
+                      uri: item.product_image || item.image || order.productPhoto || order.product_photo_url,
                     }}
                     style={styles.image}
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.productName}>{item.name}</Text>
+                    <Text style={styles.productName}>{item.product_name || item.name}</Text>
                     <Text style={styles.quantity}>Qty: {item.quantity || ""}</Text>
                     <Text style={styles.price}>₹{item.price}</Text>
                   </View>
