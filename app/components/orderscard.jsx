@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ActivityIndicator, Alert, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useColorScheme } from "react-native";
 
 
@@ -18,6 +18,11 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
+
+  // Sync local status with prop changes (important for parent updates)
+  useEffect(() => {
+    setStatus(order.status);
+  }, [order.status]);
 
   const handleChange = async (newStatus) => {
     if (!order.id) {
@@ -101,8 +106,10 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
     setLoading(true);
     try {
       if (onDeliverWithCode) {
+        // Call the parent handler - it will update status only if successful
         await onDeliverWithCode(order.id, stopCode.trim());
-        setStatus('Completed');
+        // Don't update status here - let parent component handle it based on API response
+        // Only clear the input field
         setStopCode('');
       }
     } finally {

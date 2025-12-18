@@ -33,19 +33,10 @@ const MyOrdersScreen = () => {
   const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'pending', 'completed', 'cancelled'
 
 
-  // Sort orders function
+  // Sort orders function - newest orders at top
   const sortOrders = (ordersList) => {
     return ordersList.sort((a, b) => {
-      // Priority order: Completed/Cancelled first, then Pending
-      const statusPriority = { 'Completed': 0, 'Cancelled': 1, 'Pending': 2 };
-      const aPriority = statusPriority[a.status] || 3;
-      const bPriority = statusPriority[b.status] || 3;
-      
-      if (aPriority !== bPriority) {
-        return aPriority - bPriority;
-      }
-      
-      // Within same status, sort by creation date (newest first)
+      // Sort by creation date - newest first (most recent orders at top)
       return new Date(b.created_at || b.date || 0) - new Date(a.created_at || a.date || 0);
     });
   };
@@ -153,6 +144,11 @@ const MyOrdersScreen = () => {
       setLoading(false);
     }
   }, [BACKEND_URL, token, userId]);
+  
+  // Fetch orders on mount only
+  useEffect(() => {
+    fetchOrders();
+  }, [token, userId]); // Only depend on auth, not fetchOrders
 
   // Setup Socket.IO connection
   useEffect(() => {
@@ -189,9 +185,12 @@ const MyOrdersScreen = () => {
 
     socket.on("connect", () => {
       // Join shopkeeper-specific room for real-time order updates
+      const roomName = `shop_${shopkeeperId}`;
+      logger.info("🔌 Socket connected! Socket ID:", socket.id);
+      logger.info("🔌 Joining room:", roomName, "with shopkeeperId:", shopkeeperId, "type:", typeof shopkeeperId);
       socket.emit("joinShop", shopkeeperId);
       setSocketConnected(true);
-      logger.info("Socket connected, joined shop room:", shopkeeperId);
+      logger.info("✅ Socket connected and joined shop room:", roomName);
     });
 
     socket.on("disconnect", (reason) => {
@@ -206,7 +205,10 @@ const MyOrdersScreen = () => {
     });
 
     socket.on("newOrder", (order) => {
-      logger.info("New order received via socket:", order.orderId || order.id);
+      logger.info("📦 Socket: NEW ORDER received via socket!");
+      logger.info("📦 Socket: Order data:", JSON.stringify(order).substring(0, 200));
+      logger.info("📦 Socket: Order ID:", order.orderId || order.id);
+      
       const normalizedOrder = {
         ...order,
         id: order.orderId || order.order_id || order.id,
@@ -221,11 +223,18 @@ const MyOrdersScreen = () => {
           ? JSON.parse(order.items) 
           : Array.isArray(order.items) ? order.items : [],
       };
+      
       setOrders((prev) => {
+        logger.info("📦 Socket: Current orders count:", prev.length);
         // Avoid duplicates
         const exists = prev.some(o => Number(o.id) === Number(normalizedOrder.id));
-        if (exists) return prev;
-        return sortOrders([normalizedOrder, ...prev]);
+        if (exists) {
+          logger.warn("📦 Socket: Order already exists, skipping");
+          return prev;
+        }
+        const newOrders = sortOrders([normalizedOrder, ...prev]);
+        logger.info("📦 Socket: Added new order, total count:", newOrders.length);
+        return newOrders;
       });
       
       // Show alert for new order
@@ -233,28 +242,52 @@ const MyOrdersScreen = () => {
     });
 
     socket.on("orderStatusUpdate", ({ orderId, status }) => {
-      logger.info("Order status update via socket:", orderId, status);
-      setOrders((prev) =>
-        sortOrders(prev.map((o) =>
+      logger.info("📡 Socket: Order status update received - orderId:", orderId, "status:", status);
+      
+      // Find the order being updated
+      const existingOrder = orders.find(o => Number(o.id) === Number(orderId));
+      if (existingOrder) {
+        logger.info("📡 Socket: Found order to update:", existingOrder.id, "current status:", existingOrder.status);
+      } else {
+        logger.warn("📡 Socket: Order not found in local state:", orderId);
+      }
+      
+      setOrders((prev) => {
+        const updated = prev.map((o) =>
           Number(o.id) === Number(orderId) ? { ...o, status } : o
-        ))
-      );
+        );
+        logger.info("📡 Socket: Orders updated, new count:", updated.length);
+        return sortOrders(updated);
+      });
+      
+      // Show notification for cancelled orders
+      if (status === 'Cancelled') {
+        logger.info("📡 Socket: Showing cancellation alert for order", orderId);
+        Alert.alert("❌ Order Cancelled", `Order #${orderId} has been cancelled by the customer.`);
+      }
     });
 
     socket.on("connect_error", (err) => {
-      logger.error("Socket connection error:", err.message);
+      logger.error("❌ Socket connection error:", err.message);
       setSocketConnected(false);
     });
 
+    // Test listener to verify socket is working
+    socket.on("test", (data) => {
+      logger.info("🧪 Socket: Test event received:", data);
+    });
+
+    // Log all socket events for debugging
+    socket.onAny((eventName, ...args) => {
+      logger.info(`🔔 Socket event received: ${eventName}`, args.length > 0 ? JSON.stringify(args[0]).substring(0, 100) : '');
+    });
+
     return () => {
+      logger.info("🔌 Socket: Cleaning up and disconnecting");
       socket.disconnect();
       socketRef.current = null;
     };
   }, [BACKEND_URL, token, userId]);
-
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
 
   // Pull to refresh handler
   const onRefresh = useCallback(async () => {
@@ -263,7 +296,7 @@ const MyOrdersScreen = () => {
     setRefreshing(false);
   }, [fetchOrders]);
 
-  // Auto-refresh every 30 seconds as fallback
+  // Auto-refresh every 30 seconds as fallback (only when socket disconnected)
   useEffect(() => {
     if (!token || !userId) return;
     
@@ -275,7 +308,7 @@ const MyOrdersScreen = () => {
     }, 30000);
     
     return () => clearInterval(interval);
-  }, [token, userId, socketConnected, fetchOrders]);
+  }, [token, userId, socketConnected]); // Removed fetchOrders from deps
 
   if (!token || !userId) {
     return (
