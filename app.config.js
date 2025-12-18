@@ -20,7 +20,11 @@ export default {
     },
     android: {
       package: "com.nexkirana.shopkeeper",
-      permissions: ["INTERNET"],
+      googleServicesFile: "./google-services.json",
+      permissions: [
+        "INTERNET",
+        "POST_NOTIFICATIONS"
+      ],
       adaptiveIcon: {
         foregroundImage: "./assets/images/icon.png",
         backgroundColor: "#ffffff"
@@ -35,12 +39,19 @@ export default {
           resizeMode: "contain",
           backgroundColor: "#ffffff"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          icon: "./assets/images/icon.png",
+          color: "#4CAF50"
+        }
       ]
     ],
     extra: {
-      BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL,
-      DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL,
-      NODE_ENV: process.env.NODE_ENV,
+      BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || "https://nexbackend.onrender.com",
+      DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL || "https://nexbackend.onrender.com",
+      NODE_ENV: process.env.NODE_ENV || "production",
       API_TIMEOUT: process.env.API_TIMEOUT ? parseInt(process.env.API_TIMEOUT) : undefined,
       MAX_RETRY_ATTEMPTS: process.env.MAX_RETRY_ATTEMPTS ? parseInt(process.env.MAX_RETRY_ATTEMPTS) : undefined,
       eas: {
