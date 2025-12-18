@@ -2,7 +2,10 @@ import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL;
+// Fallback chain: expo config -> env variable -> hardcoded URL
+const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL 
+  || process.env.EXPO_PUBLIC_BACKEND_URL 
+  || 'https://nexbackend.onrender.com';
 
 class ShopkeeperSocketService {
   constructor() {
@@ -15,22 +18,35 @@ class ShopkeeperSocketService {
   async connect() {
     if (this.socket?.connected) return;
 
+    console.log('Socket connecting to:', SOCKET_URL);
+    
+    if (!SOCKET_URL) {
+      console.error('SOCKET_URL is undefined - check app.config.js or .env');
+      return;
+    }
+
     try {
       // Get shopkeeper ID from storage
       const shopkeeperToken = await SecureStore.getItemAsync('shopkeeperToken');
-      if (!shopkeeperToken) return;
+      if (!shopkeeperToken) {
+        console.log('Socket: No shopkeeper token found');
+        return;
+      }
 
       // Decode token to get shopkeeper ID
       const payload = JSON.parse(atob(shopkeeperToken.split('.')[1]));
       this.shopkeeperId = payload.id;
+      console.log('Socket: Connecting as shopkeeper', this.shopkeeperId);
 
       this.socket = io(SOCKET_URL, {
-        transports: ['websocket', 'polling'],
+        transports: ['polling', 'websocket'], // polling first - more reliable on Render
         timeout: 20000,
         forceNew: true,
+        upgrade: true,
       });
 
       this.socket.on('connect', () => {
+        console.log('Socket connected:', this.socket.id);
         this.isConnected = true;
         
         // Join shopkeeper room
@@ -39,11 +55,13 @@ class ShopkeeperSocketService {
         }
       });
 
-      this.socket.on('disconnect', (_reason) => {
+      this.socket.on('disconnect', (reason) => {
+        console.log('Socket disconnected:', reason);
         this.isConnected = false;
       });
 
-      this.socket.on('connect_error', (_error) => {
+      this.socket.on('connect_error', (error) => {
+        console.error('Socket connect_error:', error.message);
         this.isConnected = false;
       });
 

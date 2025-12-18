@@ -6,10 +6,10 @@ import {
     ActivityIndicator,
     Alert,
     FlatList,
+    RefreshControl,
     ScrollView,
     StyleSheet,
     Text,
-    TextInput,
     TouchableOpacity,
     useColorScheme,
     View
@@ -21,153 +21,23 @@ import OrderCard from "../components/orderscard";
 
 
 
-// Compact Timer Component for Active Orders
-const CompactOrderTimer = ({ order, onStopTimer, onTimerExpired, isDark }) => {
-  // Initialize state from order.timer_duration or default to 420 seconds
-  const initialTime = order.timer_duration !== undefined ? order.timer_duration : 420;
-  const [timeLeft, setTimeLeft] = useState(initialTime);
-  const [stopCode, setStopCode] = useState('');
-  const [isActive, setIsActive] = useState(initialTime > 0);
-  const [showDetails, setShowDetails] = useState(false);
-  const hasExpiredRef = useRef(initialTime === 0);
-
-  // Handle timer countdown and expiration
-  useEffect(() => {
-    let interval = null;
-    if (isActive && timeLeft > 0) {
-      interval = setInterval(() => {
-        setTimeLeft(prev => {
-          const newTime = prev - 1;
-          
-          // Handle expiration when timer reaches 0
-          if (newTime <= 0 && !hasExpiredRef.current) {
-            hasExpiredRef.current = true;
-            setIsActive(false);
-            
-            // Timer expired - immediately remove from active timers and show as regular pending order
-            if (onTimerExpired) {
-              onTimerExpired(order.id);
-            }
-            
-            Alert.alert(
-              "Timer Expired", 
-              "The 7-minute pickup timer has expired. Customer will receive reduced rewards if they pick up now.",
-              [{ text: "OK" }]
-            );
-            
-            return 0;
-          }
-          
-          return newTime;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [isActive, timeLeft, order.id, onTimerExpired]);
-
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  const handleStopTimer = () => {
-    if (!stopCode.trim()) {
-      Alert.alert("Error", "Please enter the pickup code");
-      return;
-    }
-    
-    // Verify stop code with backend
-    onStopTimer(order.id, stopCode.trim());
-  };
-
-  const timerStyles = getCompactTimerStyles(isDark);
-
-  return (
-    <View style={timerStyles.container}>
-      {/* Compact Header */}
-      <TouchableOpacity 
-        style={timerStyles.header}
-        onPress={() => setShowDetails(!showDetails)}
-        activeOpacity={0.7}
-      >
-        <View style={timerStyles.headerLeft}>
-          <View style={timerStyles.orderRow}>
-            <Text style={timerStyles.orderCode}>{order.order_code || order.id}</Text>
-            {timeLeft <= 60 && (
-              <View style={timerStyles.urgentBadge}>
-                <Text style={timerStyles.urgentText}>URGENT</Text>
-              </View>
-            )}
-          </View>
-          <Text style={[timerStyles.customerName, { 
-            color: timeLeft <= 60 ? '#dc2626' : (isDark ? "#e5e7eb" : "#374151")
-          }]}>
-            👤 {order.customer?.name || 'N/A'}
-          </Text>
-          <Text style={timerStyles.customerPhone}>📞 {order.customer?.phone || ''}</Text>
-        </View>
-        <View style={timerStyles.headerRight}>
-          <Text style={[timerStyles.timer, { color: timeLeft <= 60 ? '#dc2626' : '#059669' }]}>
-            {formatTime(timeLeft)}
-          </Text>
-          <Text style={timerStyles.expandIcon}>{showDetails ? '▼' : '▶'}</Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Expandable Details */}
-      {showDetails && (
-        <View style={timerStyles.details}>
-          <View style={timerStyles.infoRow}>
-            <Text style={timerStyles.label}>Amount:</Text>
-            <Text style={timerStyles.value}>₹{order.total_amount || 0}</Text>
-          </View>
-          <Text style={timerStyles.address} numberOfLines={2}>
-            📍 {order.customer?.address || order.delivery_address || 'Address N/A'}
-          </Text>
-          
-          <View style={timerStyles.actionSection}>
-            <TextInput
-              style={timerStyles.codeInput}
-              value={stopCode}
-              onChangeText={setStopCode}
-              placeholder="Pickup code"
-              placeholderTextColor={isDark ? '#9ca3af' : '#6b7280'}
-              maxLength={6}
-              keyboardType="numeric"
-            />
-            <TouchableOpacity
-              style={[timerStyles.stopButton, { opacity: !stopCode.trim() ? 0.5 : 1 }]}
-              onPress={handleStopTimer}
-              disabled={!stopCode.trim()}
-            >
-              <Text style={timerStyles.stopButtonText}>PICKUP</Text>
-            </TouchableOpacity>
-
-          </View>
-        </View>
-      )}
-    </View>
-  );
-};
-
-
-
 const MyOrdersScreen = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [token, setToken] = useState(null);
   const [userId, setUserId] = useState(null);
-  const [activeTimerOrders, setActiveTimerOrders] = useState([]);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const socketRef = useRef(null);
 
-  const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'pending', 'delivered', 'cancelled'
+  const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'pending', 'completed', 'cancelled'
 
 
   // Sort orders function
   const sortOrders = (ordersList) => {
     return ordersList.sort((a, b) => {
-      // Priority order: Delivered/Cancelled first, then Pending
-      const statusPriority = { 'Delivered': 0, 'Cancelled': 1, 'Pending': 2 };
+      // Priority order: Completed/Cancelled first, then Pending
+      const statusPriority = { 'Completed': 0, 'Cancelled': 1, 'Pending': 2 };
       const aPriority = statusPriority[a.status] || 3;
       const bPriority = statusPriority[b.status] || 3;
       
@@ -185,8 +55,8 @@ const MyOrdersScreen = () => {
     switch (selectedTab) {
       case 'pending':
         return orders.filter(order => order.status === 'Pending');
-      case 'delivered':
-        return orders.filter(order => order.status === 'Delivered');
+      case 'completed':
+        return orders.filter(order => order.status === 'Completed');
       case 'cancelled':
         return orders.filter(order => order.status === 'Cancelled');
       default:
@@ -199,7 +69,7 @@ const MyOrdersScreen = () => {
     return {
       all: orders.length,
       pending: orders.filter(order => order.status === 'Pending').length,
-      delivered: orders.filter(order => order.status === 'Delivered').length,
+      completed: orders.filter(order => order.status === 'Completed').length,
       cancelled: orders.filter(order => order.status === 'Cancelled').length,
     };
   };
@@ -208,7 +78,9 @@ const MyOrdersScreen = () => {
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
 
-  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
+  const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL 
+    || process.env.EXPO_PUBLIC_BACKEND_URL 
+    || 'https://nexbackend.onrender.com';
 
 
 
@@ -274,12 +146,6 @@ const MyOrdersScreen = () => {
             })
           : [];
         setOrders(sortOrders(normalizedOrders));
-        
-        // Filter orders that need timer (Pending status)
-        const timerOrders = normalizedOrders.filter(order => 
-          order.status === 'Pending' && order.has_timer
-        );
-        setActiveTimerOrders(timerOrders);
       }
     } catch (_err) {
       logger.error("Fetch orders error:", _err);
@@ -301,61 +167,115 @@ const MyOrdersScreen = () => {
       logger.error("Token decode error:", e);
     }
     
-    const socket = io(BACKEND_URL, { transports: ["websocket", "polling"], auth: { token } });
+    // Disconnect existing socket if any
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
+    
+    logger.info("Socket connecting to:", BACKEND_URL);
+    
+    const socket = io(BACKEND_URL, { 
+      transports: ["polling", "websocket"], // polling first - more reliable on Render
+      auth: { token },
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
+      upgrade: true, // allow upgrade to websocket after polling connects
+    });
+    
+    socketRef.current = socket;
 
     socket.on("connect", () => {
       // Join shopkeeper-specific room for real-time order updates
       socket.emit("joinShop", shopkeeperId);
+      setSocketConnected(true);
       logger.info("Socket connected, joined shop room:", shopkeeperId);
     });
 
+    socket.on("disconnect", (reason) => {
+      setSocketConnected(false);
+      logger.warn("Socket disconnected:", reason);
+    });
+
+    socket.on("reconnect", (attemptNumber) => {
+      logger.info("Socket reconnected after", attemptNumber, "attempts");
+      socket.emit("joinShop", shopkeeperId);
+      setSocketConnected(true);
+    });
+
     socket.on("newOrder", (order) => {
+      logger.info("New order received via socket:", order.orderId || order.id);
       const normalizedOrder = {
         ...order,
-        id: order.order_id || order.id,
+        id: order.orderId || order.order_id || order.id,
         customer: {
           name: order.customer_name,
           phone: order.customer_phone,
           email: order.customer_email,
-          address: order.delivery_address,
+          address: order.delivery_address || order.address,
         },
         // Parse items if it's a JSON string, otherwise use as array
         items: typeof order.items === 'string' 
           ? JSON.parse(order.items) 
           : Array.isArray(order.items) ? order.items : [],
       };
-      setOrders((prev) => [normalizedOrder, ...prev]);
+      setOrders((prev) => {
+        // Avoid duplicates
+        const exists = prev.some(o => Number(o.id) === Number(normalizedOrder.id));
+        if (exists) return prev;
+        return sortOrders([normalizedOrder, ...prev]);
+      });
       
-      // Add to timer orders if it has timer
-      if (normalizedOrder.status === 'Pending' && normalizedOrder.has_timer) {
-        setActiveTimerOrders((prev) => [normalizedOrder, ...prev]);
-      }
-
+      // Show alert for new order
+      Alert.alert("📦 New Order!", `Order #${normalizedOrder.id} received`);
     });
 
     socket.on("orderStatusUpdate", ({ orderId, status }) => {
+      logger.info("Order status update via socket:", orderId, status);
       setOrders((prev) =>
-        prev.map((o) =>
+        sortOrders(prev.map((o) =>
           Number(o.id) === Number(orderId) ? { ...o, status } : o
-        )
+        ))
       );
-      
-      // Remove from timer orders if status changed from Pending
-      if (status !== 'Pending') {
-        setActiveTimerOrders((prev) => 
-          prev.filter(o => Number(o.id) !== Number(orderId))
-        );
-      }
     });
 
-    socket.on("connect_error", (_err) => {});
+    socket.on("connect_error", (err) => {
+      logger.error("Socket connection error:", err.message);
+      setSocketConnected(false);
+    });
 
-    return () => socket.disconnect();
-  }, [BACKEND_URL, token]);
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [BACKEND_URL, token, userId]);
 
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
+
+  // Pull to refresh handler
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchOrders();
+    setRefreshing(false);
+  }, [fetchOrders]);
+
+  // Auto-refresh every 30 seconds as fallback
+  useEffect(() => {
+    if (!token || !userId) return;
+    
+    const interval = setInterval(() => {
+      if (!socketConnected) {
+        logger.info("Auto-refreshing orders (socket disconnected)");
+        fetchOrders();
+      }
+    }, 30000);
+    
+    return () => clearInterval(interval);
+  }, [token, userId, socketConnected, fetchOrders]);
 
   if (!token || !userId) {
     return (
@@ -419,88 +339,25 @@ const MyOrdersScreen = () => {
 
 
 
-  // Handler for timer expiration - remove from active timers, keep as pending
-  const handleTimerExpired = (orderId) => {
-    // Remove from active timer orders (order remains Pending in main orders list)
-    setActiveTimerOrders((prev) => 
-      prev.filter(o => Number(o.id) !== Number(orderId))
-    );
-  };
-
-  // Handler for starting timer for an order
-  const handleStartTimer = async (orderId) => {
+  // Handler for verifying pickup code - backend stops timer and calculates rewards
+  const handleVerifyPickupCode = async (orderId, pickupCode) => {
     try {
-      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/start-timer`, {
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/verify-pickup`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ timer_duration: 420 }), // 7 minutes
+        body: JSON.stringify({ pickup_code: pickupCode }),
       });
       
       const data = await res.json();
       
       if (data.success) {
-        // Update the order to show it has a timer and pickup code
+        // Update order status to Completed
         setOrders((prev) => {
           const updated = prev.map((o) =>
-            Number(o.id) === Number(orderId) 
-              ? { 
-                  ...o, 
-                  has_timer: true, 
-                  pickup_code: data.pickup_code,
-                  timer_started_at: new Date().toISOString(),
-                  timer_expires_at: data.expires_at
-                } 
-              : o
-          );
-          return sortOrders(updated);
-        });
-        
-        Alert.alert(
-          "Timer Started", 
-          `7-minute pickup timer started!\n\nPickup Code: ${data.pickup_code}\n\nShare this code with the customer when they arrive.`
-        );
-      } else {
-        Alert.alert("Error", data.message || "Failed to start timer");
-      }
-    } catch (err) {
-      logger.error("Start timer error:", err);
-      Alert.alert("Error", "Failed to start timer. Please try again.");
-    }
-  };
-
-  // Handler for stopping timer with code verification - automatically set to Delivered
-  const handleStopTimer = async (orderId, stopCode) => {
-    // Find the order to check if timer expired (check both timer orders and all orders)
-    const timerOrder = activeTimerOrders.find(o => Number(o.id) === Number(orderId));
-    const allOrder = orders.find(o => Number(o.id) === Number(orderId));
-    const order = timerOrder || allOrder;
-
-    // Always use backend API to stop timer and complete order (ensures proper points award)
-    try {
-      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/stop-timer`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ pickup_code: stopCode }),
-      });
-      
-      const data = await res.json();
-      
-      if (data.success) {
-        // Remove from active timer orders if it was there
-        setActiveTimerOrders((prev) => 
-          prev.filter(o => Number(o.id) !== Number(orderId))
-        );
-        
-        // Update order status to Delivered automatically
-        setOrders((prev) => {
-          const updated = prev.map((o) =>
-            Number(o.id) === Number(orderId) ? { ...o, status: 'Delivered' } : o
+            Number(o.id) === Number(orderId) ? { ...o, status: 'Completed' } : o
           );
           return sortOrders(updated);
         });
@@ -512,7 +369,7 @@ const MyOrdersScreen = () => {
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
     } catch (err) {
-      logger.error("Stop timer error:", err);
+      logger.error("Verify pickup code error:", err);
       Alert.alert("Error", "Network error. Please check your connection and try again.");
     }
   };
@@ -539,11 +396,6 @@ const MyOrdersScreen = () => {
       return sortOrders(updated);
     });
     
-    // Remove from timer orders when cancelled
-    setActiveTimerOrders((prev) => 
-      prev.filter(o => Number(o.id) !== numericId)
-    );
-    
     // Show confirmation message
     Alert.alert("Order Cancelled", "Order has been cancelled.");
     
@@ -569,53 +421,39 @@ const MyOrdersScreen = () => {
     <OrderCard 
       order={item} 
       onStatusChange={handleStatusChange}
-      onDeliverWithCode={handleStopTimer}
-      onStartTimer={handleStartTimer}
+      onDeliverWithCode={handleVerifyPickupCode}
     />
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>My Orders</Text>
-        
-        {/* Data Source Toggle */}
-
-
-
-        
-        {/* Active Timer Orders Section - Compact & Scrollable */}
-        {activeTimerOrders.length > 0 && (
-          <View style={styles.timerSection}>
-            <View style={styles.timerHeader}>
-              <Text style={styles.sectionTitle}>Active Pickup Timers ({activeTimerOrders.length})</Text>
-              <Text style={styles.timerSubtitle}>Tap to expand • Swipe to scroll</Text>
-            </View>
-            <ScrollView 
-              horizontal 
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.timerScrollContainer}
-              style={styles.timerScrollView}
-            >
-              {activeTimerOrders.map((order) => (
-                <CompactOrderTimer
-                  key={`timer-${order.id}`}
-                  order={order}
-                  onStopTimer={handleStopTimer}
-                  onTimerExpired={handleTimerExpired}
-                  isDark={isDark}
-                />
-              ))}
-            </ScrollView>
+      <ScrollView 
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[isDark ? "#38bdf8" : "#2563eb"]}
+            tintColor={isDark ? "#38bdf8" : "#2563eb"}
+          />
+        }
+      >
+        <View style={styles.headerRow}>
+          <Text style={styles.title}>My Orders</Text>
+          <View style={[styles.connectionBadge, { backgroundColor: socketConnected ? '#dcfce7' : '#fef2f2' }]}>
+            <View style={[styles.connectionDot, { backgroundColor: socketConnected ? '#22c55e' : '#ef4444' }]} />
+            <Text style={[styles.connectionText, { color: socketConnected ? '#16a34a' : '#dc2626' }]}>
+              {socketConnected ? 'Live' : 'Offline'}
+            </Text>
           </View>
-        )}
+        </View>
         
         {/* Order Tabs */}
         <View style={styles.tabsContainer}>
           {[
             { key: 'all', label: 'All Orders', count: getOrderCounts().all },
             { key: 'pending', label: 'Pending', count: getOrderCounts().pending },
-            { key: 'delivered', label: 'Delivered', count: getOrderCounts().delivered },
+            { key: 'completed', label: 'Completed', count: getOrderCounts().completed },
             { key: 'cancelled', label: 'Cancelled', count: getOrderCounts().cancelled },
           ].map((tab) => (
             <TouchableOpacity
@@ -697,26 +535,22 @@ const getStyles = (isDark) =>
       marginBottom: 16 
     },
     title: { fontSize: 26, fontWeight: "bold", color: isDark ? "#fff" : "#000" },
-
-
-
-    timerSection: { marginBottom: 20 },
-    timerHeader: { 
-      paddingHorizontal: 16, 
-      marginBottom: 12 
+    connectionBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 12,
+      gap: 6,
     },
-    timerSubtitle: {
+    connectionDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    connectionText: {
       fontSize: 12,
-      color: isDark ? "#9ca3af" : "#6b7280",
-      marginTop: 2,
-      fontStyle: 'italic'
-    },
-    timerScrollView: {
-      paddingLeft: 16,
-    },
-    timerScrollContainer: {
-      paddingRight: 16,
-      gap: 12,
+      fontWeight: '600',
     },
     tabsContainer: {
       flexDirection: 'row',
@@ -760,132 +594,6 @@ const getStyles = (isDark) =>
       fontSize: 16,
       fontStyle: 'italic',
     },
-  });
-
-const getCompactTimerStyles = (isDark) =>
-  StyleSheet.create({
-    container: {
-      backgroundColor: isDark ? "#1f2937" : "#fff",
-      borderRadius: 12,
-      borderWidth: 2,
-      borderColor: '#dc2626',
-      width: 280,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      padding: 16,
-      borderBottomWidth: 1,
-      borderBottomColor: isDark ? '#374151' : '#e5e7eb',
-    },
-    headerLeft: {
-      flex: 1,
-    },
-    orderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 4,
-    },
-    headerRight: {
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-    },
-    orderCode: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: isDark ? "#fff" : "#000",
-      marginRight: 8,
-    },
-    urgentBadge: {
-      backgroundColor: '#dc2626',
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 4,
-    },
-    urgentText: {
-      color: '#fff',
-      fontSize: 10,
-      fontWeight: '700',
-    },
-    customerName: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: isDark ? "#e5e7eb" : "#374151",
-      marginBottom: 2,
-    },
-    customerPhone: {
-      fontSize: 12,
-      color: isDark ? "#9ca3af" : "#6b7280",
-    },
-    timer: {
-      fontSize: 20,
-      fontWeight: '700',
-      marginBottom: 2,
-    },
-    expandIcon: {
-      fontSize: 12,
-      color: isDark ? "#9ca3af" : "#6b7280",
-    },
-    details: {
-      padding: 16,
-      borderTopWidth: 1,
-      borderTopColor: isDark ? '#374151' : '#e5e7eb',
-    },
-    infoRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: 8,
-    },
-    label: {
-      fontSize: 14,
-      color: isDark ? "#9ca3af" : "#6b7280",
-    },
-    value: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: isDark ? "#fff" : "#000",
-    },
-    address: {
-      fontSize: 12,
-      color: isDark ? "#d1d5db" : "#6b7280",
-      marginBottom: 12,
-      lineHeight: 16,
-    },
-    actionSection: {
-      flexDirection: 'row',
-      gap: 8,
-      alignItems: 'center',
-    },
-    codeInput: {
-      flex: 1,
-      height: 36,
-      borderWidth: 1,
-      borderColor: isDark ? '#4b5563' : '#d1d5db',
-      borderRadius: 6,
-      paddingHorizontal: 8,
-      fontSize: 14,
-      color: isDark ? "#fff" : "#000",
-      backgroundColor: isDark ? '#374151' : '#f9fafb',
-      textAlign: 'center',
-    },
-    stopButton: {
-      backgroundColor: '#dc2626',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 6,
-    },
-    stopButtonText: {
-      color: '#fff',
-      fontSize: 12,
-      fontWeight: '600',
-    },
-
   });
 
 export default MyOrdersScreen;

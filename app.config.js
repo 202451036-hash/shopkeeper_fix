@@ -44,7 +44,7 @@ export default {
       API_TIMEOUT: process.env.API_TIMEOUT ? parseInt(process.env.API_TIMEOUT) : undefined,
       MAX_RETRY_ATTEMPTS: process.env.MAX_RETRY_ATTEMPTS ? parseInt(process.env.MAX_RETRY_ATTEMPTS) : undefined,
       eas: {
-        projectId: "fc8b5bef-dc79-4dfd-9a98-b61b82124399"
+        projectId: "56c16e63-83be-4578-b540-190e0a9e13dd"
       }
     }
   }

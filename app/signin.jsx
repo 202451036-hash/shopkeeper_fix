@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import CustomAlert from "../components/CustomAlert";
 import LoadingOverlay from "../components/LoadingOverlay";
 import logger from "../utils/logger";
+import notificationIntegration from "../utils/notificationIntegration";
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -87,6 +88,16 @@ export default function SignInScreen() {
         if (data.user?.id) {
           await AsyncStorage.setItem("userId", String(data.user.id));
           await AsyncStorage.setItem("shopId", String(data.user.id));
+        }
+
+        // Initialize push notifications after successful login
+        try {
+          const notifSuccess = await notificationIntegration.initialize();
+          if (notifSuccess) {
+            logger.log('Push notifications initialized after login');
+          }
+        } catch (notifError) {
+          logger.error('Failed to initialize notifications after login:', notifError);
         }
 
         showAlert("Welcome Back!", "Login successful", "success", [

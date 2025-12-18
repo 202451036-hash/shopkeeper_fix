@@ -4,11 +4,11 @@ import { ActivityIndicator, Alert, Image, Modal, ScrollView, StyleSheet, Text, T
 
 const statusColors = {
   Pending: "#fbbf24",
-  Delivered: "#22c55e",
+  Completed: "#22c55e",
   Cancelled: "#ef4444",
 };
 
-const OrderCard = ({ order, onStatusChange, onDeliverWithCode, onStartTimer }) => {
+const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
   const [status, setStatus] = useState(order.status);
   const [loading, setLoading] = useState(false);
   const [stopCode, setStopCode] = useState('');
@@ -102,7 +102,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode, onStartTimer }) =
     try {
       if (onDeliverWithCode) {
         await onDeliverWithCode(order.id, stopCode.trim());
-        setStatus('Delivered');
+        setStatus('Completed');
         setStopCode('');
       }
     } finally {
@@ -175,37 +175,6 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode, onStartTimer }) =
           {/* Code Input and Buttons for Pending Orders */}
           {status === 'Pending' && (
             <View style={styles.pendingActionsContainer}>
-              {/* Start Timer Button */}
-              {!order.has_timer && onStartTimer && (
-                <View style={styles.startTimerSection}>
-                  <TouchableOpacity
-                    style={[
-                      styles.startTimerButton,
-                      { backgroundColor: '#3b82f6' }
-                    ]}
-                    onPress={() => onStartTimer(order.id)}
-                    disabled={loading}
-                  >
-                    <Text style={styles.startTimerButtonText}>🕐 Start 7-Min Pickup Timer</Text>
-                  </TouchableOpacity>
-                  <Text style={[styles.timerHelpText, { color: isDark ? '#9ca3af' : '#6b7280' }]}>
-                    Start timer when order is ready for pickup
-                  </Text>
-                </View>
-              )}
-
-              {/* Show pickup code if timer is active */}
-              {order.has_timer && order.pickup_code && (
-                <View style={styles.pickupCodeSection}>
-                  <Text style={[styles.pickupCodeLabel, { color: isDark ? '#e5e7eb' : '#374151' }]}>
-                    Pickup Code for Customer:
-                  </Text>
-                  <View style={styles.pickupCodeDisplay}>
-                    <Text style={styles.pickupCodeText}>{order.pickup_code}</Text>
-                  </View>
-                </View>
-              )}
-
               <View style={styles.codeInputSection}>
                 <Text style={[styles.codeLabel, { color: isDark ? '#e5e7eb' : '#374151' }]}>
                   Enter Pickup Code to Complete:
@@ -544,60 +513,7 @@ const getStyles = (isDark) =>
   totalAmount: { fontWeight: "bold", color: isDark ? "#fff" : "#000" },
   quantity: { fontSize: 13, color: isDark ? "#fff" : "#000", marginBottom: 2 },
   status: { fontSize: 13, fontWeight: "bold", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start", marginBottom: 2, textTransform: "uppercase", letterSpacing: 0.5, color: isDark ? "#fff" : "#000" },
-  // Timer styles
-  startTimerSection: {
-    marginBottom: 16,
-    padding: 12,
-    backgroundColor: isDark ? '#1f2937' : '#f8fafc',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: isDark ? '#374151' : '#e2e8f0',
-  },
-  startTimerButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  startTimerButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  timerHelpText: {
-    fontSize: 12,
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
-  pickupCodeSection: {
-    marginBottom: 16,
-    padding: 12,
-    backgroundColor: isDark ? '#065f46' : '#ecfdf5',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: isDark ? '#10b981' : '#22c55e',
-  },
-  pickupCodeLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  pickupCodeDisplay: {
-    backgroundColor: isDark ? '#374151' : '#fff',
-    borderRadius: 8,
-    padding: 16,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: isDark ? '#10b981' : '#22c55e',
-  },
-  pickupCodeText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: isDark ? '#10b981' : '#22c55e',
-    letterSpacing: 4,
-  },
+
   });
 
 export default OrderCard;
