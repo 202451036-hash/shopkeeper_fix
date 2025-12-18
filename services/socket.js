@@ -2,18 +2,9 @@ import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { io } from 'socket.io-client';
 
-// Fallback chain: expo config -> env variable -> hardcoded URL
 const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL 
   || process.env.EXPO_PUBLIC_BACKEND_URL 
   || 'https://nexbackend.onrender.com';
-
-// Reconnection configuration
-const RECONNECTION_CONFIG = {
-  initialDelay: 2000,
-  maxDelay: 60000,
-  maxAttempts: 5,
-  backoffMultiplier: 2,
-};
 
 class ShopkeeperSocketService {
   constructor() {
@@ -21,135 +12,74 @@ class ShopkeeperSocketService {
     this.isConnected = false;
     this.shopkeeperId = null;
     this.listeners = new Map();
-    this.reconnectionAttempts = 0;
-    this.reconnectionTimer = null;
-    this.isReconnecting = false;
-  }
-
-  getReconnectionDelay() {
-    return Math.min(
-      RECONNECTION_CONFIG.initialDelay * Math.pow(RECONNECTION_CONFIG.backoffMultiplier, this.reconnectionAttempts),
-      RECONNECTION_CONFIG.maxDelay
-    );
-  }
-
-  scheduleReconnection() {
-    if (this.isReconnecting || this.reconnectionAttempts >= RECONNECTION_CONFIG.maxAttempts) {
-      return;
-    }
-
-    this.isReconnecting = true;
-    const delay = this.getReconnectionDelay();
-
-    this.reconnectionTimer = setTimeout(() => {
-      this.reconnectionAttempts++;
-      this.isReconnecting = false;
-      this.connect();
-    }, delay);
-  }
-
-  clearReconnectionTimer() {
-    if (this.reconnectionTimer) {
-      clearTimeout(this.reconnectionTimer);
-      this.reconnectionTimer = null;
-      this.isReconnecting = false;
-    }
-  }
-
-  resetReconnection() {
-    this.reconnectionAttempts = 0;
-    this.isReconnecting = false;
-    this.clearReconnectionTimer();
   }
 
   async connect() {
     if (this.socket?.connected) return;
 
-    if (!SOCKET_URL) {
-      console.warn('Socket: SOCKET_URL is undefined');
-      return;
-    }
-
     try {
-      // Get shopkeeper ID from storage
       const shopkeeperToken = await SecureStore.getItemAsync('shopkeeperToken');
-      if (!shopkeeperToken) {
-        return; // Silent - user not logged in
-      }
+      if (!shopkeeperToken) return;
 
       // Decode token to get shopkeeper ID
       try {
         const payload = JSON.parse(atob(shopkeeperToken.split('.')[1]));
         this.shopkeeperId = payload.id;
       } catch {
-        return; // Invalid token
+        return;
       }
 
-      if (__DEV__) {
-        console.log('Socket: Connecting as shopkeeper', this.shopkeeperId);
+      // Disconnect existing socket if any
+      if (this.socket) {
+        this.socket.removeAllListeners();
+        this.socket.disconnect();
       }
 
       this.socket = io(SOCKET_URL, {
-        transports: ['polling', 'websocket'], // polling first - more reliable for Render cold starts
-        timeout: 30000, // Longer timeout for cold starts
+        transports: ['polling', 'websocket'],
+        timeout: 30000,
         forceNew: true,
         upgrade: true,
-        reconnection: false, // We handle reconnection ourselves
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 2000,
+        reconnectionDelayMax: 10000,
       });
 
       this.socket.on('connect', () => {
-        if (__DEV__) {
-          console.log('Socket: Connected', this.socket.id);
-        }
+        console.log('Shopkeeper socket connected:', this.socket.id);
         this.isConnected = true;
-        this.reconnectionAttempts = 0;
-        this.clearReconnectionTimer();
-        
-        // Join shopkeeper room
         if (this.shopkeeperId) {
           this.socket.emit('joinShop', this.shopkeeperId);
         }
       });
 
-      this.socket.on('disconnect', (reason) => {
+      this.socket.on('disconnect', () => {
         this.isConnected = false;
-        
-        // Only reconnect for unexpected disconnects
-        if (reason !== 'io server disconnect' && reason !== 'io client disconnect') {
-          this.scheduleReconnection();
-        }
       });
 
+      // Suppress error logging
       this.socket.on('connect_error', () => {
-        // Silent handling - schedule reconnection
         this.isConnected = false;
-        this.scheduleReconnection();
       });
 
       this.socket.on('error', () => {
-        // Silent handling
         this.isConnected = false;
       });
 
-      // Listen for new orders
-      this.socket.on('newOrder', (orderData) => {
-        if (__DEV__) {
-          console.log('Socket: New order received', orderData?.id);
-        }
-        this.emit('newOrderReceived', orderData);
+      // Order events
+      this.socket.on('newOrder', (data) => {
+        console.log('Socket: newOrder received', data);
+        this.emit('newOrderReceived', data);
       });
 
-      // Listen for order status updates
-      this.socket.on('orderStatusUpdate', (updateData) => {
-        if (__DEV__) {
-          console.log('Socket: Order status update', updateData?.orderId, updateData?.status);
-        }
-        this.emit('orderStatusUpdated', updateData);
+      this.socket.on('orderStatusUpdate', (data) => {
+        console.log('Socket: orderStatusUpdate received', data);
+        this.emit('orderStatusUpdated', data);
       });
 
-    } catch {
-      // Silent handling - schedule reconnection
-      this.scheduleReconnection();
+    } catch (err) {
+      console.log('Shopkeeper socket error:', err.message);
     }
   }
 
@@ -158,6 +88,7 @@ class ShopkeeperSocketService {
       if (this.shopkeeperId) {
         this.socket.emit('leaveRoom', `shop_${this.shopkeeperId}`);
       }
+      this.socket.removeAllListeners();
       this.socket.disconnect();
       this.socket = null;
       this.isConnected = false;
@@ -165,7 +96,6 @@ class ShopkeeperSocketService {
     }
   }
 
-  // Event listener management
   on(event, callback) {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, []);
@@ -185,24 +115,22 @@ class ShopkeeperSocketService {
 
   emit(event, data) {
     if (this.listeners.has(event)) {
-      this.listeners.get(event).forEach(callback => {
+      this.listeners.get(event).forEach(cb => {
         try {
-          callback(data);
-        } catch (error) {
-          // Socket event callback error
+          cb(data);
+        } catch (err) {
+          console.log('Socket callback error:', err.message);
         }
       });
     }
   }
 
-  // Send message to socket
   send(event, data) {
     if (this.socket?.connected) {
       this.socket.emit(event, data);
     }
   }
 
-  // Shopkeeper specific methods
   updateOrderStatus(orderId, status) {
     this.send('updateOrderStatus', { orderId, status, shopkeeperId: this.shopkeeperId });
   }

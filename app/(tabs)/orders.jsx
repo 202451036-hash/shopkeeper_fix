@@ -353,8 +353,8 @@ const MyOrdersScreen = () => {
       
       const data = await res.json();
       
-      if (data.success) {
-        // Update order status to Completed
+      if (res.ok && data.success) {
+        // Only update order status if backend confirms success
         setOrders((prev) => {
           const updated = prev.map((o) =>
             Number(o.id) === Number(orderId) ? { ...o, status: 'Completed' } : o
@@ -365,7 +365,7 @@ const MyOrdersScreen = () => {
         // Show message from backend
         Alert.alert("Success", data.message);
       } else {
-        // Show specific error message from backend
+        // Show specific error message from backend - DO NOT update status
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
     } catch (err) {
