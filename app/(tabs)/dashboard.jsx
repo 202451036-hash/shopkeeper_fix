@@ -651,7 +651,7 @@ export default function Dashboard() {
           .tier-premium { border-left-color: #8b5cf6; }
           .subtotal-row { font-weight: 600; background: #f9fafb; }
           .total-row { font-weight: bold; font-size: 16px; background: #10b98110; border-top: 2px solid #10b981; }
-          .total-amount { color: #dc2626; font-size: 18px; }
+          .total-amount { color: #dc2626; font-size: 20px; font-weight: 900; }
           .footer { margin-top: 40px; padding-top: 20px; border-top: 2px solid #e5e7eb; }
           .footer-note { font-size: 11px; color: #666; margin: 5px 0; font-style: italic; }
           .payment-terms { background: #fef3c7; padding: 15px; margin-top: 20px; border-left: 4px solid #f59e0b; }
@@ -2704,7 +2704,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   tableTotalValue: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '900',
   },
   invoiceFooter: {
