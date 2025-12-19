@@ -1,64 +1,77 @@
 import shopkeeperApi from '../services/api';
-import expoNotifications from '../services/expoNotifications';
+import firebaseNotifications from '../services/firebaseNotifications';
 import logger from './logger';
 
 class ShopkeeperNotificationIntegration {
   constructor() {
     this.isInitialized = false;
-    this.notificationListener = null;
-    this.responseListener = null;
   }
 
   async initialize() {
-    if (this.isInitialized) return true;
+    if (this.isInitialized) {
+      logger.log('ℹ️ Notifications already initialized');
+      return true;
+    }
 
     try {
-      // Initialize Expo notifications
-      const success = await expoNotifications.initialize();
+      logger.log('🔄 Initializing shopkeeper Firebase notifications...');
+      
+      // Initialize Firebase notifications (FCM)
+      const success = await firebaseNotifications.initialize();
       
       if (success) {
-        logger.log('✅ Shopkeeper Expo notifications initialized');
+        logger.log('✅ Shopkeeper Firebase notifications initialized');
         
-        // Send Expo push token to server
-        await expoNotifications.sendTokenToServer(shopkeeperApi);
+        // Get the FCM token
+        const token = await firebaseNotifications.getFCMToken();
+        logger.log('🔑 FCM Token:', token);
         
-        // Set up notification listeners
-        this.notificationListener = expoNotifications.addNotificationReceivedListener(
-          notification => {
-            logger.log('📬 Notification received:', notification);
-          }
-        );
-
-        this.responseListener = expoNotifications.addNotificationResponseReceivedListener(
-          response => {
-            logger.log('👆 Notification tapped:', response);
-          }
-        );
+        // Send FCM token to server
+        const tokenSent = await firebaseNotifications.sendTokenToServer(shopkeeperApi);
+        if (tokenSent) {
+          logger.log('✅ FCM token sent to backend');
+        } else {
+          logger.log('⚠️ Failed to send FCM token to backend');
+        }
         
         this.isInitialized = true;
+        logger.log('✅ Firebase notification integration complete');
         return true;
       } else {
-        logger.log('⚠️ Shopkeeper notifications failed to initialize');
+        logger.log('⚠️ Shopkeeper Firebase notifications failed to initialize');
+        logger.log('💡 Make sure Firebase is properly configured');
         return false;
       }
     } catch (error) {
-      logger.error('Shopkeeper notification integration error:', error);
+      logger.error('❌ Shopkeeper notification integration error:', error);
       return false;
     }
   }
 
-  async getExpoPushToken() {
-    return await expoNotifications.getExpoPushToken();
+  async subscribeToShopkeeperTopics(shopkeeperId) {
+    try {
+      await firebaseNotifications.subscribeToShopkeeperTopics(shopkeeperId);
+      logger.log(`✅ Subscribed to shopkeeper topics for ID: ${shopkeeperId}`);
+    } catch (error) {
+      logger.error('❌ Failed to subscribe to shopkeeper topics:', error);
+    }
+  }
+
+  async unsubscribeFromShopkeeperTopics(shopkeeperId) {
+    try {
+      await firebaseNotifications.unsubscribeFromShopkeeperTopics(shopkeeperId);
+      logger.log(`✅ Unsubscribed from shopkeeper topics for ID: ${shopkeeperId}`);
+    } catch (error) {
+      logger.error('❌ Failed to unsubscribe from shopkeeper topics:', error);
+    }
+  }
+
+  async getFCMToken() {
+    return await firebaseNotifications.getFCMToken();
   }
 
   cleanup() {
-    if (this.notificationListener) {
-      this.notificationListener.remove();
-    }
-    if (this.responseListener) {
-      this.responseListener.remove();
-    }
-    expoNotifications.cleanup();
+    firebaseNotifications.cleanup();
   }
 }
 

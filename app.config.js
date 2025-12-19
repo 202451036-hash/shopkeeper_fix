@@ -19,7 +19,7 @@ export default {
       supportsTablet: true
     },
     android: {
-      package: "com.nexkirana.shopkeeper",
+      package: "com.nexkirana",
       googleServicesFile: "./google-services.json",
       permissions: [
         "INTERNET",
@@ -40,11 +40,11 @@ export default {
           backgroundColor: "#ffffff"
         }
       ],
+      "@react-native-firebase/app",
       [
-        "expo-notifications",
+        "@react-native-firebase/messaging",
         {
-          icon: "./assets/images/icon.png",
-          color: "#4CAF50"
+          "notification_icon": "./assets/images/icon.png"
         }
       ]
     ],

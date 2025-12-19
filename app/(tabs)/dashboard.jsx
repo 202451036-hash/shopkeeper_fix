@@ -2,6 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -114,11 +116,18 @@ export default function Dashboard() {
   // Shop scale state
   const [shopScale, setShopScale] = useState(null);
 
+  // Shopkeeper profile state
+  const [shopkeeperProfile, setShopkeeperProfile] = useState(null);
+
+  // Subscription state
+  const [subscription, setSubscription] = useState(null);
+
   // Payment info from backend (UPI ID and QR code)
   const [paymentInfo, setPaymentInfo] = useState({
     upi_id: "",
     qr_code: null,
     bank_account: "",
+    bank_name: "",
     ifsc_code: "",
     account_holder: "NexKirana Admin",
   });
@@ -183,9 +192,9 @@ export default function Dashboard() {
                 if (data.success && Array.isArray(data.orders)) {
                   const orders = data.orders;
 
-                  // Separate orders by status
+                  // Separate orders by status (support both Delivered and Completed)
                   const deliveredOrders = orders.filter(
-                    (o) => o.status === "Delivered"
+                    (o) => o.status === "Delivered" || o.status === "Completed"
                   );
                   const pendingOrders = orders.filter(
                     (o) => o.status === "Pending"
@@ -194,16 +203,13 @@ export default function Dashboard() {
                     (o) => o.status === "Cancelled"
                   );
 
-                  // Calculate total sales EXCLUDING cancelled orders
-                  const totalSales =
-                    deliveredOrders.reduce(
-                      (sum, order) => sum + (Number(order.total_amount) || 0),
-                      0
-                    ) +
-                    pendingOrders.reduce(
-                      (sum, order) => sum + (Number(order.total_amount) || 0),
-                      0
-                    );
+                  // ⚠️ IMPORTANT: Calculate total sales ONLY from delivered/completed orders
+                  // EXCLUDING pending orders (not yet completed) and cancelled orders
+                  // This ensures accurate revenue reporting and invoice generation
+                  const totalSales = deliveredOrders.reduce(
+                    (sum, order) => sum + (Number(order.total_amount) || 0),
+                    0
+                  );
 
                   // Calculate top selling products (only from delivered orders)
                   const productCounts = {};
@@ -298,6 +304,45 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Fetch shopkeeper profile
+  const fetchShopkeeperProfile = useCallback(async () => {
+    try {
+      const shopkeeperId = await AsyncStorage.getItem("userId");
+      if (!shopkeeperId) {
+        logger.error("No shopkeeper ID found");
+        return;
+      }
+      const response = await shopkeeperApi.getProfile(shopkeeperId);
+      if (response.success && response.user) {
+        setShopkeeperProfile(response.user);
+      }
+    } catch (err) {
+      logger.error("Error fetching shopkeeper profile:", err);
+    }
+  }, []);
+
+  // Fetch subscription status
+  const fetchSubscription = useCallback(async () => {
+    try {
+      const token = await SecureStore.getItemAsync("shopkeeperToken");
+      if (!token || !BACKEND_URL) return;
+
+      const response = await fetch(`${BACKEND_URL}/api/shopkeeper/subscription`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const data = await response.json();
+      if (data.success && data.subscription) {
+        setSubscription(data.subscription);
+      }
+    } catch (err) {
+      logger.error("Error fetching subscription:", err);
+    }
+  }, []);
+
   // Fetch payment info (UPI ID and QR code) from backend
   const fetchPaymentInfo = useCallback(async () => {
     try {
@@ -361,19 +406,39 @@ export default function Dashboard() {
               try {
                 const data = JSON.parse(xhr.responseText);
                 if (data.success && Array.isArray(data.orders)) {
+                  // ⚠️ IMPORTANT: Only count Delivered/Completed orders for commission
+                  // EXCLUDING Pending (not yet completed) and Cancelled orders
                   const cycleOrders = data.orders.filter(
-                    (o) => o.status === "Delivered"
+                    (o) => o.status === "Delivered" || o.status === "Completed"
                   );
 
-                  // Calculate payment for current cycle only
+                  // Calculate payment for current cycle with tier breakdown
+                  let basicTierOrders = 0;
+                  let standardTierOrders = 0;
+                  let premiumTierOrders = 0;
+
                   const paymentDue = cycleOrders.reduce((sum, order) => {
                     const orderAmount = Number(order.total_amount) || 0;
-                    return sum + calculateOrderPayment(orderAmount);
+                    const fee = calculateOrderPayment(orderAmount);
+                    
+                    // Count orders by tier
+                    if (orderAmount <= 100) {
+                      basicTierOrders++;
+                    } else if (orderAmount <= 300) {
+                      standardTierOrders++;
+                    } else {
+                      premiumTierOrders++;
+                    }
+                    
+                    return sum + fee;
                   }, 0);
 
                   setCommissionCycle({
                     currentCycleDue: paymentDue,
                     currentCycleOrders: cycleOrders.length,
+                    basicTierOrders,
+                    standardTierOrders,
+                    premiumTierOrders,
                     cycleStartDate: new Date(cycleStartDate),
                     cycleEndDate: new Date(
                       Date.now() + 5 * 24 * 60 * 60 * 1000
@@ -440,8 +505,15 @@ export default function Dashboard() {
         return;
       }
 
-      // Fetch business metrics, payment cycle, shop scale, and payment info
-      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchShopScale(), fetchPaymentInfo()]);
+      // Fetch business metrics, payment cycle, shop scale, payment info, shopkeeper profile, and subscription
+      await Promise.all([
+        fetchBusinessMetrics(), 
+        fetchCommissionCycle(), 
+        fetchShopScale(), 
+        fetchPaymentInfo(), 
+        fetchShopkeeperProfile(),
+        fetchSubscription()
+      ]);
 
       setError(null);
     } catch (_err) {
@@ -505,15 +577,302 @@ export default function Dashboard() {
   //   return transactionFees + gst; // Total amount due
   // };
 
-  // Get detailed payment breakdown
+  // Get detailed payment breakdown with tier information
   const getPaymentBreakdown = () => {
-    if (!commissionCycle) return { transactionFees: 0, gst: 0, total: 0 };
+    if (!commissionCycle) return { transactionFees: 0, gst: 0, total: 0, tiers: [] };
 
     const transactionFees = commissionCycle.currentCycleDue || 0;
     const gst = transactionFees * 0.18;
     const total = transactionFees + gst;
 
-    return { transactionFees, gst, total };
+    // Calculate tier breakdown from orders
+    const tiers = commissionCycle.tierBreakdown || [];
+
+    return { transactionFees, gst, total, tiers };
+  };
+
+  // Generate incremental invoice number
+  const generateInvoiceNumber = () => {
+    const baseNumber = 11145;
+    const date = new Date();
+    const yearMonth = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`;
+    const dayIncrement = date.getDate();
+    const invoiceNum = baseNumber + dayIncrement;
+    return `NK-${yearMonth}-${invoiceNum}`;
+  };
+
+  // Generate detailed HTML invoice for printing
+  const generateInvoiceHTML = () => {
+    const breakdown = getPaymentBreakdown();
+    const invoiceNumber = generateInvoiceNumber();
+    const invoiceDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    
+    // Calculate tier breakdown from delivered orders
+    const basicTierOrders = commissionCycle?.basicTierOrders || 0;
+    const standardTierOrders = commissionCycle?.standardTierOrders || 0;
+    const premiumTierOrders = commissionCycle?.premiumTierOrders || 0;
+    
+    const basicTierFees = basicTierOrders * 3;
+    const standardTierFees = standardTierOrders * 5;
+    const premiumTierFees = premiumTierOrders * 10;
+
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Invoice ${invoiceNumber}</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { font-family: 'Helvetica', 'Arial', sans-serif; padding: 40px; color: #333; }
+          .invoice-container { max-width: 800px; margin: 0 auto; border: 2px solid #10b981; padding: 30px; }
+          .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 3px solid #10b981; padding-bottom: 20px; }
+          .logo { font-size: 32px; font-weight: bold; color: #10b981; }
+          .logo-sub { font-size: 12px; color: #666; margin-top: 5px; }
+          .invoice-title { font-size: 28px; font-weight: bold; color: #333; letter-spacing: 2px; }
+          .invoice-meta { text-align: right; margin-top: 10px; }
+          .invoice-meta div { margin: 5px 0; font-size: 13px; color: #666; }
+          .section { margin: 25px 0; }
+          .section-title { font-size: 11px; font-weight: bold; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+          .bill-to { font-size: 16px; font-weight: bold; color: #333; margin-bottom: 3px; }
+          .bill-shop { font-size: 14px; font-weight: 600; color: #555; margin-bottom: 3px; }
+          .bill-details { font-size: 12px; color: #666; }
+          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+          thead { background: #f3f4f6; }
+          th { padding: 12px; text-align: left; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #10b981; }
+          td { padding: 12px; font-size: 13px; border-bottom: 1px solid #e5e7eb; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .tier-section { background: #f9fafb; padding: 15px; margin: 10px 0; border-left: 4px solid #10b981; }
+          .tier-title { font-weight: bold; font-size: 14px; margin-bottom: 8px; color: #333; }
+          .tier-basic { border-left-color: #10b981; }
+          .tier-standard { border-left-color: #3b82f6; }
+          .tier-premium { border-left-color: #8b5cf6; }
+          .subtotal-row { font-weight: 600; background: #f9fafb; }
+          .total-row { font-weight: bold; font-size: 16px; background: #10b98110; border-top: 2px solid #10b981; }
+          .total-amount { color: #dc2626; font-size: 18px; }
+          .footer { margin-top: 40px; padding-top: 20px; border-top: 2px solid #e5e7eb; }
+          .footer-note { font-size: 11px; color: #666; margin: 5px 0; font-style: italic; }
+          .payment-terms { background: #fef3c7; padding: 15px; margin-top: 20px; border-left: 4px solid #f59e0b; }
+          .payment-terms-title { font-weight: bold; font-size: 13px; margin-bottom: 8px; color: #92400e; }
+          .payment-terms-text { font-size: 12px; color: #78350f; }
+          .summary-box { background: #eff6ff; padding: 15px; margin: 20px 0; border-radius: 8px; }
+          .summary-item { display: flex; justify-content: space-between; margin: 8px 0; font-size: 13px; }
+          .summary-label { color: #1e40af; font-weight: 600; }
+          .summary-value { color: #1e3a8a; font-weight: bold; }
+          @media print {
+            body { padding: 20px; }
+            .invoice-container { border: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="invoice-container">
+          <!-- Header -->
+          <div class="header">
+            <div>
+              <div class="logo">NexKirana</div>
+              <div class="logo-sub">Business Services Platform</div>
+            </div>
+            <div>
+              <div class="invoice-title">TAX INVOICE</div>
+              <div class="invoice-meta">
+                <div><strong>Invoice #:</strong> ${invoiceNumber}</div>
+                <div><strong>Date:</strong> ${invoiceDate}</div>
+                <div><strong>Status:</strong> <span style="color: #dc2626; font-weight: bold;">DUE</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bill To Section -->
+          <div class="section">
+            <div class="section-title">BILL TO:</div>
+            <div class="bill-to">${shopkeeperProfile?.name || 'Shopkeeper Account'}</div>
+            ${shopkeeperProfile?.shop_name ? `<div class="bill-shop">${shopkeeperProfile.shop_name}</div>` : ''}
+            <div class="bill-details">
+              Billing Period: ${commissionCycle?.cycleStartDate ? new Date(commissionCycle.cycleStartDate).toLocaleDateString('en-IN') : 'N/A'} - ${commissionCycle?.cycleEndDate ? new Date(commissionCycle.cycleEndDate).toLocaleDateString('en-IN') : 'N/A'}
+            </div>
+            ${shopkeeperProfile?.phone ? `<div class="bill-details">Phone: ${shopkeeperProfile.phone}</div>` : ''}
+          </div>
+
+          <!-- Business Summary -->
+          <div class="summary-box">
+            <div class="summary-item">
+              <span class="summary-label">Total Orders Completed:</span>
+              <span class="summary-value">${commissionCycle?.currentCycleOrders || 0} orders</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Total Order Value:</span>
+              <span class="summary-value">₹${(businessMetrics?.totalSales || 0).toLocaleString()}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Products Sold:</span>
+              <span class="summary-value">${businessMetrics?.topSellingProducts?.length || 0} unique items</span>
+            </div>
+          </div>
+
+          <!-- Transaction Fee Breakdown by Tier -->
+          <div class="section">
+            <div class="section-title">TRANSACTION FEE BREAKDOWN BY TIER:</div>
+            
+            <div class="tier-section tier-basic">
+              <div class="tier-title">BASIC TIER (Orders up to ₹100)</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th class="text-center">Orders</th>
+                    <th class="text-right">Rate</th>
+                    <th class="text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Transaction Processing Fee</td>
+                    <td class="text-center">${basicTierOrders}</td>
+                    <td class="text-right">₹3 per order</td>
+                    <td class="text-right">₹${basicTierFees.toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="tier-section tier-standard">
+              <div class="tier-title">STANDARD TIER (Orders ₹100-₹300)</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th class="text-center">Orders</th>
+                    <th class="text-right">Rate</th>
+                    <th class="text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Transaction Processing Fee</td>
+                    <td class="text-center">${standardTierOrders}</td>
+                    <td class="text-right">₹5 per order</td>
+                    <td class="text-right">₹${standardTierFees.toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="tier-section tier-premium">
+              <div class="tier-title">PREMIUM TIER (Orders above ₹300)</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th class="text-center">Orders</th>
+                    <th class="text-right">Rate</th>
+                    <th class="text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Transaction Processing Fee</td>
+                    <td class="text-center">${premiumTierOrders}</td>
+                    <td class="text-right">₹10 per order</td>
+                    <td class="text-right">₹${premiumTierFees.toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Total Summary Table -->
+          <table>
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th class="text-center">Quantity</th>
+                <th class="text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="subtotal-row">
+                <td><strong>Subtotal (Transaction Fees)</strong></td>
+                <td class="text-center">${commissionCycle?.currentCycleOrders || 0} orders</td>
+                <td class="text-right"><strong>₹${breakdown.transactionFees.toFixed(2)}</strong></td>
+              </tr>
+              <tr>
+                <td>GST @ 18%</td>
+                <td class="text-center">-</td>
+                <td class="text-right">₹${breakdown.gst.toFixed(2)}</td>
+              </tr>
+              <tr class="total-row">
+                <td colspan="2"><strong>TOTAL AMOUNT DUE</strong></td>
+                <td class="text-right total-amount"><strong>₹${breakdown.total.toFixed(2)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Payment Terms -->
+          <div class="payment-terms">
+            <div class="payment-terms-title">PAYMENT TERMS & CONDITIONS</div>
+            <div class="payment-terms-text">
+              • Payment is due within 5 days from the invoice date<br>
+              • Late payments may result in service suspension<br>
+              • All payments are subject to admin approval<br>
+              • GST (18%) is applicable on all transaction fees as per government regulations
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <div class="footer">
+            <div class="footer-note">This is a computer-generated invoice and does not require a physical signature.</div>
+            <div class="footer-note">For any queries, please contact NexKirana Support.</div>
+            <div class="footer-note" style="margin-top: 15px; text-align: center; font-weight: bold; color: #10b981;">
+              Thank you for your business!
+            </div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+  };
+
+  // Print invoice
+  const handlePrintInvoice = async () => {
+    try {
+      // Refresh data before printing to ensure accuracy
+      await fetchCommissionCycle();
+      await fetchBusinessMetrics();
+      
+      const html = generateInvoiceHTML();
+      await Print.printAsync({ html });
+    } catch (error) {
+      logger.error("Error printing invoice:", error);
+      Alert.alert("Error", "Failed to print invoice. Please try again.");
+    }
+  };
+
+  // Share invoice as PDF
+  const handleShareInvoice = async () => {
+    try {
+      // Refresh data before generating PDF to ensure accuracy
+      await fetchCommissionCycle();
+      await fetchBusinessMetrics();
+      
+      const html = generateInvoiceHTML();
+      const { uri } = await Print.printToFileAsync({ html });
+      
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          dialogTitle: 'Share Invoice',
+          UTI: 'com.adobe.pdf'
+        });
+      } else {
+        Alert.alert("Success", "Invoice saved successfully!");
+      }
+    } catch (error) {
+      logger.error("Error sharing invoice:", error);
+      Alert.alert("Error", "Failed to generate PDF. Please try again.");
+    }
   };
 
   // Handle payment approval and cycle reset
@@ -673,6 +1032,54 @@ export default function Dashboard() {
           </View>
         </View>
 
+        {/* Subscription Status Banner */}
+        {subscription && (
+          <View style={[
+            styles.subscriptionBanner,
+            { 
+              backgroundColor: subscription.status === 'trial' 
+                ? '#eff6ff' 
+                : subscription.status === 'overdue' 
+                ? '#fef3c7' 
+                : '#f0fdf4',
+              borderLeftColor: subscription.status === 'trial'
+                ? '#3b82f6'
+                : subscription.status === 'overdue'
+                ? '#f59e0b'
+                : '#10b981'
+            }
+          ]}>
+            <View style={styles.subscriptionContent}>
+              <Text style={[
+                styles.subscriptionTitle,
+                { 
+                  color: subscription.status === 'trial'
+                    ? '#1e40af'
+                    : subscription.status === 'overdue'
+                    ? '#92400e'
+                    : '#065f46'
+                }
+              ]}>
+                {subscription.status === 'trial' && `Trial Period: ${subscription.trialDaysRemaining} days remaining`}
+                {subscription.status === 'active' && 'Subscription Active'}
+                {subscription.status === 'overdue' && `Payment Overdue: ${subscription.graceDaysRemaining} grace days left`}
+              </Text>
+              <Text style={[
+                styles.subscriptionMessage,
+                { 
+                  color: subscription.status === 'trial'
+                    ? '#1e3a8a'
+                    : subscription.status === 'overdue'
+                    ? '#78350f'
+                    : '#064e3b'
+                }
+              ]}>
+                {subscription.message}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Key Metrics Section */}
         <View style={styles.metricsSection}>
           <Text
@@ -691,8 +1098,7 @@ export default function Dashboard() {
               ]}
             >
               Total Sales: ₹
-              {Number(businessMetrics?.totalSales || 0).toLocaleString()} (all
-              time)
+              {Number(businessMetrics?.totalSales || 0).toLocaleString()} (completed orders only)
             </Text>
             <Text
               style={[
@@ -710,7 +1116,7 @@ export default function Dashboard() {
               ]}
             >
               Pending Orders: {businessMetrics?.totalPending || 0} awaiting
-              delivery
+              delivery (not counted in sales)
             </Text>
             <Text
               style={[
@@ -719,6 +1125,7 @@ export default function Dashboard() {
               ]}
             >
               Cancelled Orders: {businessMetrics?.totalCancelled || 0} cancelled
+              (excluded from sales)
             </Text>
             <Text
               style={[
@@ -812,7 +1219,12 @@ export default function Dashboard() {
                         : "#10b981",
                   },
                 ]}
-                onPress={() => setShowPaymentModal(true)}
+                onPress={async () => {
+                  // Refresh data before showing payment modal
+                  await fetchCommissionCycle();
+                  await fetchBusinessMetrics();
+                  setShowPaymentModal(true);
+                }}
               >
                 <Text style={styles.actionButtonText}>
                   {getPaymentBreakdown().total > 0 ? "Pay Now" : "View"}
@@ -890,67 +1302,128 @@ export default function Dashboard() {
               </View>
             </View>
 
-            <View style={styles.paymentAmount}>
-              <Text
-                style={[
-                  styles.amountLabel,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                Total Amount Due
-              </Text>
-              <Text style={[styles.amountValue, { color: "#dc2626" }]}>
-                ₹{getPaymentBreakdown().total.toFixed(2)}
-              </Text>
+            {/* Professional Invoice Section */}
+            <View style={[styles.invoiceSection, { backgroundColor: isDark ? zinc[700] : '#fff', borderWidth: 1, borderColor: isDark ? zinc[600] : zinc[300] }]}>
+              <View style={styles.invoiceHeader}>
+                <View>
+                  <Text style={[styles.invoiceTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
+                    TAX INVOICE
+                  </Text>
+                  <Text style={[styles.invoiceNumber, { color: isDark ? zinc[400] : zinc[600] }]}>
+                    Invoice #: NK-{new Date().getFullYear()}-{String(new Date().getMonth() + 1).padStart(2, '0')}-{String(new Date().getDate()).padStart(2, '0')}
+                  </Text>
+                  <Text style={[styles.invoiceDate, { color: isDark ? zinc[400] : zinc[600] }]}>
+                    Date: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </Text>
+                </View>
+                <View style={styles.invoiceLogo}>
+                  <Text style={[styles.logoText, { color: '#10b981' }]}>NexKirana</Text>
+                  <Text style={[styles.logoSubtext, { color: isDark ? zinc[400] : zinc[600] }]}>Business Services</Text>
+                </View>
+              </View>
 
-              {/* Detailed Breakdown */}
-              <View style={styles.paymentBreakdown}>
-                <Text style={[styles.breakdownTitle, { color: isDark ? zinc[300] : zinc[700] }]}>
-                  Payment Breakdown:
+              <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
+
+              {/* Bill To Section */}
+              <View style={styles.billToSection}>
+                <Text style={[styles.billToLabel, { color: isDark ? zinc[400] : zinc[600] }]}>BILL TO:</Text>
+                <Text style={[styles.billToName, { color: isDark ? zinc[100] : zinc[900] }]}>
+                  {shopkeeperProfile?.name || 'Shopkeeper Account'}
                 </Text>
+                {shopkeeperProfile?.shop_name && (
+                  <Text style={[styles.billToShop, { color: isDark ? zinc[300] : zinc[700] }]}>
+                    {shopkeeperProfile.shop_name}
+                  </Text>
+                )}
+                <Text style={[styles.billToDetails, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Billing Period: {commissionCycle?.cycleStartDate ? new Date(commissionCycle.cycleStartDate).toLocaleDateString('en-IN') : 'N/A'} - {commissionCycle?.cycleEndDate ? new Date(commissionCycle.cycleEndDate).toLocaleDateString('en-IN') : 'N/A'}
+                </Text>
+              </View>
 
-                {/* Products & Orders Summary */}
-                <View style={styles.orderSummary}>
-                  <Text style={[styles.summaryText, { color: isDark ? zinc[400] : zinc[600] }]}>
-                    📦 Total Products: {businessMetrics?.topSellingProducts?.length || 0}
+              <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
+
+              {/* Invoice Items Table */}
+              <View style={styles.invoiceTable}>
+                <View style={[styles.tableHeader, { backgroundColor: isDark ? zinc[800] : zinc[100] }]}>
+                  <Text style={[styles.tableHeaderText, { color: isDark ? zinc[300] : zinc[700], flex: 2 }]}>Description</Text>
+                  <Text style={[styles.tableHeaderText, { color: isDark ? zinc[300] : zinc[700], flex: 1, textAlign: 'center' }]}>Qty</Text>
+                  <Text style={[styles.tableHeaderText, { color: isDark ? zinc[300] : zinc[700], flex: 1, textAlign: 'right' }]}>Amount</Text>
+                </View>
+
+                <View style={styles.tableRow}>
+                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 2 }]}>
+                    Transaction Processing Fees
                   </Text>
-                  <Text style={[styles.summaryText, { color: isDark ? zinc[400] : zinc[600] }]}>
-                    📋 Total Orders: {businessMetrics?.totalDelivered || 0} delivered
+                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'center' }]}>
+                    {commissionCycle?.currentCycleOrders || 0}
                   </Text>
-                  <Text style={[styles.summaryText, { color: isDark ? zinc[400] : zinc[600] }]}>
-                    💰 Total Order Value: ₹{(businessMetrics?.totalSales || 0).toLocaleString()}
+                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'right' }]}>
+                    ₹{getPaymentBreakdown().transactionFees.toFixed(2)}
                   </Text>
                 </View>
 
-                {/* Fee Breakdown */}
-                <View style={styles.feeBreakdown}>
-                  <View style={styles.feeItem}>
-                    <Text style={[styles.feeLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                      Transaction Fees ({commissionCycle?.currentCycleOrders || 0} orders):
-                    </Text>
-                    <Text style={[styles.feeValue, { color: "#10b981" }]}>
-                      ₹{getPaymentBreakdown().transactionFees}
-                    </Text>
-                  </View>
+                <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
 
-                  <View style={styles.feeItem}>
-                    <Text style={[styles.feeLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                      GST (18%):
-                    </Text>
-                    <Text style={[styles.feeValue, { color: "#f59e0b" }]}>
-                      ₹{getPaymentBreakdown().gst.toFixed(2)}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.feeItem, styles.totalFeeItem]}>
-                    <Text style={[styles.feeLabel, styles.totalFeeLabel, { color: isDark ? zinc[100] : zinc[900] }]}>
-                      Total Amount:
-                    </Text>
-                    <Text style={[styles.feeValue, styles.totalFeeValue, { color: "#dc2626" }]}>
-                      ₹{getPaymentBreakdown().total.toFixed(2)}
-                    </Text>
-                  </View>
+                {/* Subtotal */}
+                <View style={styles.tableRow}>
+                  <Text style={[styles.tableCellBold, { color: isDark ? zinc[200] : zinc[800], flex: 2 }]}>
+                    Subtotal
+                  </Text>
+                  <Text style={[styles.tableCellBold, { color: isDark ? zinc[200] : zinc[800], flex: 1 }]}></Text>
+                  <Text style={[styles.tableCellBold, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'right' }]}>
+                    ₹{getPaymentBreakdown().transactionFees.toFixed(2)}
+                  </Text>
                 </View>
+
+                {/* GST */}
+                <View style={styles.tableRow}>
+                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 2 }]}>
+                    GST @ 18%
+                  </Text>
+                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1 }]}></Text>
+                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'right' }]}>
+                    ₹{getPaymentBreakdown().gst.toFixed(2)}
+                  </Text>
+                </View>
+
+                <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300], height: 2 }]} />
+
+                {/* Total */}
+                <View style={[styles.tableRow, { backgroundColor: isDark ? zinc[800] : zinc[50], paddingVertical: 12 }]}>
+                  <Text style={[styles.tableTotalLabel, { color: isDark ? zinc[100] : zinc[900], flex: 2 }]}>
+                    TOTAL AMOUNT DUE
+                  </Text>
+                  <Text style={[styles.tableTotalLabel, { color: isDark ? zinc[100] : zinc[900], flex: 1 }]}></Text>
+                  <Text style={[styles.tableTotalValue, { color: '#dc2626', flex: 1, textAlign: 'right' }]}>
+                    ₹{getPaymentBreakdown().total.toFixed(2)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Invoice Footer */}
+              <View style={styles.invoiceFooter}>
+                <Text style={[styles.invoiceNote, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Note: Payment is due within 5 days from the invoice date.
+                </Text>
+                <Text style={[styles.invoiceNote, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Thank you for your business!
+                </Text>
+              </View>
+
+              {/* Print and Share Buttons */}
+              <View style={styles.invoiceActions}>
+                <TouchableOpacity
+                  style={[styles.invoiceActionButton, { backgroundColor: "#3b82f6" }]}
+                  onPress={handlePrintInvoice}
+                >
+                  <Text style={styles.invoiceActionButtonText}>Print Invoice</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.invoiceActionButton, { backgroundColor: "#10b981" }]}
+                  onPress={handleShareInvoice}
+                >
+                  <Text style={styles.invoiceActionButtonText}>Share PDF</Text>
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -996,6 +1469,12 @@ export default function Dashboard() {
                       <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Account Holder:</Text>
                       <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.account_holder}</Text>
                     </View>
+                    {paymentInfo.bank_name && (
+                      <View style={styles.bankRow}>
+                        <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Bank Name:</Text>
+                        <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.bank_name}</Text>
+                      </View>
+                    )}
                     <View style={styles.bankRow}>
                       <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Account No:</Text>
                       <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.bank_account}</Text>
@@ -1120,7 +1599,7 @@ export default function Dashboard() {
             onPress={handleUpiPayment}
           >
             <Text style={styles.quickPayButtonText}>
-              💰 Pay Now - ₹{getPaymentBreakdown().total.toFixed(2)}
+              Pay Now - ₹{getPaymentBreakdown().total.toFixed(2)}
             </Text>
           </TouchableOpacity>
         )}
@@ -2125,5 +2604,160 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     lineHeight: 20,
     textAlign: "center",
+  },
+
+  // Invoice Styles
+  invoiceSection: {
+    marginTop: 20,
+    marginBottom: 20,
+    borderRadius: 12,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  invoiceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  invoiceTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  invoiceNumber: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+  invoiceDate: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  invoiceLogo: {
+    alignItems: 'flex-end',
+  },
+  logoText: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  logoSubtext: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  invoiceDivider: {
+    height: 1,
+    marginVertical: 12,
+  },
+  billToSection: {
+    marginBottom: 8,
+  },
+  billToLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  billToName: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  billToShop: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  billToDetails: {
+    fontSize: 12,
+  },
+  invoiceTable: {
+    marginTop: 8,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+  },
+  tableHeaderText: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  tableCell: {
+    fontSize: 13,
+  },
+  tableCellBold: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  tableTotalLabel: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  tableTotalValue: {
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  invoiceFooter: {
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.1)',
+  },
+  invoiceNote: {
+    fontSize: 11,
+    fontStyle: 'italic',
+    marginBottom: 4,
+  },
+  invoiceActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 16,
+    justifyContent: 'center',
+  },
+  invoiceActionButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  invoiceActionButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  subscriptionBanner: {
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 12,
+    borderLeftWidth: 4,
+  },
+  subscriptionContent: {
+    gap: 4,
+  },
+  subscriptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  subscriptionMessage: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });

@@ -1,4 +1,4 @@
-package com.nexkirana.shopkeeper
+package com.nexkirana
 
 import android.app.Application
 import android.content.res.Configuration

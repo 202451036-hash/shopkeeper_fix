@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import PaymentBlocker from "../components/PaymentBlocker";
+import SubscriptionBlocker from "../components/SubscriptionBlocker";
+
 export default function TabLayout() {
   const [loading, setLoading] = useState(true);
   const insets = useSafeAreaInsets();
@@ -27,8 +29,9 @@ export default function TabLayout() {
   const tabBarInactiveTintColor = isDark ? "#aaa" : "#888";
 
   return (
-    <PaymentBlocker>
-      <Tabs
+    <SubscriptionBlocker>
+      <PaymentBlocker>
+        <Tabs
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor,
@@ -79,6 +82,7 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
-    </PaymentBlocker>
+      </PaymentBlocker>
+    </SubscriptionBlocker>
   );
 }
