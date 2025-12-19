@@ -19,7 +19,7 @@ export default {
       supportsTablet: true
     },
     android: {
-      package: "com.nexkirana",
+      package: "com.nexkirana.shopkeeper",
       googleServicesFile: "./google-services.json",
       permissions: [
         "INTERNET",
