@@ -606,7 +606,7 @@ function ProductCustomize() {
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
           <Text style={{ fontSize: 48, marginBottom: 16 }}>
-            {verificationStatus === 'pending' ? '⏳' : '❌'}
+            {verificationStatus === 'pending' ? '...' : 'X'}
           </Text>
           <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text, textAlign: 'center', marginBottom: 12 }}>
             {verificationStatus === 'pending' ? 'Verification Pending' : 'Account Not Verified'}

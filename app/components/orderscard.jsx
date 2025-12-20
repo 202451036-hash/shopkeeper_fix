@@ -24,7 +24,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
     setStatus(order.status);
   }, [order.status]);
 
-  const handleChange = async (newStatus) => {
+  const handleChange = async (newStatus, cancellationReason = null) => {
     if (!order.id) {
       return;
     }
@@ -33,7 +33,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
     setLoading(true);
 
     try {
-      await onStatusChange(order.id, newStatus);
+      await onStatusChange(order.id, newStatus, cancellationReason);
     } finally {
       setLoading(false);
     }
@@ -67,7 +67,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
           text: "Yes, Cancel Order",
           style: "destructive",
           onPress: () => {
-            handleChange('Cancelled');
+            handleChange('Cancelled', reason);
             // Reset form
             setSelectedReason('');
             setCancelReason('');

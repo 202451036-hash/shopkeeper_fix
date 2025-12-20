@@ -1,6 +1,6 @@
 // Centralized Wellness Points Logic for Shopkeeper App
 // Updated: December 2024
-// Points: 20, 15, 10, 5 | Coin Value: ₹0.05
+// Points: 40, 30, 10, 5 | Coin Value: ₹0.05
 
 // Calculate wellness points based on delivery time performance
 export const calculateWellnessPoints = (timeRemaining, _totalDuration = 7 * 60 * 1000) => {

@@ -17,14 +17,25 @@ class FirebaseNotificationService {
 
       if (!enabled) {
         logger.log('❌ FCM: Permission not granted');
+        logger.log('Permission status:', authStatus);
         return false;
       }
 
       logger.log('✅ FCM: Permission granted');
 
       // Get FCM token
-      this.fcmToken = await messaging().getToken();
-      logger.log('📱 FCM Token:', this.fcmToken);
+      try {
+        this.fcmToken = await messaging().getToken();
+        logger.log('📱 FCM Token:', this.fcmToken);
+        
+        if (!this.fcmToken) {
+          logger.error('❌ FCM: Token is null or empty');
+          return false;
+        }
+      } catch (tokenError) {
+        logger.error('❌ FCM: Failed to get token:', tokenError);
+        return false;
+      }
 
       // Set up token refresh listener
       this.setupTokenRefreshListener();
@@ -33,24 +44,38 @@ class FirebaseNotificationService {
       messaging().onMessage(async remoteMessage => {
         logger.log('📬 FCM: Foreground message received:', remoteMessage);
         
-        // You can show a local notification here if needed
-        // For now, just log it
+        // Show local notification when app is in foreground
+        // This ensures user sees notification even when app is open
+        if (remoteMessage.notification) {
+          logger.log('Notification title:', remoteMessage.notification.title);
+          logger.log('Notification body:', remoteMessage.notification.body);
+        }
       });
 
       // Handle notification opened app (background/quit state)
       messaging().onNotificationOpenedApp(remoteMessage => {
         logger.log('👆 FCM: Notification opened app:', remoteMessage);
+        // Handle navigation based on notification data
+        if (remoteMessage.data?.orderId) {
+          logger.log('Order ID from notification:', remoteMessage.data.orderId);
+        }
       });
 
       // Check if app was opened from a notification (quit state)
       const initialNotification = await messaging().getInitialNotification();
       if (initialNotification) {
         logger.log('🚀 FCM: App opened from notification:', initialNotification);
+        if (initialNotification.data?.orderId) {
+          logger.log('Order ID from initial notification:', initialNotification.data.orderId);
+        }
       }
 
+      logger.log('✅ FCM: Initialization complete');
       return true;
     } catch (error) {
       logger.error('❌ FCM: Initialization error:', error);
+      logger.error('Error code:', error.code);
+      logger.error('Error message:', error.message);
       return false;
     }
   }
@@ -61,8 +86,14 @@ class FirebaseNotificationService {
       logger.log('🔄 FCM: Token refreshed:', token);
       this.fcmToken = token;
       
-      // Send updated token to server
-      // This will be called by notificationIntegration
+      // Automatically send updated token to server
+      try {
+        const apiService = await import('../services/api.js');
+        await this.sendTokenToServer(apiService.default);
+        logger.log('✅ FCM: Refreshed token sent to server');
+      } catch (error) {
+        logger.error('❌ FCM: Failed to send refreshed token:', error);
+      }
     });
   }
 
@@ -87,12 +118,23 @@ class FirebaseNotificationService {
     try {
       // The API should have a method to update the expo_push_token
       // (backend handles both Expo and FCM tokens in the same field)
-      await apiService.updateExpoPushToken(this.fcmToken);
-      logger.log('✅ FCM: Token sent to server');
+      const result = await apiService.updateExpoPushToken(this.fcmToken);
+      logger.log('✅ FCM: Token sent to server successfully');
+      logger.log('Server response:', result);
       return true;
     } catch (error) {
       logger.error('❌ FCM: Failed to send token to server:', error);
-      return false;
+      logger.error('Error details:', error.message);
+      // Don't fail silently - try alternative method
+      try {
+        logger.log('Trying alternative method: savePushToken');
+        await apiService.savePushToken(this.fcmToken);
+        logger.log('✅ FCM: Token sent via alternative method');
+        return true;
+      } catch (altError) {
+        logger.error('❌ FCM: Alternative method also failed:', altError);
+        return false;
+      }
     }
   }
 

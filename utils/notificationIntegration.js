@@ -24,26 +24,39 @@ class ShopkeeperNotificationIntegration {
         
         // Get the FCM token
         const token = await firebaseNotifications.getFCMToken();
-        logger.log('🔑 FCM Token:', token);
+        
+        if (!token) {
+          logger.error('❌ Failed to get FCM token');
+          return false;
+        }
+        
+        logger.log('🔑 FCM Token obtained:', token.substring(0, 20) + '...');
         
         // Send FCM token to server
         const tokenSent = await firebaseNotifications.sendTokenToServer(shopkeeperApi);
         if (tokenSent) {
-          logger.log('✅ FCM token sent to backend');
+          logger.log('✅ FCM token sent to backend successfully');
         } else {
-          logger.log('⚠️ Failed to send FCM token to backend');
+          logger.error('❌ Failed to send FCM token to backend');
+          logger.log('⚠️ Notifications may not work until token is saved');
+          // Don't fail initialization - token might be sent later
         }
         
         this.isInitialized = true;
         logger.log('✅ Firebase notification integration complete');
         return true;
       } else {
-        logger.log('⚠️ Shopkeeper Firebase notifications failed to initialize');
-        logger.log('💡 Make sure Firebase is properly configured');
+        logger.error('❌ Shopkeeper Firebase notifications failed to initialize');
+        logger.log('💡 Possible reasons:');
+        logger.log('  - Notification permission denied');
+        logger.log('  - Firebase configuration missing');
+        logger.log('  - google-services.json not found or invalid');
         return false;
       }
     } catch (error) {
       logger.error('❌ Shopkeeper notification integration error:', error);
+      logger.error('Error details:', error.message);
+      logger.error('Stack trace:', error.stack);
       return false;
     }
   }

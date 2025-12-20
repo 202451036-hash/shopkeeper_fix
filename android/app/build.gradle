@@ -87,9 +87,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.nexkirana'
+    namespace 'com.nexkirana.shopkeeper'
     defaultConfig {
-        applicationId 'com.nexkirana'
+        applicationId 'com.nexkirana.shopkeeper'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

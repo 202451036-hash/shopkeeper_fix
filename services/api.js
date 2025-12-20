@@ -154,12 +154,24 @@ class ShopkeeperApiService {
   async updateExpoPushToken(expoPushToken) {
     const shopkeeperId = await SecureStore.getItemAsync('userId');
     if (!shopkeeperId) {
+      console.error('User ID not found in SecureStore');
       throw new Error('User ID not found');
     }
-    return this.request(`/shopkeeper/profile/${shopkeeperId}`, {
-      method: 'PUT',
-      body: { expo_push_token: expoPushToken },
-    });
+    
+    console.log(`Updating push token for shopkeeper ${shopkeeperId}`);
+    console.log(`Token: ${expoPushToken.substring(0, 20)}...`);
+    
+    try {
+      const result = await this.request(`/shopkeeper/profile/${shopkeeperId}`, {
+        method: 'PUT',
+        body: { expo_push_token: expoPushToken },
+      });
+      console.log('Push token update result:', result);
+      return result;
+    } catch (error) {
+      console.error('Failed to update push token via profile endpoint:', error);
+      throw error;
+    }
   }
 
   // Order methods
@@ -253,10 +265,20 @@ class ShopkeeperApiService {
 
   // Push notification
   async savePushToken(token) {
-    return this.request('/shopkeeper/push-token', {
-      method: 'POST',
-      body: { token },
-    });
+    console.log(`Saving push token via /push-token endpoint`);
+    console.log(`Token: ${token.substring(0, 20)}...`);
+    
+    try {
+      const result = await this.request('/shopkeeper/push-token', {
+        method: 'POST',
+        body: { token },
+      });
+      console.log('Push token save result:', result);
+      return result;
+    } catch (error) {
+      console.error('Failed to save push token:', error);
+      throw error;
+    }
   }
 
   // Shop scale management

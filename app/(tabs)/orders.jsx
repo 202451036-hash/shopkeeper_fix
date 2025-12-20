@@ -186,11 +186,11 @@ const MyOrdersScreen = () => {
     socket.on("connect", () => {
       // Join shopkeeper-specific room for real-time order updates
       const roomName = `shop_${shopkeeperId}`;
-      logger.info("🔌 Socket connected! Socket ID:", socket.id);
-      logger.info("🔌 Joining room:", roomName, "with shopkeeperId:", shopkeeperId, "type:", typeof shopkeeperId);
+      logger.info("Socket connected! Socket ID:", socket.id);
+      logger.info("Joining room:", roomName, "with shopkeeperId:", shopkeeperId, "type:", typeof shopkeeperId);
       socket.emit("joinShop", shopkeeperId);
       setSocketConnected(true);
-      logger.info("✅ Socket connected and joined shop room:", roomName);
+      logger.info("Socket connected and joined shop room:", roomName);
     });
 
     socket.on("disconnect", (reason) => {
@@ -205,9 +205,9 @@ const MyOrdersScreen = () => {
     });
 
     socket.on("newOrder", (order) => {
-      logger.info("📦 Socket: NEW ORDER received via socket!");
-      logger.info("📦 Socket: Order data:", JSON.stringify(order).substring(0, 200));
-      logger.info("📦 Socket: Order ID:", order.orderId || order.id);
+      logger.info("Socket: NEW ORDER received via socket!");
+      logger.info("Socket: Order data:", JSON.stringify(order).substring(0, 200));
+      logger.info("Socket: Order ID:", order.orderId || order.id);
       
       const normalizedOrder = {
         ...order,
@@ -225,65 +225,71 @@ const MyOrdersScreen = () => {
       };
       
       setOrders((prev) => {
-        logger.info("📦 Socket: Current orders count:", prev.length);
+        logger.info("Socket: Current orders count:", prev.length);
         // Avoid duplicates
         const exists = prev.some(o => Number(o.id) === Number(normalizedOrder.id));
         if (exists) {
-          logger.warn("📦 Socket: Order already exists, skipping");
+          logger.warn("Socket: Order already exists, skipping");
           return prev;
         }
         const newOrders = sortOrders([normalizedOrder, ...prev]);
-        logger.info("📦 Socket: Added new order, total count:", newOrders.length);
+        logger.info("Socket: Added new order, total count:", newOrders.length);
         return newOrders;
       });
       
       // Show alert for new order
-      Alert.alert("📦 New Order!", `Order #${normalizedOrder.id} received`);
+      Alert.alert("New Order!", `Order #${normalizedOrder.id} received`);
     });
 
-    socket.on("orderStatusUpdate", ({ orderId, status }) => {
-      logger.info("📡 Socket: Order status update received - orderId:", orderId, "status:", status);
+    socket.on("orderStatusUpdate", ({ orderId, status, cancelled_by, cancellation_reason }) => {
+      logger.info("Socket: Order status update received - orderId:", orderId, "status:", status);
       
       // Find the order being updated
       const existingOrder = orders.find(o => Number(o.id) === Number(orderId));
       if (existingOrder) {
-        logger.info("📡 Socket: Found order to update:", existingOrder.id, "current status:", existingOrder.status);
+        logger.info("Socket: Found order to update:", existingOrder.id, "current status:", existingOrder.status);
       } else {
-        logger.warn("📡 Socket: Order not found in local state:", orderId);
+        logger.warn("Socket: Order not found in local state:", orderId);
       }
       
       setOrders((prev) => {
         const updated = prev.map((o) =>
-          Number(o.id) === Number(orderId) ? { ...o, status } : o
+          Number(o.id) === Number(orderId) ? { 
+            ...o, 
+            status,
+            cancelled_by: cancelled_by || o.cancelled_by,
+            cancellation_reason: cancellation_reason || o.cancellation_reason
+          } : o
         );
-        logger.info("📡 Socket: Orders updated, new count:", updated.length);
+        logger.info("Socket: Orders updated, new count:", updated.length);
         return sortOrders(updated);
       });
       
       // Show notification for cancelled orders
       if (status === 'Cancelled') {
-        logger.info("📡 Socket: Showing cancellation alert for order", orderId);
-        Alert.alert("❌ Order Cancelled", `Order #${orderId} has been cancelled by the customer.`);
+        logger.info("Socket: Showing cancellation alert for order", orderId);
+        const reasonText = cancellation_reason ? `\nReason: ${cancellation_reason}` : '';
+        Alert.alert("Order Cancelled", `Order #${orderId} has been cancelled by the customer.${reasonText}`);
       }
     });
 
     socket.on("connect_error", (err) => {
-      logger.error("❌ Socket connection error:", err.message);
+      logger.error("Socket connection error:", err.message);
       setSocketConnected(false);
     });
 
     // Test listener to verify socket is working
     socket.on("test", (data) => {
-      logger.info("🧪 Socket: Test event received:", data);
+      logger.info("Socket: Test event received:", data);
     });
 
     // Log all socket events for debugging
     socket.onAny((eventName, ...args) => {
-      logger.info(`🔔 Socket event received: ${eventName}`, args.length > 0 ? JSON.stringify(args[0]).substring(0, 100) : '');
+      logger.info(`Socket event received: ${eventName}`, args.length > 0 ? JSON.stringify(args[0]).substring(0, 100) : '');
     });
 
     return () => {
-      logger.info("🔌 Socket: Cleaning up and disconnecting");
+      logger.info("Socket: Cleaning up and disconnecting");
       socket.disconnect();
       socketRef.current = null;
     };
@@ -332,7 +338,7 @@ const MyOrdersScreen = () => {
       <SafeAreaView style={styles.container}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
           <Text style={{ fontSize: 48, marginBottom: 16 }}>
-            {verificationStatus === 'pending' ? '⏳' : '❌'}
+            {verificationStatus === 'pending' ? '...' : 'X'}
           </Text>
           <Text style={[styles.title, { textAlign: 'center', marginBottom: 12 }]}>
             {verificationStatus === 'pending' ? 'Verification Pending' : 'Account Not Verified'}
@@ -408,7 +414,7 @@ const MyOrdersScreen = () => {
   };
 
   // Handler for status change from OrderCard - Only allow Cancelled
-  const handleStatusChange = async (orderId, newStatus) => {
+  const handleStatusChange = async (orderId, newStatus, cancellationReason = null) => {
     // Only allow Cancelled status changes (Delivered only through stop code)
     if (newStatus !== 'Cancelled') {
       Alert.alert("Error", "Only 'Cancelled' status change is allowed. Use pickup code to mark as completed.");
@@ -424,7 +430,7 @@ const MyOrdersScreen = () => {
     
     setOrders((prev) => {
       const updated = prev.map((o) =>
-        Number(o.id) === numericId ? { ...o, status: newStatus } : o
+        Number(o.id) === numericId ? { ...o, status: newStatus, cancelled_by: 'shopkeeper', cancellation_reason: cancellationReason } : o
       );
       return sortOrders(updated);
     });
@@ -439,7 +445,7 @@ const MyOrdersScreen = () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, cancellation_reason: cancellationReason }),
       });
       const data = await res.json();
       if (!data.success) {
