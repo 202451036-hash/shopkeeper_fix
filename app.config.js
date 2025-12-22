@@ -15,9 +15,6 @@ export default {
     },
     platforms: ["ios", "android"],
     assetBundlePatterns: ["**/*"],
-    ios: {
-      supportsTablet: true
-    },
     android: {
       package: "com.nexkirana.shopkeeper",
       googleServicesFile: "./google-services.json",
@@ -29,6 +26,10 @@ export default {
         foregroundImage: "./assets/images/icon.png",
         backgroundColor: "#ffffff"
       }
+    },
+    ios: {
+      supportsTablet: true,
+      googleServicesFile: "./GoogleService-Info.plist"
     },
     plugins: [
       "expo-router",
@@ -42,10 +43,18 @@ export default {
         }
       ],
       "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
       [
-        "@react-native-firebase/messaging",
+        "expo-build-properties",
         {
-          "notification_icon": "./assets/images/icon.png"
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 34,
+            "minSdkVersion": 24
+          },
+          "ios": {
+            "deploymentTarget": "15.1"
+          }
         }
       ]
     ],
@@ -56,7 +65,7 @@ export default {
       API_TIMEOUT: process.env.API_TIMEOUT ? parseInt(process.env.API_TIMEOUT) : undefined,
       MAX_RETRY_ATTEMPTS: process.env.MAX_RETRY_ATTEMPTS ? parseInt(process.env.MAX_RETRY_ATTEMPTS) : undefined,
       eas: {
-        projectId: "56c16e63-83be-4578-b540-190e0a9e13dd"
+        projectId: "d1cd084d-06e4-4f2e-81fa-a57bc0b10cfb"
       }
     }
   }
