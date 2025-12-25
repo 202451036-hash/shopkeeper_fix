@@ -1,4 +1,5 @@
 import messaging from '@react-native-firebase/messaging';
+import notifee, { AndroidImportance } from '@notifee/react-native';
 import logger from '../utils/logger';
 
 class FirebaseNotificationService {
@@ -23,6 +24,9 @@ class FirebaseNotificationService {
 
       logger.log('✅ FCM: Permission granted');
 
+      // Create notification channel
+      await this.createNotificationChannel();
+
       // Get FCM token
       try {
         this.fcmToken = await messaging().getToken();
@@ -40,16 +44,10 @@ class FirebaseNotificationService {
       // Set up token refresh listener
       this.setupTokenRefreshListener();
 
-      // Set up foreground message handler
+      // Set up foreground message handler - DISPLAY NOTIFICATION
       messaging().onMessage(async remoteMessage => {
         logger.log('📬 FCM: Foreground message received:', remoteMessage);
-        
-        // Show local notification when app is in foreground
-        // This ensures user sees notification even when app is open
-        if (remoteMessage.notification) {
-          logger.log('Notification title:', remoteMessage.notification.title);
-          logger.log('Notification body:', remoteMessage.notification.body);
-        }
+        await this.displayNotification(remoteMessage);
       });
 
       // Handle notification opened app (background/quit state)
@@ -77,6 +75,46 @@ class FirebaseNotificationService {
       logger.error('Error code:', error.code);
       logger.error('Error message:', error.message);
       return false;
+    }
+  }
+
+  async createNotificationChannel() {
+    try {
+      await notifee.createChannel({
+        id: 'order_notifications',
+        name: 'Order Notifications',
+        importance: AndroidImportance.HIGH,
+        sound: 'default',
+        vibration: true,
+      });
+      logger.log('✅ Notification channel created');
+    } catch (error) {
+      logger.error('Error creating notification channel:', error);
+    }
+  }
+
+  async displayNotification(remoteMessage) {
+    try {
+      const { notification, data } = remoteMessage;
+      
+      await notifee.displayNotification({
+        title: notification?.title || 'New Order',
+        body: notification?.body || '',
+        data: data || {},
+        android: {
+          channelId: 'order_notifications',
+          importance: AndroidImportance.HIGH,
+          pressAction: {
+            id: 'default',
+          },
+          sound: 'default',
+          vibrationPattern: [300, 500],
+        },
+      });
+      
+      logger.log('✅ Notification displayed');
+    } catch (error) {
+      logger.error('Error displaying notification:', error);
     }
   }
 

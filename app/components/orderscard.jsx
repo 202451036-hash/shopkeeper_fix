@@ -138,9 +138,21 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
           📍 {order.customer?.address || order.delivery_address || 'Address N/A'}
         </Text>
 
-        <Text style={styles.total}>
-          Total: <Text style={styles.totalAmount}>₹{order.total_amount || order.total}</Text>
-        </Text>
+        <View style={{ marginBottom: 8 }}>
+          <Text style={styles.total}>
+            Total: <Text style={styles.totalAmount}>₹{order.total_amount || order.total}</Text>
+          </Text>
+          {order.credits_used > 0 && (
+            <Text style={{ 
+              fontSize: 12, 
+              color: isDark ? '#10b981' : '#059669',
+              fontWeight: '600',
+              marginTop: 2
+            }}>
+              💰 Customer used {order.credits_used} credits (₹{(order.credits_used * 0.05).toFixed(2)} discount)
+            </Text>
+          )}
+        </View>
 
         <View style={styles.productsContainer}>
           {Array.isArray(order.items) &&

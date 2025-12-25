@@ -7,9 +7,9 @@ export const calculateWellnessPoints = (timeRemaining, _totalDuration = 7 * 60 *
   const minutesRemaining = Math.floor(timeRemaining / (60 * 1000));
   
   if (minutesRemaining >= 5) {
-    return { points: 20, tier: "Super Fast", description: "5+ min left" };
+    return { points: 40, tier: "Super Fast", description: "5+ min left" };
   } else if (minutesRemaining >= 2) {
-    return { points: 15, tier: "Good Pace", description: "2+ min left" };
+    return { points: 30, tier: "Good Pace", description: "2+ min left" };
   } else if (minutesRemaining >= 0) {
     return { points: 10, tier: "On Time", description: "0-2 min left" };
   } else {
