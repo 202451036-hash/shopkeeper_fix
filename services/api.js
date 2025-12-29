@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import logger from '../utils/logger';
 
 // Environment-based API URL configuration
 // Requirements: 5.1, 5.2, 5.3, 5.4
@@ -84,7 +85,7 @@ class ShopkeeperApiService {
       const data = await response.json();
 
       if (!response.ok) {
-        console.log(`DEBUG: API Error ${response.status} on ${url}`);
+        logger.debug(`API Error ${response.status} on ${url}`);
         // Handle specific error codes
         if (response.status === 401 || response.status === 403) {
           await this.setToken(null);
@@ -154,22 +155,22 @@ class ShopkeeperApiService {
   async updateExpoPushToken(expoPushToken) {
     const shopkeeperId = await SecureStore.getItemAsync('userId');
     if (!shopkeeperId) {
-      console.error('User ID not found in SecureStore');
+      logger.error('User ID not found in SecureStore');
       throw new Error('User ID not found');
     }
     
-    console.log(`Updating push token for shopkeeper ${shopkeeperId}`);
-    console.log(`Token: ${expoPushToken.substring(0, 20)}...`);
+    logger.log(`Updating push token for shopkeeper ${shopkeeperId}`);
+    logger.debug(`Token: ${expoPushToken.substring(0, 20)}...`);
     
     try {
       const result = await this.request(`/shopkeeper/profile/${shopkeeperId}`, {
         method: 'PUT',
         body: { expo_push_token: expoPushToken },
       });
-      console.log('Push token update result:', result);
+      logger.log('Push token update result:', result);
       return result;
     } catch (error) {
-      console.error('Failed to update push token via profile endpoint:', error);
+      logger.error('Failed to update push token via profile endpoint:', error);
       throw error;
     }
   }
@@ -265,18 +266,18 @@ class ShopkeeperApiService {
 
   // Push notification
   async savePushToken(token) {
-    console.log(`Saving push token via /push-token endpoint`);
-    console.log(`Token: ${token.substring(0, 20)}...`);
+    logger.log(`Saving push token via /push-token endpoint`);
+    logger.debug(`Token: ${token.substring(0, 20)}...`);
     
     try {
       const result = await this.request('/shopkeeper/push-token', {
         method: 'POST',
         body: { token },
       });
-      console.log('Push token save result:', result);
+      logger.log('Push token save result:', result);
       return result;
     } catch (error) {
-      console.error('Failed to save push token:', error);
+      logger.error('Failed to save push token:', error);
       throw error;
     }
   }

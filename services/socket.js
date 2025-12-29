@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { io } from 'socket.io-client';
+import logger from '../utils/logger';
 
 const SOCKET_URL = Constants.expoConfig?.extra?.BACKEND_URL 
   || process.env.EXPO_PUBLIC_BACKEND_URL 
@@ -47,7 +48,7 @@ class ShopkeeperSocketService {
       });
 
       this.socket.on('connect', () => {
-        console.log('Shopkeeper socket connected:', this.socket.id);
+        logger.log('Shopkeeper socket connected:', this.socket.id);
         this.isConnected = true;
         if (this.shopkeeperId) {
           this.socket.emit('joinShop', this.shopkeeperId);
@@ -69,17 +70,17 @@ class ShopkeeperSocketService {
 
       // Order events
       this.socket.on('newOrder', (data) => {
-        console.log('Socket: newOrder received', data);
+        logger.log('Socket: newOrder received', data);
         this.emit('newOrderReceived', data);
       });
 
       this.socket.on('orderStatusUpdate', (data) => {
-        console.log('Socket: orderStatusUpdate received', data);
+        logger.log('Socket: orderStatusUpdate received', data);
         this.emit('orderStatusUpdated', data);
       });
 
     } catch (err) {
-      console.log('Shopkeeper socket error:', err.message);
+      logger.error('Shopkeeper socket error:', err.message);
     }
   }
 
@@ -119,7 +120,7 @@ class ShopkeeperSocketService {
         try {
           cb(data);
         } catch (err) {
-          console.log('Socket callback error:', err.message);
+          logger.error('Socket callback error:', err.message);
         }
       });
     }
