@@ -4,6 +4,7 @@ import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -131,6 +132,9 @@ export default function Dashboard() {
     ifsc_code: "",
     account_holder: "NexKirana Admin",
   });
+
+  // Expandable card states
+  const [expandedCard, setExpandedCard] = useState(null);
 
   // Calculate payment due per order (shopkeeper pays to admin)
   const calculateOrderPayment = (orderAmount) => {
@@ -1080,84 +1084,241 @@ export default function Dashboard() {
           </View>
         )}
 
-        {/* Key Metrics Section */}
+        {/* Key Metrics Section - Card Based */}
         <View style={styles.metricsSection}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { color: isDark ? zinc[100] : zinc[900] },
-            ]}
-          >
-            Key Performance Metrics
-          </Text>
-          <View style={styles.metricsTextContainer}>
-            <Text
+          <View style={styles.metricsGrid}>
+            {/* Total Sales Card */}
+            <TouchableOpacity
               style={[
-                styles.metricText,
-                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
+                styles.metricCard,
+                {
+                  backgroundColor: isDark ? zinc[800] : "#fff",
+                  borderColor: isDark ? zinc[700] : zinc[200],
+                  minHeight: expandedCard === "sales" ? 180 : 130,
+                },
               ]}
+              onPress={() => setExpandedCard(expandedCard === "sales" ? null : "sales")}
+              activeOpacity={0.7}
             >
-              Total Sales: ₹
-              {Number(businessMetrics?.totalSales || 0).toLocaleString()} (completed orders only)
-            </Text>
-            <Text
-              style={[
-                styles.metricText,
-                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
-              ]}
-            >
-              Orders Delivered: {businessMetrics?.totalDelivered || 0} completed
-              successfully
-            </Text>
-            <Text
-              style={[
-                styles.metricText,
-                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
-              ]}
-            >
-              Pending Orders: {businessMetrics?.totalPending || 0} awaiting
-              delivery (not counted in sales)
-            </Text>
-            <Text
-              style={[
-                styles.metricText,
-                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
-              ]}
-            >
-              Cancelled Orders: {businessMetrics?.totalCancelled || 0} cancelled
-              (excluded from sales)
-            </Text>
-            <Text
-              style={[
-                styles.metricText,
-                { fontWeight: "bold", color: isDark ? zinc[300] : zinc[700] },
-              ]}
-            >
-              Top Selling Products:
-            </Text>
-            {businessMetrics?.topSellingProducts &&
-              businessMetrics.topSellingProducts.length > 0 ? (
-              businessMetrics.topSellingProducts.map((product, index) => (
-                <Text
-                  key={index}
-                  style={[
-                    styles.topProductText,
-                    { fontWeight: "bold", color: isDark ? zinc[400] : zinc[600] },
-                  ]}
-                >
-                  {index + 1}. {product.name} ({product.sold} units sold)
+              <Text
+                style={[
+                  styles.metricValue,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
+                ₹{businessMetrics ? (businessMetrics.totalSales || 0).toLocaleString() : "0"}
+              </Text>
+              <Text
+                style={[
+                  styles.metricLabel,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
+                TOTAL SALES
+              </Text>
+              {expandedCard === "sales" && (
+                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Delivered</Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>{businessMetrics?.totalDelivered || 0}</Text>
+                  </View>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Pending</Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>{businessMetrics?.totalPending || 0}</Text>
+                  </View>
+                </View>
+              )}
+              <View style={styles.cardFooter}>
+                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
+                  {expandedCard === "sales" ? "▼" : "▲"}
                 </Text>
-              ))
-            ) : (
+              </View>
+            </TouchableOpacity>
+
+            {/* Orders Delivered Card */}
+            <TouchableOpacity
+              style={[
+                styles.metricCard,
+                {
+                  backgroundColor: isDark ? zinc[800] : "#fff",
+                  borderColor: isDark ? zinc[700] : zinc[200],
+                  minHeight: expandedCard === "delivered" ? 180 : 130,
+                },
+              ]}
+              onPress={() => setExpandedCard(expandedCard === "delivered" ? null : "delivered")}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.metricValue,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
+                {businessMetrics ? (businessMetrics.totalDelivered || 0) : 0}
+              </Text>
+              <Text
+                style={[
+                  styles.metricLabel,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
+                ORDERS DELIVERED
+              </Text>
+              {expandedCard === "delivered" && (
+                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Total Sales</Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>₹{businessMetrics?.totalSales || 0}</Text>
+                  </View>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Cancelled</Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>{businessMetrics?.totalCancelled || 0}</Text>
+                  </View>
+                </View>
+              )}
+              <View style={styles.cardFooter}>
+                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
+                  {expandedCard === "delivered" ? "▼" : "▲"}
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* Top Selling Product Card */}
+            <TouchableOpacity
+              style={[
+                styles.metricCard,
+                {
+                  backgroundColor: isDark ? zinc[800] : "#fff",
+                  borderColor: isDark ? zinc[700] : zinc[200],
+                  minHeight: expandedCard === "product" ? 200 : 130,
+                },
+              ]}
+              onPress={() => setExpandedCard(expandedCard === "product" ? null : "product")}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.metricLabel,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
+                TOP SELLING
+              </Text>
+              <Text
+                style={[
+                  styles.metricText,
+                  { color: isDark ? zinc[100] : zinc[900], marginTop: 6 },
+                ]}
+                numberOfLines={2}
+              >
+                {businessMetrics?.topSellingProducts?.length > 0
+                  ? businessMetrics.topSellingProducts[0].name
+                  : "No products"}
+              </Text>
+              <Text
+                style={[
+                  styles.metricValue,
+                  { color: isDark ? zinc[100] : zinc[900], marginTop: 4 },
+                ]}
+              >
+                {businessMetrics?.topSellingProducts?.length > 0
+                  ? businessMetrics.topSellingProducts[0].sold
+                  : 0}
+              </Text>
               <Text
                 style={[
                   styles.topProductText,
-                  { fontWeight: "bold", color: isDark ? zinc[400] : zinc[600] },
+                  { color: isDark ? zinc[500] : zinc[500], marginTop: 2 },
                 ]}
               >
-                No product data available
+                units sold
               </Text>
-            )}
+              {expandedCard === "product" && businessMetrics?.topSellingProducts?.length > 1 && (
+                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                      2nd Top
+                    </Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]} numberOfLines={1}>
+                      {businessMetrics.topSellingProducts[1].name}
+                    </Text>
+                  </View>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                      Units
+                    </Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>
+                      {businessMetrics.topSellingProducts[1].sold}
+                    </Text>
+                  </View>
+                </View>
+              )}
+              <View style={styles.cardFooter}>
+                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
+                  {expandedCard === "product" ? "▼" : "▲"}
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* Cancelled Orders Card */}
+            <TouchableOpacity
+              style={[
+                styles.metricCard,
+                {
+                  backgroundColor: isDark ? zinc[800] : "#fff",
+                  borderColor: isDark ? zinc[700] : zinc[200],
+                  minHeight: expandedCard === "cancelled" ? 200 : 130,
+                },
+              ]}
+              onPress={() => setExpandedCard(expandedCard === "cancelled" ? null : "cancelled")}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.metricValue,
+                  { color: isDark ? zinc[100] : zinc[900] },
+                ]}
+              >
+                {businessMetrics ? (businessMetrics.totalCancelled || 0) : 0}
+              </Text>
+              <Text
+                style={[
+                  styles.metricLabel,
+                  { color: isDark ? zinc[400] : zinc[600] },
+                ]}
+              >
+                CANCELLED ORDERS
+              </Text>
+              {expandedCard === "cancelled" && (
+                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
+                  <View style={styles.expandedRow}>
+                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Success Rate</Text>
+                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>
+                      {businessMetrics?.totalDelivered > 0
+                        ? Math.round(
+                          (businessMetrics.totalDelivered /
+                            (businessMetrics.totalDelivered +
+                              businessMetrics.totalPending +
+                              (businessMetrics.totalCancelled || 0))) *
+                          100
+                        )
+                        : 0}%
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.viewAllButton, { backgroundColor: isDark ? zinc[700] : zinc[200], marginTop: 8 }]}
+                    onPress={() => router.push("/(tabs)/orders?status=Cancelled")}
+                  >
+                    <Text style={[styles.viewAllText, { color: isDark ? zinc[100] : zinc[900] }]}>View Cancelled</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              <View style={styles.cardFooter}>
+                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
+                  {expandedCard === "cancelled" ? "▼" : "▲"}
+                </Text>
+              </View>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -1911,26 +2072,93 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   metricsSection: {
-    marginBottom: 8,
+    marginBottom: 16,
   },
-  metricsTextContainer: {
-    paddingHorizontal: 4,
+  metricsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginBottom: 16,
+  },
+  metricCard: {
+    width: "48%",
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    minHeight: 130,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+    position: "relative",
+    justifyContent: "flex-start",
+  },
+  cardFooter: {
+    marginTop: "auto",
+    paddingTop: 12,
+    alignItems: "flex-end",
+  },
+  expandedSection: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  expandedRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
+    marginBottom: 6,
+  },
+  expandedLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  expandedValue: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  metricValue: {
+    fontSize: 28,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
+  metricLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
   },
   metricText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "500",
-    marginBottom: 6,
-    lineHeight: 20,
-    textAlign: "center",
+    marginBottom: 2,
+    lineHeight: 18,
+    textAlign: "left",
   },
   topProductText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "400",
-    marginBottom: 4,
+    marginBottom: 0,
     marginLeft: 0,
+    lineHeight: 16,
+    textAlign: "left",
+  },
+  expandedInfo: {
+    fontSize: 12,
+    fontWeight: "500",
     lineHeight: 18,
-    textAlign: "center",
+  },
+  viewAllButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+  },
+  viewAllText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "600",
   },
   financialSection: {
     marginBottom: 8,

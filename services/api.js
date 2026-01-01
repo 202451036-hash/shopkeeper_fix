@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import logger from '../utils/logger';
 
 // Environment-based API URL configuration
@@ -153,9 +154,9 @@ class ShopkeeperApiService {
   }
 
   async updateExpoPushToken(expoPushToken) {
-    const shopkeeperId = await SecureStore.getItemAsync('userId');
+    const shopkeeperId = await AsyncStorage.getItem('userId');
     if (!shopkeeperId) {
-      logger.error('User ID not found in SecureStore');
+      logger.error('User ID not found in AsyncStorage');
       throw new Error('User ID not found');
     }
     

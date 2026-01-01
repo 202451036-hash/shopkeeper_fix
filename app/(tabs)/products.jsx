@@ -20,9 +20,21 @@ import {
   View,
   useColorScheme,
 } from "react-native";
+import { Picker } from '@react-native-picker/picker';
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
+
+// Product categories as per backend
+const PRODUCT_CATEGORIES = [
+  'Produce',
+  'Beverages',
+  'Snacks',
+  'Spices',
+  'Dairy',
+  'Daily Needs',
+  'Groceries'
+];
 
 function ProductCustomize() {
   // this screen shows only the shopkeeper's own products
@@ -738,7 +750,22 @@ function ProductCustomize() {
                 {!isGlobal && editing[item.id] && myProductsMap[item.id] ? (
                   <View style={{ marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: isDark ? '#111827' : '#fbfbff' }}>
                     <TextInput placeholder="Name" placeholderTextColor={colors.placeholder} defaultValue={String(myProductsMap[item.id].name || item.name)} onChangeText={(t) => setMyProducts((prev) => prev.map((p) => p.id === item.id ? { ...p, name: t } : p))} style={{ padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8, marginBottom: 8, color: colors.text }} />
-                    <TextInput placeholder="Category" placeholderTextColor={colors.placeholder} defaultValue={String(myProductsMap[item.id].category || item.category)} onChangeText={(t) => setMyProducts((prev) => prev.map((p) => p.id === item.id ? { ...p, category: t } : p))} style={{ padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8, marginBottom: 8, color: colors.text }} />
+                    
+                    {/* Category Dropdown for Edit */}
+                    <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, marginBottom: 8, backgroundColor: colors.card }}>
+                      <Picker
+                        selectedValue={myProductsMap[item.id].category || item.category || ''}
+                        onValueChange={(itemValue) => setMyProducts((prev) => prev.map((p) => p.id === item.id ? { ...p, category: itemValue } : p))}
+                        style={{ color: colors.text }}
+                        dropdownIconColor={colors.text}
+                      >
+                        <Picker.Item label="Select Category" value="" />
+                        {PRODUCT_CATEGORIES.map((cat) => (
+                          <Picker.Item key={cat} label={cat} value={cat} />
+                        ))}
+                      </Picker>
+                    </View>
+
                     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                       <TouchableOpacity onPress={() => pickImageForEdit(item.id)} style={{ padding: 8, backgroundColor: colors.card, borderRadius: 8 }}>
                         <Text style={{ color: colors.text, fontWeight: '700' }}>Pick image</Text>
@@ -808,7 +835,22 @@ function ProductCustomize() {
             <View style={{ width: '100%', maxWidth: 700, backgroundColor: colors.card, borderRadius: 12, padding: 16 }}>
               <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginBottom: 8 }}>Add Product</Text>
               <TextInput placeholder="Name" value={newProduct.name} onChangeText={(t) => setNewProduct((p) => ({ ...p, name: t }))} placeholderTextColor={colors.placeholder} style={{ padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 6, color: colors.text }} />
-              <TextInput placeholder="Category" value={newProduct.category} onChangeText={(t) => setNewProduct((p) => ({ ...p, category: t }))} placeholderTextColor={colors.placeholder} style={{ padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 10, color: colors.text }} />
+              
+              {/* Category Dropdown */}
+              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 10, backgroundColor: colors.card }}>
+                <Picker
+                  selectedValue={newProduct.category}
+                  onValueChange={(itemValue) => setNewProduct((p) => ({ ...p, category: itemValue }))}
+                  style={{ color: colors.text }}
+                  dropdownIconColor={colors.text}
+                >
+                  <Picker.Item label="Select Category" value="" />
+                  {PRODUCT_CATEGORIES.map((cat) => (
+                    <Picker.Item key={cat} label={cat} value={cat} />
+                  ))}
+                </Picker>
+              </View>
+
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                 <TextInput placeholder="Price" keyboardType="numeric" value={newProduct.price} onChangeText={(t) => setNewProduct((p) => ({ ...p, price: t }))} placeholderTextColor={colors.placeholder} style={{ flex: 1, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text }} />
                 <TextInput placeholder="Stock" keyboardType="numeric" value={newProduct.stock} onChangeText={(t) => setNewProduct((p) => ({ ...p, stock: t }))} placeholderTextColor={colors.placeholder} style={{ flex: 1, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text }} />
