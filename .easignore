@@ -1,0 +1,39 @@
+# EAS Build Ignore
+node_modules/
+.expo/
+.git/
+*.log
+.env.local
+.env.*.local
+
+# Android build artifacts
+android/app/build/
+android/build/
+android/.gradle/
+android/app/.cxx/
+android/app/src/main/assets/
+android/app/src/main/res/drawable-*/
+*.apk
+*.aab
+
+# iOS build artifacts (if applicable)
+ios/build/
+ios/Pods/
+*.xcworkspace
+*.xcodeproj/xcuserdata/
+
+# Large asset files (if not needed for build)
+assets/videos/
+assets/fonts/*.ttf
+assets/fonts/*.otf
+
+# Test files
+__tests__/
+*.test.js
+*.spec.js
+coverage/
+
+# Documentation
+docs/
+*.md
+!README.md
