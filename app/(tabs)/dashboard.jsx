@@ -416,6 +416,7 @@ export default function Dashboard() {
           cycleStartDate: new Date(),
           cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
           paymentStatus: "paid",
+          isTrialPeriod: false,
         });
         return;
       }
@@ -437,6 +438,7 @@ export default function Dashboard() {
             cycleStartDate: new Date(),
             cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
             paymentStatus: "paid",
+            isTrialPeriod: false,
           });
           resolve();
         }, 8000);
@@ -455,12 +457,16 @@ export default function Dashboard() {
                     (o) => o.status === "Delivered" || o.status === "Completed"
                   );
 
+                  // Check if shopkeeper is in trial period (from subscription state)
+                  // If in trial, fees are ZERO
+                  const isInTrial = subscription?.status === 'trial';
+
                   // Calculate payment for current cycle with tier breakdown
                   let basicTierOrders = 0;
                   let standardTierOrders = 0;
                   let premiumTierOrders = 0;
 
-                  const paymentDue = cycleOrders.reduce((sum, order) => {
+                  const paymentDue = isInTrial ? 0 : cycleOrders.reduce((sum, order) => {
                     const orderAmount = Number(order.total_amount) || 0;
                     const fee = calculateOrderPayment(orderAmount);
                     
@@ -476,6 +482,20 @@ export default function Dashboard() {
                     return sum + fee;
                   }, 0);
 
+                  // Still count tiers even during trial (for display purposes)
+                  if (isInTrial) {
+                    cycleOrders.forEach((order) => {
+                      const orderAmount = Number(order.total_amount) || 0;
+                      if (orderAmount <= 100) {
+                        basicTierOrders++;
+                      } else if (orderAmount <= 300) {
+                        standardTierOrders++;
+                      } else {
+                        premiumTierOrders++;
+                      }
+                    });
+                  }
+
                   setCommissionCycle({
                     currentCycleDue: paymentDue,
                     currentCycleOrders: cycleOrders.length,
@@ -487,6 +507,7 @@ export default function Dashboard() {
                       Date.now() + 5 * 24 * 60 * 60 * 1000
                     ),
                     paymentStatus: paymentDue > 0 ? "due" : "paid",
+                    isTrialPeriod: isInTrial,
                   });
                   resolve();
                   return;
@@ -532,9 +553,10 @@ export default function Dashboard() {
         cycleStartDate: new Date(),
         cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
         paymentStatus: "paid",
+        isTrialPeriod: false,
       });
     }
-  }, []);
+  }, [subscription]);
 
   // Combined fetch function with proper backend connectivity
   const fetchAllData = useCallback(async () => {
@@ -1416,6 +1438,27 @@ export default function Dashboard() {
           >
             Financial Overview
           </Text>
+
+          {/* Trial Period Banner */}
+          {commissionCycle?.isTrialPeriod && (
+            <View style={[
+              styles.trialBanner,
+              { backgroundColor: isDark ? '#1e3a5f' : '#dbeafe', borderColor: isDark ? '#3b82f6' : '#3b82f6' }
+            ]}>
+              <Text style={[styles.trialBannerTitle, { color: isDark ? '#93c5fd' : '#1e40af' }]}>
+                🎉 Trial Period Active
+              </Text>
+              <Text style={[styles.trialBannerText, { color: isDark ? '#bfdbfe' : '#1e3a8a' }]}>
+                No transaction fees during your 90-day trial period. Enjoy free usage!
+              </Text>
+              {subscription?.days_remaining && (
+                <Text style={[styles.trialBannerDays, { color: isDark ? '#60a5fa' : '#2563eb' }]}>
+                  {subscription.days_remaining} days remaining
+                </Text>
+              )}
+            </View>
+          )}
+
           <View
             style={[
               styles.financialCard,
@@ -1441,7 +1484,9 @@ export default function Dashboard() {
                     { color: isDark ? zinc[400] : zinc[600] },
                   ]}
                 >
-                  Track and manage your transaction fees
+                  {commissionCycle?.isTrialPeriod 
+                    ? "Trial period - No fees required" 
+                    : "Track and manage your transaction fees"}
                 </Text>
                 {shopScale && (
                   <Text
@@ -2103,6 +2148,30 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  // Trial Banner Styles
+  trialBanner: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  trialBannerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  trialBannerText: {
+    fontSize: 14,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  trialBannerDays: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 8,
+  },
   // Shop Status Toggle Styles
   shopStatusToggle: {
     flexDirection: 'column',
