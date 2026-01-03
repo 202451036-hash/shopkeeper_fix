@@ -744,7 +744,7 @@ export default function Dashboard() {
               <div class="logo-sub">Business Services Platform</div>
             </div>
             <div>
-              <div class="invoice-title">TAX INVOICE</div>
+              <div class="invoice-title">PAYMENT INVOICE</div>
               <div class="invoice-meta">
                 <div><strong>Invoice #:</strong> ${invoiceNumber}</div>
                 <div><strong>Date:</strong> ${invoiceDate}</div>
@@ -1599,7 +1599,7 @@ export default function Dashboard() {
               <View style={styles.invoiceHeader}>
                 <View>
                   <Text style={[styles.invoiceTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-                    TAX INVOICE
+                    PAYMENT INVOICE
                   </Text>
                   <Text style={[styles.invoiceNumber, { color: isDark ? zinc[400] : zinc[600] }]}>
                     Invoice #: NK-{new Date().getFullYear()}-{String(new Date().getMonth() + 1).padStart(2, '0')}-{String(new Date().getDate()).padStart(2, '0')}
