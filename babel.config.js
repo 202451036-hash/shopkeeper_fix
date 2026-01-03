@@ -7,7 +7,7 @@ module.exports = function (api) {
     ],
     plugins: [
       process.env.NODE_ENV === 'production' && [
-        '@babel/plugin-transform-remove-console',
+        'babel-plugin-transform-remove-console',
         { exclude: ['error', 'warn'] }
       ]
     ].filter(Boolean),
