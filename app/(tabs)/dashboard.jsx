@@ -570,14 +570,16 @@ export default function Dashboard() {
         return;
       }
 
-      // Fetch business metrics, payment cycle, shop scale, payment info, shopkeeper profile, subscription, and shop status
+      // First fetch subscription to know trial status
+      await fetchSubscription();
+      
+      // Then fetch other data (commission calculation depends on subscription status)
       await Promise.all([
         fetchBusinessMetrics(), 
         fetchCommissionCycle(), 
         fetchShopScale(), 
         fetchPaymentInfo(), 
         fetchShopkeeperProfile(),
-        fetchSubscription(),
         fetchShopStatus()
       ]);
 
@@ -588,7 +590,7 @@ export default function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus]);
+  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus, fetchSubscription]);
 
   useEffect(() => {
     fetchAllData();
