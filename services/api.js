@@ -153,6 +153,18 @@ class ShopkeeperApiService {
     });
   }
 
+  // Shop Online/Offline Status
+  async getShopStatus() {
+    return this.request('/shopkeeper/shop-status');
+  }
+
+  async updateShopStatus(isOnline) {
+    return this.request('/shopkeeper/shop-status', {
+      method: 'PATCH',
+      body: { is_online: isOnline },
+    });
+  }
+
   async updateExpoPushToken(expoPushToken) {
     const shopkeeperId = await AsyncStorage.getItem('userId');
     if (!shopkeeperId) {

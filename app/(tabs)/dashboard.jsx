@@ -123,6 +123,10 @@ export default function Dashboard() {
   // Subscription state
   const [subscription, setSubscription] = useState(null);
 
+  // Shop online/offline status
+  const [isShopOnline, setIsShopOnline] = useState(true);
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+
   // Payment info from backend (UPI ID and QR code)
   const [paymentInfo, setPaymentInfo] = useState({
     upi_id: "",
@@ -325,6 +329,41 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Fetch shop online/offline status
+  const fetchShopStatus = useCallback(async () => {
+    try {
+      const response = await shopkeeperApi.getShopStatus();
+      if (response.success) {
+        setIsShopOnline(response.is_online);
+      }
+    } catch (err) {
+      logger.error("Error fetching shop status:", err);
+      // Default to online if fetch fails
+      setIsShopOnline(true);
+    }
+  }, []);
+
+  // Toggle shop online/offline status
+  const toggleShopStatus = useCallback(async () => {
+    try {
+      setIsTogglingStatus(true);
+      const newStatus = !isShopOnline;
+      const response = await shopkeeperApi.updateShopStatus(newStatus);
+      if (response.success) {
+        setIsShopOnline(response.is_online);
+        Alert.alert(
+          newStatus ? "Shop Online" : "Shop Offline",
+          response.message
+        );
+      }
+    } catch (err) {
+      logger.error("Error toggling shop status:", err);
+      Alert.alert("Error", "Failed to update shop status. Please try again.");
+    } finally {
+      setIsTogglingStatus(false);
+    }
+  }, [isShopOnline]);
+
   // Fetch subscription status
   const fetchSubscription = useCallback(async () => {
     try {
@@ -509,14 +548,15 @@ export default function Dashboard() {
         return;
       }
 
-      // Fetch business metrics, payment cycle, shop scale, payment info, shopkeeper profile, and subscription
+      // Fetch business metrics, payment cycle, shop scale, payment info, shopkeeper profile, subscription, and shop status
       await Promise.all([
         fetchBusinessMetrics(), 
         fetchCommissionCycle(), 
         fetchShopScale(), 
         fetchPaymentInfo(), 
         fetchShopkeeperProfile(),
-        fetchSubscription()
+        fetchSubscription(),
+        fetchShopStatus()
       ]);
 
       setError(null);
@@ -526,7 +566,7 @@ export default function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo]);
+  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus]);
 
   useEffect(() => {
     fetchAllData();
@@ -1035,6 +1075,50 @@ export default function Dashboard() {
             </View>
           </View>
         </View>
+
+        {/* Shop Online/Offline Toggle */}
+        <TouchableOpacity
+          style={[
+            styles.shopStatusToggle,
+            {
+              backgroundColor: isShopOnline 
+                ? (isDark ? '#064e3b' : '#d1fae5') 
+                : (isDark ? '#7f1d1d' : '#fee2e2'),
+              borderColor: isShopOnline 
+                ? (isDark ? '#10b981' : '#10b981') 
+                : (isDark ? '#ef4444' : '#ef4444'),
+            }
+          ]}
+          onPress={toggleShopStatus}
+          disabled={isTogglingStatus}
+          activeOpacity={0.7}
+        >
+          <View style={styles.shopStatusContent}>
+            <View style={[
+              styles.shopStatusIndicator,
+              { backgroundColor: isShopOnline ? '#10b981' : '#ef4444' }
+            ]} />
+            <Text style={[
+              styles.shopStatusText,
+              { color: isShopOnline 
+                ? (isDark ? '#6ee7b7' : '#065f46') 
+                : (isDark ? '#fca5a5' : '#991b1b') 
+              }
+            ]}>
+              {isTogglingStatus 
+                ? 'Updating...' 
+                : isShopOnline 
+                  ? 'Shop is Online - Visible to customers' 
+                  : 'Shop is Offline - Hidden from customers'}
+            </Text>
+          </View>
+          <Text style={[
+            styles.shopStatusAction,
+            { color: isDark ? zinc[400] : zinc[500] }
+          ]}>
+            Tap to {isShopOnline ? 'go offline' : 'go online'}
+          </Text>
+        </TouchableOpacity>
 
         {/* Subscription Status Banner */}
         {subscription && (
@@ -2019,6 +2103,36 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  // Shop Status Toggle Styles
+  shopStatusToggle: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    marginBottom: 16,
+  },
+  shopStatusContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  shopStatusIndicator: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 10,
+  },
+  shopStatusText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  shopStatusAction: {
+    fontSize: 12,
+    fontWeight: '400',
+    marginTop: 4,
+  },
   // Professional Header Styles
   header: {
     marginBottom: 16,
