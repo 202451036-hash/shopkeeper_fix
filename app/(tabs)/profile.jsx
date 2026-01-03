@@ -23,6 +23,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import SimpleLocationCapture from '../../components/SimpleLocationCapture';
 import api from '../../services/api';
 import logger from '../../utils/logger';
+import { DEFAULT_AVATAR_URI } from '../../constants/defaultAvatar';
 
 // Optimized components to prevent unnecessary re-renders
 const ProfileHeader = React.memo(({ isDark, zinc }) => (
@@ -357,7 +358,7 @@ const Profile = () => {
   }, [hashStringToColor]);
 
   const resolveAvatarSource = useCallback((userObj) => {
-    if (!userObj) return { uri: getGeneratedAvatarUri('', '') };
+    if (!userObj) return { uri: DEFAULT_AVATAR_URI };
     const a = userObj.avatar || userObj.img || '';
     if (!a || a.trim() === '' || a.includes('randomuser.me')) {
       return { uri: getGeneratedAvatarUri(userObj.name, userObj.email) };
@@ -701,7 +702,7 @@ const Profile = () => {
         name: userData.name || "",
         email: userData.email || "",
         avatar:
-          userData.img || userData.avatar || " https://randomuser.me/api/portraits/men/32.jpg",
+          userData.img || userData.avatar || DEFAULT_AVATAR_URI,
         phone: userData.phone || "",
         address: userData.address || "",
         upi_id: userData.upi_id || "",
@@ -716,7 +717,7 @@ const Profile = () => {
       setUser({
         name: "",
         email: "",
-        avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+        avatar: DEFAULT_AVATAR_URI,
         phone: "",
         address: "",
         upi_id: "",
@@ -743,7 +744,7 @@ const Profile = () => {
   const userData = useMemo(() => user || {
     name: "",
     email: "",
-    avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+    avatar: DEFAULT_AVATAR_URI,
     phone: "",
     address: "",
     upi_id: "",
