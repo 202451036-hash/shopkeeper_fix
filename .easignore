@@ -11,8 +11,6 @@ android/app/build/
 android/build/
 android/.gradle/
 android/app/.cxx/
-android/app/src/main/assets/
-android/app/src/main/res/drawable-*/
 *.apk
 *.aab
 
@@ -24,8 +22,6 @@ ios/Pods/
 
 # Large asset files (if not needed for build)
 assets/videos/
-assets/fonts/*.ttf
-assets/fonts/*.otf
 
 # Test files
 __tests__/
