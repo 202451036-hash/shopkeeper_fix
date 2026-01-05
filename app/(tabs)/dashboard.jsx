@@ -13,7 +13,9 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   useColorScheme,
   View,
@@ -21,7 +23,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import logger from "../../utils/logger";
 import shopkeeperApi from "../../services/api";
-import { TextInput } from "react-native";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
@@ -364,28 +365,6 @@ export default function Dashboard() {
     }
   }, [isShopOnline]);
 
-  // Fetch subscription status
-  const fetchSubscription = useCallback(async () => {
-    try {
-      const token = await SecureStore.getItemAsync("shopkeeperToken");
-      if (!token || !BACKEND_URL) return;
-
-      const response = await fetch(`${BACKEND_URL}/api/shopkeeper/subscription`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      const data = await response.json();
-      if (data.success && data.subscription) {
-        setSubscription(data.subscription);
-      }
-    } catch (err) {
-      logger.error("Error fetching subscription:", err);
-    }
-  }, []);
-
   // Fetch payment info (UPI ID and QR code) from backend
   const fetchPaymentInfo = useCallback(async () => {
     try {
@@ -406,7 +385,8 @@ export default function Dashboard() {
   }, []);
 
   // Fetch payment cycle with proper HTTP-only requests
-  const fetchCommissionCycle = useCallback(async () => {
+  // Takes subscriptionData as parameter to avoid dependency loop
+  const fetchCommissionCycle = useCallback(async (subscriptionData = null) => {
     try {
       const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token || !BACKEND_URL) {
@@ -457,9 +437,9 @@ export default function Dashboard() {
                     (o) => o.status === "Delivered" || o.status === "Completed"
                   );
 
-                  // Check if shopkeeper is in trial period (from subscription state)
+                  // Check if shopkeeper is in trial period (from passed subscription data)
                   // If in trial, fees are ZERO
-                  const isInTrial = subscription?.status === 'trial';
+                  const isInTrial = subscriptionData?.status === 'trial';
 
                   // Calculate payment for current cycle with tier breakdown
                   let basicTierOrders = 0;
@@ -556,7 +536,7 @@ export default function Dashboard() {
         isTrialPeriod: false,
       });
     }
-  }, [subscription]);
+  }, []); // No dependency on subscription - passed as parameter instead
 
   // Combined fetch function with proper backend connectivity
   const fetchAllData = useCallback(async () => {
@@ -571,12 +551,27 @@ export default function Dashboard() {
       }
 
       // First fetch subscription to know trial status
-      await fetchSubscription();
+      let subscriptionData = null;
+      try {
+        const response = await fetch(`${BACKEND_URL}/api/shopkeeper/subscription`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        const data = await response.json();
+        if (data.success && data.subscription) {
+          subscriptionData = data.subscription;
+          setSubscription(data.subscription);
+        }
+      } catch (err) {
+        logger.error("Error fetching subscription:", err);
+      }
       
-      // Then fetch other data (commission calculation depends on subscription status)
+      // Then fetch other data (pass subscription data to commission calculation)
       await Promise.all([
         fetchBusinessMetrics(), 
-        fetchCommissionCycle(), 
+        fetchCommissionCycle(subscriptionData), 
         fetchShopScale(), 
         fetchPaymentInfo(), 
         fetchShopkeeperProfile(),
@@ -590,11 +585,13 @@ export default function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus, fetchSubscription]);
+  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus]);
 
+  // Run once on mount
   useEffect(() => {
     fetchAllData();
-  }, [fetchAllData]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (loading && !refreshing) {
     return (
@@ -1100,22 +1097,17 @@ export default function Dashboard() {
           </View>
         </View>
 
-        {/* Shop Online/Offline Toggle */}
-        <TouchableOpacity
+        {/* Shop Online/Offline Toggle - Compact */}
+        <View
           style={[
             styles.shopStatusToggle,
             {
               backgroundColor: isShopOnline 
                 ? (isDark ? '#064e3b' : '#d1fae5') 
                 : (isDark ? '#7f1d1d' : '#fee2e2'),
-              borderColor: isShopOnline 
-                ? (isDark ? '#10b981' : '#10b981') 
-                : (isDark ? '#ef4444' : '#ef4444'),
+              borderColor: isShopOnline ? '#10b981' : '#ef4444',
             }
           ]}
-          onPress={toggleShopStatus}
-          disabled={isTogglingStatus}
-          activeOpacity={0.7}
         >
           <View style={styles.shopStatusContent}>
             <View style={[
@@ -1129,22 +1121,21 @@ export default function Dashboard() {
                 : (isDark ? '#fca5a5' : '#991b1b') 
               }
             ]}>
-              {isTogglingStatus 
-                ? 'Updating...' 
-                : isShopOnline 
-                  ? 'Shop is Online - Visible to customers' 
-                  : 'Shop is Offline - Hidden from customers'}
+              {isTogglingStatus ? 'Updating...' : isShopOnline ? 'Online' : 'Offline'}
             </Text>
           </View>
-          <Text style={[
-            styles.shopStatusAction,
-            { color: isDark ? zinc[400] : zinc[500] }
-          ]}>
-            Tap to {isShopOnline ? 'go offline' : 'go online'}
-          </Text>
-        </TouchableOpacity>
+          <Switch
+            value={isShopOnline}
+            onValueChange={toggleShopStatus}
+            disabled={isTogglingStatus}
+            trackColor={{ false: '#fecaca', true: '#bbf7d0' }}
+            thumbColor={isShopOnline ? '#10b981' : '#ef4444'}
+            ios_backgroundColor="#fecaca"
+            style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
+          />
+        </View>
 
-        {/* Subscription Status Banner */}
+        {/* Subscription Status Banner - Compact */}
         {subscription && (
           <View style={[
             styles.subscriptionBanner,
@@ -1161,34 +1152,20 @@ export default function Dashboard() {
                 : '#10b981'
             }
           ]}>
-            <View style={styles.subscriptionContent}>
-              <Text style={[
-                styles.subscriptionTitle,
-                { 
-                  color: subscription.status === 'trial'
-                    ? '#1e40af'
-                    : subscription.status === 'overdue'
-                    ? '#92400e'
-                    : '#065f46'
-                }
-              ]}>
-                {subscription.status === 'trial' && `Trial Period: ${subscription.trialDaysRemaining} days remaining`}
-                {subscription.status === 'active' && 'Subscription Active'}
-                {subscription.status === 'overdue' && `Payment Overdue: ${subscription.graceDaysRemaining} grace days left`}
-              </Text>
-              <Text style={[
-                styles.subscriptionMessage,
-                { 
-                  color: subscription.status === 'trial'
-                    ? '#1e3a8a'
-                    : subscription.status === 'overdue'
-                    ? '#78350f'
-                    : '#064e3b'
-                }
-              ]}>
-                {subscription.message}
-              </Text>
-            </View>
+            <Text style={[
+              styles.subscriptionTitle,
+              { 
+                color: subscription.status === 'trial'
+                  ? '#1e40af'
+                  : subscription.status === 'overdue'
+                  ? '#92400e'
+                  : '#065f46'
+              }
+            ]}>
+              {subscription.status === 'trial' && `🎉 Trial: ${subscription.trialDaysRemaining} days left`}
+              {subscription.status === 'active' && '✓ Active'}
+              {subscription.status === 'overdue' && `⚠ Overdue: ${subscription.graceDaysRemaining} days`}
+            </Text>
           </View>
         )}
 
@@ -1597,7 +1574,7 @@ export default function Dashboard() {
             {/* Professional Invoice Section */}
             <View style={[styles.invoiceSection, { backgroundColor: isDark ? zinc[700] : '#fff', borderWidth: 1, borderColor: isDark ? zinc[600] : zinc[300] }]}>
               <View style={styles.invoiceHeader}>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={[styles.invoiceTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
                     PAYMENT INVOICE
                   </Text>
@@ -1610,7 +1587,7 @@ export default function Dashboard() {
                 </View>
                 <View style={styles.invoiceLogo}>
                   <Text style={[styles.logoText, { color: '#10b981' }]}>NexKirana</Text>
-                  <Text style={[styles.logoSubtext, { color: isDark ? zinc[400] : zinc[600] }]}>Business Services</Text>
+                  <Text style={[styles.logoSubtext, { color: isDark ? zinc[400] : zinc[600] }]}>Services</Text>
                 </View>
               </View>
 
@@ -2174,35 +2151,34 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 8,
   },
-  // Shop Status Toggle Styles
+  // Shop Status Toggle Styles - Compact
   shopStatusToggle: {
-    flexDirection: 'column',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 2,
-    marginBottom: 16,
+    justifyContent: 'space-between',
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    marginBottom: 10,
   },
   shopStatusContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
   },
   shopStatusIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
   },
   shopStatusText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '600',
   },
   shopStatusAction: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '400',
-    marginTop: 4,
+    marginTop: 2,
   },
   // Professional Header Styles
   header: {
@@ -3036,29 +3012,31 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 16,
+    gap: 12,
   },
   invoiceTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
   invoiceNumber: {
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 4,
   },
   invoiceDate: {
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 2,
   },
   invoiceLogo: {
     alignItems: 'flex-end',
+    minWidth: 80,
   },
   logoText: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
   },
   logoSubtext: {
-    fontSize: 11,
+    fontSize: 10,
     marginTop: 2,
   },
   invoiceDivider: {
@@ -3155,22 +3133,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   subscriptionBanner: {
-    padding: 16,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 12,
-    borderLeftWidth: 4,
+    padding: 8,
+    marginBottom: 10,
+    borderRadius: 8,
+    borderLeftWidth: 3,
   },
   subscriptionContent: {
-    gap: 4,
+    gap: 2,
   },
   subscriptionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 4,
+    fontSize: 12,
+    fontWeight: '600',
   },
   subscriptionMessage: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '400',
   },
 });

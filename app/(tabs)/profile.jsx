@@ -859,7 +859,9 @@ const Profile = () => {
   useFocusEffect(
     useCallback(() => {
       validateSession();
-    }, [validateSession])
+      // Refresh profile data when tab is focused
+      fetchProfile();
+    }, [validateSession, fetchProfile])
   );
 
   // live address controls removed — shopkeeper will set address manually

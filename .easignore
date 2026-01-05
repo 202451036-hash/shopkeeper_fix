@@ -10,6 +10,7 @@ node_modules/
 android/app/build/
 android/build/
 android/.gradle/
+android/.kotlin/
 android/app/.cxx/
 *.apk
 *.aab
@@ -20,6 +21,11 @@ ios/Pods/
 *.xcworkspace
 *.xcodeproj/xcuserdata/
 
+# IDE and editor files
+.idea/
+.vscode/
+*.iml
+
 # Large asset files (if not needed for build)
 assets/videos/
 
@@ -29,7 +35,16 @@ __tests__/
 *.spec.js
 coverage/
 
-# Documentation
+# Development and documentation files
 docs/
 *.md
 !README.md
+CONSOLE_REMOVAL_GUIDE.md
+DEPENDENCY_AUDIT.md
+DEPENDENCY_REMOVAL_PLAN.md
+verify-hermes.js
+size-budget.json
+
+# ESLint configuration
+.eslintrc.js
+eslint.config.js

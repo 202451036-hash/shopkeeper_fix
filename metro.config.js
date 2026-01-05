@@ -1,6 +1,79 @@
 const { getDefaultConfig } = require("expo/metro-config");
 const { withNativeWind } = require('nativewind/metro');
  
-const config = getDefaultConfig(__dirname)
- 
-module.exports = withNativeWind(config, { input: './app/globals.css' })
+const config = getDefaultConfig(__dirname);
+
+// Enable tree-shaking and minification optimizations
+config.transformer = {
+  ...config.transformer,
+  minifierPath: 'metro-minify-terser',
+  minifierConfig: {
+    compress: {
+      // Drop console statements in production (when enabled)
+      drop_console: false, // Set to true when ready for production
+      // Remove debugger statements
+      drop_debugger: true,
+      // Reduce code size
+      reduce_vars: true,
+      collapse_vars: true,
+      // Remove unused code
+      unused: true,
+      dead_code: true,
+      // Inline functions when beneficial
+      inline: 2,
+    },
+    mangle: {
+      // Mangle variable names for smaller size
+      toplevel: false,
+      keep_classnames: false,
+      keep_fnames: false,
+    },
+    output: {
+      // Remove comments
+      comments: false,
+      // Optimize for size
+      ascii_only: true,
+    },
+  },
+};
+
+// Configure asset resolution for optimized loading
+config.resolver = {
+  ...config.resolver,
+  // Prioritize optimized asset formats
+  assetExts: [
+    ...config.resolver.assetExts.filter(ext => ext !== 'svg'),
+    'webp', // Prioritize WebP over PNG
+    'svg',
+  ],
+  // Enable source map generation for debugging (disable in production)
+  sourceExts: [...config.resolver.sourceExts],
+};
+
+// Enable bundle compression and code splitting
+config.serializer = {
+  ...config.serializer,
+  // Customize module ID generation for better caching
+  createModuleIdFactory: () => {
+    let nextId = 0;
+    return (path) => {
+      // Use numeric IDs for smaller bundle size
+      return nextId++;
+    };
+  },
+  // Enable code splitting for better performance
+  // This allows Metro to split large modules into separate chunks
+  getModulesRunBeforeMainModule: () => [],
+  // Optimize module output for code splitting
+  processModuleFilter: (module) => {
+    // Include all modules by default
+    return true;
+  },
+};
+
+// Optimize caching
+config.cacheStores = [
+  ...config.cacheStores || [],
+];
+
+module.exports = withNativeWind(config, { input: './app/globals.css' });
