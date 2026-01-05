@@ -99,9 +99,12 @@ android {
     }
     
     // Configure ABI splits to generate separate APKs per architecture
+    // Note: ABI splits are only enabled for APK builds, not AAB builds
+    // AAB (Android App Bundle) handles architecture-specific APKs automatically via Google Play
     splits {
         abi {
-            enable true
+            // Only enable for APK builds (assembleRelease), not AAB builds (bundleRelease)
+            enable gradle.startParameter.taskNames.any { it.contains('assemble') }
             reset()
             include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
             universalApk false
