@@ -53,12 +53,11 @@ config.resolver = {
 // Enable bundle compression and code splitting
 config.serializer = {
   ...config.serializer,
-  // Customize module ID generation for better caching
+  // Use stable module IDs to prevent resolution issues
   createModuleIdFactory: () => {
-    let nextId = 0;
     return (path) => {
-      // Use numeric IDs for smaller bundle size
-      return nextId++;
+      // Use path-based hash for stable module IDs
+      return require('crypto').createHash('md5').update(path).digest('hex').substring(0, 8);
     };
   },
   // Enable code splitting for better performance

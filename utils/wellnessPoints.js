@@ -20,11 +20,11 @@ export const calculateWellnessPoints = (timeRemaining, _totalDuration = 7 * 60 *
 // Get point value in rupees
 export const getPointValue = () => 0.05; // ₹0.05 per point
 
-// Calculate maximum points that can be used (10% of order value)
+// Calculate maximum points that can be used (30% of order value)
 export const calculateMaxPointsAllowed = (availablePoints, totalAmount) => {
   return Math.min(
     availablePoints,
-    Math.floor(totalAmount * 0.1 / getPointValue()) // 10% of order value divided by point value
+    Math.floor(totalAmount * 0.3 / getPointValue()) // 30% of order value divided by point value
   );
 };
 
@@ -56,7 +56,7 @@ export const validatePointsUsage = (selectedPoints, availablePoints, totalAmount
   }
   
   if (selectedPoints > maxAllowed) {
-    return { valid: false, message: `Maximum ${maxAllowed} points allowed (10% of order value)` };
+    return { valid: false, message: `Maximum ${maxAllowed} points allowed (30% of order value)` };
   }
   
   return { valid: true, message: "Valid points selection" };

@@ -16,6 +16,12 @@ web-build/
 *.key
 *.mobileprovision
 
+# Keystores - NEVER commit production keystores!
+*.keystore
+!debug.keystore
+release.keystore
+shopkeeper-release.keystore
+
 # Metro
 .metro-health-check*
 

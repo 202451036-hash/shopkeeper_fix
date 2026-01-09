@@ -119,15 +119,30 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            // Use production keystore if configured, otherwise fallback to debug for testing
+            if (project.hasProperty('SHOPKEEPER_RELEASE_STORE_FILE')) {
+                storeFile file(SHOPKEEPER_RELEASE_STORE_FILE)
+                storePassword SHOPKEEPER_RELEASE_STORE_PASSWORD
+                keyAlias SHOPKEEPER_RELEASE_KEY_ALIAS
+                keyPassword SHOPKEEPER_RELEASE_KEY_PASSWORD
+            } else {
+                // Fallback to debug keystore for preview/testing builds
+                // WARNING: Do NOT use debug keystore for Play Store submission!
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Uses release signingConfig (production keystore if configured, debug otherwise)
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
