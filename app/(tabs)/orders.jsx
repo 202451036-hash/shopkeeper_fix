@@ -19,8 +19,6 @@ import { io } from "socket.io-client";
 import logger from "../../utils/logger";
 import OrderCard from "../components/orderscard";
 
-
-
 const MyOrdersScreen = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +28,8 @@ const MyOrdersScreen = () => {
   const [socketConnected, setSocketConnected] = useState(false);
   const socketRef = useRef(null);
 
+  // New state for Delivery Mode separation
+  const [deliveryMode, setDeliveryMode] = useState('delivery'); // 'delivery' | 'pickup'
   const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'pending', 'completed', 'cancelled'
 
 
@@ -41,27 +41,47 @@ const MyOrdersScreen = () => {
     });
   };
 
-  // Filter orders by status
+  // Helper to determine if an order is Pickup or Delivery
+  const isPickupOrder = (order) => {
+    const method = (order.delivery_method || order.type || '').toLowerCase();
+    // Check for explicit pickup keywords
+    return method.includes('pickup') || method.includes('takeaway') || method.includes('collection');
+  };
+
+  // Filter orders by delivery mode AND status
   const getFilteredOrders = () => {
+    // 1. First filter by the selected delivery mode (Home Delivery vs Pickup)
+    const modeFiltered = orders.filter(order => {
+        const isPickup = isPickupOrder(order);
+        return deliveryMode === 'pickup' ? isPickup : !isPickup;
+    });
+
+    // 2. Then filter by the status tab
     switch (selectedTab) {
       case 'pending':
-        return orders.filter(order => order.status === 'Pending');
+        return modeFiltered.filter(order => order.status === 'Pending');
       case 'completed':
-        return orders.filter(order => order.status === 'Completed');
+        return modeFiltered.filter(order => order.status === 'Completed');
       case 'cancelled':
-        return orders.filter(order => order.status === 'Cancelled');
+        return modeFiltered.filter(order => order.status === 'Cancelled');
       default:
-        return orders;
+        return modeFiltered;
     }
   };
 
-  // Get order counts for tabs
+  // Get order counts for tabs (dynamically based on selected delivery mode)
   const getOrderCounts = () => {
+    // Filter base set by mode first
+    const modeFiltered = orders.filter(order => {
+        const isPickup = isPickupOrder(order);
+        return deliveryMode === 'pickup' ? isPickup : !isPickup;
+    });
+
     return {
-      all: orders.length,
-      pending: orders.filter(order => order.status === 'Pending').length,
-      completed: orders.filter(order => order.status === 'Completed').length,
-      cancelled: orders.filter(order => order.status === 'Cancelled').length,
+      all: modeFiltered.length,
+      pending: modeFiltered.filter(order => order.status === 'Pending').length,
+      completed: modeFiltered.filter(order => order.status === 'Completed').length,
+      cancelled: modeFiltered.filter(order => order.status === 'Cancelled').length,
     };
   };
 
@@ -72,8 +92,6 @@ const MyOrdersScreen = () => {
   const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL 
     || process.env.EXPO_PUBLIC_BACKEND_URL 
     || 'https://nexbackend.onrender.com';
-
-
 
   // Load token from AsyncStorage
   useEffect(() => {
@@ -89,10 +107,6 @@ const MyOrdersScreen = () => {
     };
     getAuth();
   }, []);
-
-
-
-
 
   // Fetch initial orders
   const [verificationStatus, setVerificationStatus] = useState(null);
@@ -148,7 +162,7 @@ const MyOrdersScreen = () => {
   // Fetch orders on mount only
   useEffect(() => {
     fetchOrders();
-  }, [token, userId]); // Only depend on auth, not fetchOrders
+  }, [token, userId]);
 
   // Setup Socket.IO connection
   useEffect(() => {
@@ -231,7 +245,8 @@ const MyOrdersScreen = () => {
         if (exists) {
           logger.warn("Socket: Order already exists, skipping");
           return prev;
-        }
+        } // Determine delivery method if not explicit (optional logic can go here)
+        
         const newOrders = sortOrders([normalizedOrder, ...prev]);
         logger.info("Socket: Added new order, total count:", newOrders.length);
         return newOrders;
@@ -244,14 +259,6 @@ const MyOrdersScreen = () => {
     socket.on("orderStatusUpdate", ({ orderId, status, cancelled_by, cancellation_reason }) => {
       logger.info("Socket: Order status update received - orderId:", orderId, "status:", status);
       
-      // Find the order being updated
-      const existingOrder = orders.find(o => Number(o.id) === Number(orderId));
-      if (existingOrder) {
-        logger.info("Socket: Found order to update:", existingOrder.id, "current status:", existingOrder.status);
-      } else {
-        logger.warn("Socket: Order not found in local state:", orderId);
-      }
-      
       setOrders((prev) => {
         const updated = prev.map((o) =>
           Number(o.id) === Number(orderId) ? { 
@@ -261,7 +268,6 @@ const MyOrdersScreen = () => {
             cancellation_reason: cancellation_reason || o.cancellation_reason
           } : o
         );
-        logger.info("Socket: Orders updated, new count:", updated.length);
         return sortOrders(updated);
       });
       
@@ -278,16 +284,6 @@ const MyOrdersScreen = () => {
       setSocketConnected(false);
     });
 
-    // Test listener to verify socket is working
-    socket.on("test", (data) => {
-      logger.info("Socket: Test event received:", data);
-    });
-
-    // Log all socket events for debugging
-    socket.onAny((eventName, ...args) => {
-      logger.info(`Socket event received: ${eventName}`, args.length > 0 ? JSON.stringify(args[0]).substring(0, 100) : '');
-    });
-
     return () => {
       logger.info("Socket: Cleaning up and disconnecting");
       socket.disconnect();
@@ -302,7 +298,7 @@ const MyOrdersScreen = () => {
     setRefreshing(false);
   }, [fetchOrders]);
 
-  // Auto-refresh every 30 seconds as fallback (only when socket disconnected)
+  // Auto-refresh every 30 seconds as fallback
   useEffect(() => {
     if (!token || !userId) return;
     
@@ -314,7 +310,7 @@ const MyOrdersScreen = () => {
     }, 30000);
     
     return () => clearInterval(interval);
-  }, [token, userId, socketConnected]); // Removed fetchOrders from deps
+  }, [token, userId, socketConnected]);
 
   if (!token || !userId) {
     return (
@@ -332,7 +328,6 @@ const MyOrdersScreen = () => {
     );
   }
 
-  // Show verification pending/rejected message
   if (verificationStatus && verificationStatus !== 'approved') {
     return (
       <SafeAreaView style={styles.container}>
@@ -358,27 +353,7 @@ const MyOrdersScreen = () => {
     );
   }
 
-  if (!orders.length) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={[styles.title, { marginTop: 40, textAlign: 'center', padding: 20 }]}>No orders yet.</Text>
-        <Text style={{ 
-          fontSize: 14, 
-          color: isDark ? '#9ca3af' : '#6b7280', 
-          textAlign: 'center',
-          paddingHorizontal: 20 
-        }}>
-          Orders from customers will appear here.
-        </Text>
-      </SafeAreaView>
-    );
-  }
-
-
-
-
-
-  // Handler for verifying pickup code - backend stops timer and calculates rewards
+  // Handler for verifying pickup code
   const handleVerifyPickupCode = async (orderId, pickupCode) => {
     try {
       const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/verify-pickup`, {
@@ -393,18 +368,14 @@ const MyOrdersScreen = () => {
       const data = await res.json();
       
       if (res.ok && data.success) {
-        // Only update order status if backend confirms success
         setOrders((prev) => {
           const updated = prev.map((o) =>
             Number(o.id) === Number(orderId) ? { ...o, status: 'Completed' } : o
           );
           return sortOrders(updated);
         });
-        
-        // Show message from backend
         Alert.alert("Success", data.message);
       } else {
-        // Show specific error message from backend - DO NOT update status
         Alert.alert("Error", data.message || "Invalid pickup code");
       }
     } catch (err) {
@@ -413,15 +384,13 @@ const MyOrdersScreen = () => {
     }
   };
 
-  // Handler for status change from OrderCard - Only allow Cancelled
+  // Handler for status change
   const handleStatusChange = async (orderId, newStatus, cancellationReason = null) => {
-    // Only allow Cancelled status changes (Delivered only through stop code)
     if (newStatus !== 'Cancelled') {
       Alert.alert("Error", "Only 'Cancelled' status change is allowed. Use pickup code to mark as completed.");
       return;
     }
 
-    // Ensure orderId is a valid positive integer
     const numericId = Number(orderId);
     if (!Number.isInteger(numericId) || numericId <= 0) {
       Alert.alert("Error", `Invalid order ID: ${orderId}`);
@@ -435,7 +404,6 @@ const MyOrdersScreen = () => {
       return sortOrders(updated);
     });
     
-    // Show confirmation message
     Alert.alert("Order Cancelled", "Order has been cancelled.");
     
     try {
@@ -487,13 +455,29 @@ const MyOrdersScreen = () => {
           </View>
         </View>
         
-        {/* Order Tabs */}
+        {/* Delivery Mode Toggle */}
+        <View style={styles.modeContainer}>
+          <TouchableOpacity 
+            style={[styles.modeButton, deliveryMode === 'delivery' && styles.modeButtonActive]}
+            onPress={() => setDeliveryMode('delivery')}
+          >
+            <Text style={[styles.modeText, deliveryMode === 'delivery' && styles.modeTextActive]}>Home Delivery</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.modeButton, deliveryMode === 'pickup' && styles.modeButtonActive]}
+            onPress={() => setDeliveryMode('pickup')}
+          >
+            <Text style={[styles.modeText, deliveryMode === 'pickup' && styles.modeTextActive]}>Store Pickup</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Order Status Tabs */}
         <View style={styles.tabsContainer}>
           {[
-            { key: 'all', label: 'All Orders', count: getOrderCounts().all },
+            { key: 'all', label: 'All', count: getOrderCounts().all },
             { key: 'pending', label: 'Pending', count: getOrderCounts().pending },
-            { key: 'completed', label: 'Completed', count: getOrderCounts().completed },
-            { key: 'cancelled', label: 'Cancelled', count: getOrderCounts().cancelled },
+            { key: 'completed', label: 'Done', count: getOrderCounts().completed },
+            { key: 'cancelled', label: 'Cancel', count: getOrderCounts().cancelled },
           ].map((tab) => (
             <TouchableOpacity
               key={tab.key}
@@ -551,7 +535,9 @@ const MyOrdersScreen = () => {
             ListEmptyComponent={() => (
               <View style={styles.emptyContainer}>
                 <Text style={[styles.emptyText, { color: isDark ? '#9ca3af' : '#6b7280' }]}>
-                  {selectedTab === 'all' ? 'No orders found' : `No ${selectedTab} orders`}
+                  {selectedTab === 'all' 
+                    ? `No ${deliveryMode === 'pickup' ? 'pickup' : 'delivery'} orders found` 
+                    : `No ${selectedTab} ${deliveryMode === 'pickup' ? 'pickup' : 'delivery'} orders`}
                 </Text>
               </View>
             )}
@@ -591,6 +577,40 @@ const getStyles = (isDark) =>
       fontSize: 12,
       fontWeight: '600',
     },
+    // New Styles for Delivery Mode Toggle
+    modeContainer: {
+      flexDirection: 'row',
+      marginHorizontal: 16,
+      marginBottom: 16,
+      backgroundColor: isDark ? '#1f2937' : '#e5e7eb',
+      borderRadius: 12,
+      padding: 4,
+    },
+    modeButton: {
+      flex: 1,
+      paddingVertical: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 8,
+    },
+    modeButtonActive: {
+      backgroundColor: isDark ? '#374151' : '#fff',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    modeText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: isDark ? '#9ca3af' : '#6b7280',
+    },
+    modeTextActive: {
+      color: isDark ? '#fff' : '#111827',
+      fontWeight: '700',
+    },
+    // End New Styles
     tabsContainer: {
       flexDirection: 'row',
       paddingHorizontal: 16,
@@ -599,21 +619,21 @@ const getStyles = (isDark) =>
     },
     tab: {
       flex: 1,
-      paddingVertical: 12,
-      paddingHorizontal: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 4,
       borderRadius: 8,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
     tabText: {
-      fontSize: 12,
+      fontSize: 11,
       fontWeight: '600',
       marginBottom: 2,
       textAlign: 'center',
     },
     tabCount: {
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '700',
       textAlign: 'center',
     },

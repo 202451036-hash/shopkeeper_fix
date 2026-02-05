@@ -1,16 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from "expo-constants";
 import * as ImagePicker from 'expo-image-picker';
-import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   FlatList,
   Image,
-  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,14 +15,18 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
+  StatusBar
 } from "react-native";
 import { Picker } from '@react-native-picker/picker';
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from '@expo/vector-icons';
 
-const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
+// Import the Stock Selection component
+import StockSelectionModal from '../stock';
 
-// Product categories as per backend
+const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
+
+// Product categories
 const PRODUCT_CATEGORIES = [
   'Produce',
   'Beverages',
@@ -36,27 +37,28 @@ const PRODUCT_CATEGORIES = [
   'Groceries'
 ];
 
+// Theme Colors (Dark Mode matching screenshot)
+const THEME = {
+  background: '#0D0D0F',
+  card: '#1C1C1E',
+  cardFooter: '#252529',
+  text: '#FFFFFF',
+  subtext: '#A1A1AA',
+  accent: '#22D3EE', // Cyan
+  placeholder: '#52525B',
+  border: '#27272A',
+  button: '#22D3EE',
+  buttonText: '#000000',
+  danger: '#EF4444',
+  warning: '#EAB308',
+  inputBg: '#27272A',
+  successBg: '#131F25',
+  successBorder: '#1E293B'
+};
+
 function ProductCustomize() {
-  // this screen shows only the shopkeeper's own products
-  const { width } = Dimensions.get('window');
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-
-  const colors = {
-    background: isDark ? '#18181b' : '#f8fafc',
-    card: isDark ? '#23232a' : '#fff',
-    text: isDark ? '#fff' : '#1e293b',
-    subtext: isDark ? '#a1a1aa' : '#64748b',
-    accent: isDark ? '#00A6CB' : '#007aff',
-    placeholder: isDark ? '#48484a' : '#c7c7cc',
-    border: isDark ? '#38383a' : '#d1d1d6',
-    button: isDark ? '#00A6CB' : '#007aff',
-    buttonText: isDark ? '#18181b' : '#fff',
-    shadow: isDark ? '#000' : '#cbd5e1',
-  };
-
+  // State
   const [loading, setLoading] = useState(true);
-  // masterProducts not shown here — this screen lists only shopkeeper's own products (myProducts)
   const [search, setSearch] = useState("");
   const [shopId, setShopId] = useState(null);
   const [token, setToken] = useState(null);
@@ -67,71 +69,63 @@ function ProductCustomize() {
   const [savingIds, setSavingIds] = useState({});
   const [myProducts, setMyProducts] = useState([]);
   const [myProductsMap, setMyProductsMap] = useState({});
-  // global products
+  
   const [globalProducts, setGlobalProducts] = useState([]);
   const [, setLoadingGlobal] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState(null);
 
-  // viewMode: "my" | "global"
-  const [viewMode, setViewMode] = useState("my");
+  const [viewMode, setViewMode] = useState("my"); // "my" | "global"
 
-  // Add-from-global modal state
+  // Modals
   const [addGlobalModal, setAddGlobalModal] = useState({ visible: false, product: null, price: "", stock: "" });
-
-  // old inline add form removed; modal used via showAddModal
+  const [showStockSelection, setShowStockSelection] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  
   const [newProduct, setNewProduct] = useState({ name: '', description: '', category: '', price: '', stock: '', image: '' });
-  const [editing, setEditing] = useState({});
   const [hasImagePermission, setHasImagePermission] = useState(false);
-  const [, setAddErrors] = useState({});
-  // preview modal removed — images are shown inline
+  const [hasCameraPermission, setHasCameraPermission] = useState(false);
+  const [addErrors, setAddErrors] = useState({});
 
-  // API base (ensure no trailing slash)
   const API_BASE = (BACKEND_URL || "").replace(/\/$/, "") + "/api/shopkeeper";
 
-  // Load token and shopId from AsyncStorage
+  // --- Permissions & Auth ---
   useEffect(() => {
     async function loadAuth() {
       try {
         const savedToken = await SecureStore.getItemAsync("shopkeeperToken");
         const savedUserId = await AsyncStorage.getItem("userId");
-        console.log("Products: Loaded auth - userId:", savedUserId, "token:", savedToken ? "exists" : "missing");
         if (savedToken && savedUserId) {
           setToken(savedToken);
           setShopId(Number(savedUserId));
         }
       } catch (err) {
         console.log("Products: Auth load error:", err);
-      }
-      finally {
+      } finally {
         setAuthLoading(false);
       }
     }
     loadAuth();
-  }, []);
 
-  useEffect(() => {
     (async () => {
       try {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        setHasImagePermission(status === 'granted');
-      } catch (_err) {
-        // ImagePicker permission error
-      }
+        const libStatus = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        setHasImagePermission(libStatus.status === 'granted');
+        const camStatus = await ImagePicker.requestCameraPermissionsAsync();
+        setHasCameraPermission(camStatus.status === 'granted');
+      } catch (_err) {}
     })();
   }, []);
 
-  // Helper to fetch and parse JSON with clearer errors and auto-attach Authorization when token available
+  // --- Fetch Helper ---
   const fetchJson = useCallback(async (url, opts = {}, timeoutMs = 15000) => {
     const headers = new Headers(opts.headers || {});
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const controller = new AbortController();
-    const signal = controller.signal;
     const id = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const finalOpts = { ...opts, headers, signal };
+      const finalOpts = { ...opts, headers, signal: controller.signal };
       const res = await fetch(url, finalOpts);
       clearTimeout(id);
 
@@ -143,145 +137,102 @@ function ProductCustomize() {
         try {
           data = JSON.parse(text);
         } catch (err) {
-          throw new Error(`Failed to parse JSON from ${url}: ${err.message}`);
+          throw new Error(`Failed to parse JSON: ${err.message}`);
         }
       } else {
-        throw new Error(`Non-JSON response from ${url}: ${text.slice(0, 200)}`);
+        if (res.status === 204) return null;
+        throw new Error(`Non-JSON response`);
       }
 
       if (!res.ok) {
-        // Handle verification status errors
         if (res.status === 403 && data?.verification_status) {
           setVerificationStatus(data.verification_status);
           throw new Error('VERIFICATION_REQUIRED');
         }
         const serverMsg = (data && data.message) ? data.message : JSON.stringify(data);
-        throw new Error(`HTTP ${res.status} ${res.statusText}: ${serverMsg}`);
+        throw new Error(`HTTP ${res.status}: ${serverMsg}`);
       }
       
-      // If we got here, user is verified
-      if (verificationStatus !== 'approved') {
+      if (verificationStatus !== 'approved' && verificationStatus !== null) {
         setVerificationStatus('approved');
       }
 
       return data;
     } catch (err) {
-      if (err.name === 'AbortError' || String(err).toLowerCase().includes('timeout')) {
-        throw new Error(`Request timeout (${timeoutMs}ms) while fetching ${url}`);
-      }
+      if (err.name === 'AbortError') throw new Error(`Timeout`);
       throw err;
     }
-  }, [token]);
+  }, [token, verificationStatus]);
 
-  // Fetch products (both global and shop-specific)
-  useEffect(() => {
-    if (!shopId || !token) return;
-
-    async function refreshProducts() {
-      try {
-        setLoading(true);
-
-        // fetch shopkeeper-owned products (created by this shop)
-        try {
-          console.log("Fetching products from:", `${API_BASE}/products`);
-          const myData = await fetchJson(`${API_BASE}/products`);
-          console.log("Products response:", JSON.stringify(myData).slice(0, 500));
-          const products = myData.products || [];
-          console.log("Products count:", products.length);
-          setMyProducts(products);
-          const mp = {};
-          const pStocks = {};
-          const pPrices = {};
-          products.forEach((p) => { mp[p.id] = p; pStocks[p.id] = p.stock != null ? String(p.stock) : ""; pPrices[p.id] = p.price != null ? String(p.price) : ""; });
-          setMyProductsMap(mp);
-          setStocks(pStocks);
-          setPrices(pPrices);
-        } catch (err) {
-          console.log("Products fetch error:", err.message);
-          if (err.message !== 'VERIFICATION_REQUIRED') {
-            // Only show alert for non-verification errors
-          }
-        }
-
-        // fetch global products
-        try {
-          setLoadingGlobal(true);
-          const gdata = await fetchJson(`${API_BASE}/global-products`);
-          setGlobalProducts(gdata.products || gdata.products || []);
-        } catch (_err) {
-          // Could not fetch global products
-        } finally {
-          setLoadingGlobal(false);
-        }
-
-      } catch (err) {
-        Alert.alert("Error", "Failed to load products: " + (err.message || err));
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    refreshProducts();
-  }, [shopId, token, fetchJson, API_BASE]);
-
-  // helper to refresh later
-  async function refreshProducts() {
+  // --- Data Loading ---
+  const refreshProducts = useCallback(async () => {
     if (!shopId || !token) return;
     try {
-      setLoading(true);
+      if (myProducts.length === 0) setLoading(true);
+      
       try {
         const myData = await fetchJson(`${API_BASE}/products`);
         const products = myData.products || [];
         setMyProducts(products);
+        
         const mp = {};
         const pStocks = {};
         const pPrices = {};
-        products.forEach((p) => { mp[p.id] = p; pStocks[p.id] = p.stock != null ? String(p.stock) : ""; pPrices[p.id] = p.price != null ? String(p.price) : ""; });
+        products.forEach((p) => { 
+          mp[p.id] = p; 
+          pStocks[p.id] = p.stock != null ? String(p.stock) : ""; 
+          pPrices[p.id] = p.price != null ? String(p.price) : ""; 
+        });
         setMyProductsMap(mp);
         setStocks(pStocks);
         setPrices(pPrices);
-      } catch (_err) {
-        // Could not fetch my products
+      } catch (err) {
+        if (err.message !== 'VERIFICATION_REQUIRED') {
+          console.log("Error fetching my products:", err);
+        }
       }
 
       try {
         setLoadingGlobal(true);
         const gdata = await fetchJson(`${API_BASE}/global-products`);
         setGlobalProducts(gdata.products || []);
-      } catch (err) {
-        // Could not fetch global products
+      } catch (_err) {
+        console.log("Error fetching global products:", _err);
       } finally {
         setLoadingGlobal(false);
       }
     } catch (err) {
-      // Refresh products error
+      Alert.alert("Error", "Failed to load products: " + (err.message || err));
     } finally {
       setLoading(false);
     }
-  }
+  }, [shopId, token, fetchJson, API_BASE, myProducts.length]);
 
+  useEffect(() => {
+    if (shopId && token) {
+        refreshProducts();
+    }
+  }, [shopId, token, refreshProducts]);
+
+  // --- Filtering ---
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    if (viewMode === "global") {
-      return (globalProducts || []).filter((p) => (p.name || "").toLowerCase().includes(q));
-    }
-    // show only products created by this shopkeeper
-    return (myProducts || []).filter((p) => (p.name || "").toLowerCase().includes(q));
+    const list = viewMode === "global" ? globalProducts : myProducts;
+    return (list || []).filter((p) => (p.name || "").toLowerCase().includes(q));
   }, [search, myProducts, globalProducts, viewMode]);
 
-  // Update a product's price/stock (owner edits own product)
+  // --- Actions ---
   async function saveProduct(productId, priceVal, stockVal) {
     if (!token) { Alert.alert('Not authenticated'); return; }
     setSavingIds((s) => ({ ...s, [productId]: true }));
     try {
-      // Build updates only for fields provided (avoid sending null unintentionally)
       const updates = {};
-      if (priceVal !== "" && priceVal !== null && priceVal !== undefined) {
+      if (priceVal !== "" && priceVal !== null) {
         const pnum = Number(priceVal);
         if (Number.isNaN(pnum) || pnum < 0) { Alert.alert('Invalid price'); return; }
         updates.price = pnum;
       }
-      if (stockVal !== "" && stockVal !== null && stockVal !== undefined) {
+      if (stockVal !== "" && stockVal !== null) {
         const snum = Number(stockVal);
         if (Number.isNaN(snum) || snum < 0) { Alert.alert('Invalid stock'); return; }
         updates.stock = snum;
@@ -294,12 +245,9 @@ function ProductCustomize() {
 
       const data = await fetchJson(`${API_BASE}/products/${productId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updates) });
       if (data.success) {
-        Alert.alert('Updated', 'Product saved');
-        // update local state optimistically
+        Alert.alert('Updated', 'Product saved successfully');
         setMyProducts((prev) => prev.map((p) => p.id === productId ? { ...p, ...updates } : p));
         setMyProductsMap((m) => ({ ...(m || {}), [productId]: { ...(m[productId] || {}), ...(updates) } }));
-        if (updates.price !== undefined) setPrices((s) => ({ ...s, [productId]: String(updates.price) }));
-        if (updates.stock !== undefined) setStocks((s) => ({ ...s, [productId]: String(updates.stock) }));
       } else {
         Alert.alert('Failed', data.message || 'Could not save product');
       }
@@ -311,22 +259,15 @@ function ProductCustomize() {
   }
 
   async function deleteProduct(productId) {
-    if (!token) { Alert.alert('Not authenticated'); return; }
     Alert.alert('Delete product', 'Delete this product permanently?', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive', onPress: async () => {
+      { text: 'Delete', style: 'destructive', onPress: async () => {
           setSavingIds((s) => ({ ...s, [productId]: true }));
           try {
             const data = await fetchJson(`${API_BASE}/products/${productId}`, { method: 'DELETE' });
             if (data.success) {
-              Alert.alert('Deleted', 'Product removed');
               setMyProducts((prev) => prev.filter((p) => p.id !== productId));
-              const mp = { ...myProductsMap };
-              delete mp[productId];
-              setMyProductsMap(mp);
-              const ps = { ...prices }; delete ps[productId]; setPrices(ps);
-              const ss = { ...stocks }; delete ss[productId]; setStocks(ss);
+              const mp = { ...myProductsMap }; delete mp[productId]; setMyProductsMap(mp);
             } else {
               Alert.alert('Failed', data.message || 'Could not delete product');
             }
@@ -340,23 +281,23 @@ function ProductCustomize() {
     ]);
   }
 
-  // Add new product (created by this shopkeeper)
   async function addProduct() {
-    if (!token) { Alert.alert('Not authenticated'); return; }
-    // client-side validation
+    if (!token) return;
     const errs = {};
     if (!newProduct.name || !newProduct.name.trim()) errs.name = 'Name is required';
     const parsedPrice = newProduct.price === '' ? null : Number(newProduct.price);
     const parsedStock = newProduct.stock === '' ? null : Number(newProduct.stock);
-    if (parsedPrice == null || Number.isNaN(parsedPrice) || parsedPrice < 0) errs.price = 'Enter a valid non-negative price';
-    if (parsedStock == null || Number.isNaN(parsedStock) || parsedStock < 0) errs.stock = 'Enter a valid non-negative stock';
+    if (parsedPrice == null || Number.isNaN(parsedPrice) || parsedPrice < 0) errs.price = 'Valid price required';
+    if (parsedStock == null || Number.isNaN(parsedStock) || parsedStock < 0) errs.stock = 'Valid stock required';
+    
     setAddErrors(errs);
     if (Object.keys(errs).length > 0) return;
+    
     setSavingIds((s) => ({ ...s, add: true }));
     try {
-      // If image is a local device URI (not an http URL), send multipart/form-data with the image file.
       let data;
       const isLocalImage = newProduct.image && !String(newProduct.image).startsWith('http');
+      
       if (isLocalImage) {
         const form = new FormData();
         form.append('name', newProduct.name);
@@ -364,32 +305,20 @@ function ProductCustomize() {
         form.append('category', newProduct.category || '');
         form.append('price', String(newProduct.price));
         form.append('stock', String(newProduct.stock));
-        try {
-          const uri = newProduct.image;
-          const uriParts = uri.split('.');
-          const ext = uriParts.length > 1 ? uriParts[uriParts.length - 1].split('?')[0] : 'jpg';
-          const mimeType = ext.toLowerCase() === 'png' ? 'image/png' : 'image/jpeg';
-          form.append('image', { uri: uri, name: `photo.${ext}`, type: mimeType });
-        } catch (err) {
-          // Could not append image to form data
-        }
+        
+        const uri = newProduct.image;
+        const uriParts = uri.split('.');
+        const ext = uriParts.length > 1 ? uriParts[uriParts.length - 1].split('?')[0] : 'jpg';
+        const mimeType = ext.toLowerCase() === 'png' ? 'image/png' : 'image/jpeg';
+        form.append('image', { uri: uri, name: `photo.${ext}`, type: mimeType });
 
         const res = await fetch(`${API_BASE}/products`, {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            // DO NOT set Content-Type for multipart in RN; fetch will set boundary
-          },
+          headers: { Authorization: `Bearer ${token}` },
           body: form,
         });
         const text = await res.text();
-        try {
-          data = text ? JSON.parse(text) : {};
-        } catch (_err) {
-          const snippet = text ? text.slice(0, 2000) : '<empty response>';
-          Alert.alert('Server response (non-JSON)', `Status ${res.status}\n\n${snippet}`);
-          throw new Error(`Invalid JSON response when creating product: HTTP ${res.status}`);
-        }
+        data = text ? JSON.parse(text) : {};
         if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
       } else {
         const body = {
@@ -400,23 +329,32 @@ function ProductCustomize() {
           stock: Number(newProduct.stock),
           image: newProduct.image || null,
         };
-        data = await fetchJson(`${API_BASE}/products`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
+        data = await fetchJson(`${API_BASE}/products`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       }
+
       if (data.success) {
-        Alert.alert('Added', 'Product created successfully');
-        const created = { id: data.id, shop_id: shopId, name: newProduct.name, description: newProduct.description, category: newProduct.category, price: parsedPrice, stock: parsedStock, image: newProduct.image || (data && data.product && data.product.image) || null, created_at: new Date().toISOString() };
+        Alert.alert('Added', 'Product created');
+        const created = { 
+          id: data.id, 
+          shop_id: shopId, 
+          name: newProduct.name, 
+          description: newProduct.description, 
+          category: newProduct.category, 
+          price: parsedPrice, 
+          stock: parsedStock, 
+          image: newProduct.image || (data.product && data.product.image) || null 
+        };
+        
         setMyProducts((prev) => [created, ...prev]);
         setMyProductsMap((m) => ({ ...(m || {}), [created.id]: created }));
         setPrices((p) => ({ ...(p || {}), [created.id]: String(parsedPrice) }));
         setStocks((s) => ({ ...(s || {}), [created.id]: String(parsedStock) }));
+        
         setNewProduct({ name: '', description: '', category: '', price: '', stock: '', image: '' });
-        setAddErrors({});
-        Keyboard.dismiss();
-        refreshProducts().catch((_e) => { });
+        setShowAddModal(false);
+        refreshProducts().catch(() => {});
+      } else {
+        Alert.alert('Failed', data.message || 'Could not add product');
       }
     } catch (err) {
       Alert.alert('Error', err.message || String(err));
@@ -425,7 +363,6 @@ function ProductCustomize() {
     }
   }
 
-  // Add from global products into shopkeeper catalog
   async function addFromGlobalConfirm() {
     const { product, price, stock } = addGlobalModal;
     if (!product) return;
@@ -433,15 +370,13 @@ function ProductCustomize() {
     const parsedStock = Number(stock);
     if (Number.isNaN(parsedStock) || parsedStock < 0) { Alert.alert('Invalid stock'); return; }
     const parsedPrice = price === "" || price == null ? null : Number(price);
-    if (parsedPrice != null && (Number.isNaN(parsedPrice) || parsedPrice < 0)) { Alert.alert('Invalid price'); return; }
-
+    
     setSavingIds((s) => ({ ...s, addGlobal: true }));
     try {
       const body = { global_product_id: product.id, price: parsedPrice, stock: parsedStock };
       const data = await fetchJson(`${API_BASE}/products/from-global`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (data.success) {
         Alert.alert('Added', 'Product added to your catalog');
-        // add returned product if provided, otherwise refresh
         if (data.product) {
           setMyProducts((prev) => [data.product, ...prev]);
           setMyProductsMap((m) => ({ ...(m || {}), [data.product.id]: data.product }));
@@ -464,450 +399,315 @@ function ProductCustomize() {
 
   async function pickImageForNew() {
     if (!hasImagePermission) {
-      Alert.alert('Permission required', 'Please allow photo library access in settings');
-      return;
+        Alert.alert('Permission', 'Please allow gallery access to pick images');
+        return;
     }
     try {
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7, allowsEditing: true });
-      const canceled = res.hasOwnProperty('cancelled') ? res.cancelled : res.hasOwnProperty('canceled') ? res.canceled : false;
-      if (!canceled) {
-        const uri = res.uri || (res.assets && res.assets[0] && res.assets[0].uri);
-        if (uri) {
-          setNewProduct((p) => ({ ...p, image: uri }));
-        }
+      const res = await ImagePicker.launchImageLibraryAsync({ 
+        mediaTypes: ImagePicker.MediaTypeOptions.Images, 
+        quality: 0.7, 
+        allowsEditing: true 
+      });
+      if (!res.canceled) {
+        const uri = res.uri || res.assets[0]?.uri;
+        if (uri) setNewProduct((p) => ({ ...p, image: uri }));
       }
-    } catch (err) {
-      // Pick image error
-    }
+    } catch (err) {}
   }
 
-  async function pickImageForEdit(productId) {
-    if (!hasImagePermission) {
-      Alert.alert('Permission required', 'Please allow photo library access in settings');
-      return;
-    }
-    try {
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7, allowsEditing: true });
-      const canceled = res.hasOwnProperty('cancelled') ? res.cancelled : res.hasOwnProperty('canceled') ? res.canceled : false;
-      if (!canceled) {
-        const uri = res.uri || (res.assets && res.assets[0] && res.assets[0].uri);
-        if (uri) {
-          // update myProducts state for preview/edit
-          setMyProducts((prev) => prev.map((p) => p.id === productId ? { ...p, image: uri } : p));
-          setMyProductsMap((prev) => ({ ...prev, [productId]: { ...(prev[productId] || {}), image: uri } }));
+  // Handle actions from the StockSelectionModal
+  async function handleSelectionMode(mode) {
+    setShowStockSelection(false);
+    
+    if (mode === 'manual') {
+        setShowAddModal(true);
+    } else if (mode === 'camera') {
+        if (!hasCameraPermission) {
+            Alert.alert('Permission Required', 'Camera access is needed to add products via camera.');
+            return;
         }
-      }
-    } catch (err) {
-      // Pick image error
-    }
-  }
-
-  // Update an existing product created by this shop
-  async function updateMyProduct(productId, updates) {
-    if (!token) { Alert.alert('Not authenticated'); return; }
-    setSavingIds((s) => ({ ...s, [productId]: true }));
-    try {
-      // If image is a local device URI, send multipart/form-data
-      let data;
-      const isLocalImage = updates.image && !String(updates.image).startsWith('http');
-      if (isLocalImage) {
-        const form = new FormData();
-        if (updates.name) form.append('name', updates.name);
-        if (updates.category) form.append('category', updates.category);
-        if (updates.description !== undefined) form.append('description', updates.description || '');
         try {
-          const uri = updates.image;
-          const uriParts = uri.split('.');
-          const ext = uriParts.length > 1 ? uriParts[uriParts.length - 1].split('?')[0] : 'jpg';
-          const mimeType = ext.toLowerCase() === 'png' ? 'image/png' : 'image/jpeg';
-          form.append('image', { uri: uri, name: `photo.${ext}`, type: mimeType });
+            const res = await ImagePicker.launchCameraAsync({
+                mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                quality: 0.6,
+                allowsEditing: true,
+            });
+            
+            if (!res.canceled) {
+                const uri = res.uri || res.assets[0]?.uri;
+                if (uri) {
+                    setNewProduct(p => ({ ...p, image: uri }));
+                    // Slight delay to allow modal to close smoothly before opening form
+                    setTimeout(() => setShowAddModal(true), 500);
+                }
+            }
         } catch (err) {
-          // Could not append image to form data for update
+            Alert.alert('Camera Error', 'Could not launch camera');
         }
-
-        const res = await fetch(`${API_BASE}/products/${productId}`, {
-          method: 'PUT',
-          headers: { Authorization: `Bearer ${token}` },
-          body: form,
-        });
-        const text = await res.text();
-        try {
-          data = text ? JSON.parse(text) : {};
-        } catch (err) {
-          throw new Error(`Invalid JSON response when updating product: ${err.message}`);
-        }
-        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
-      } else {
-        // only send fields present in 'updates'
-        const payload = {};
-        if (updates.name !== undefined) payload.name = updates.name;
-        if (updates.category !== undefined) payload.category = updates.category;
-        if (updates.description !== undefined) payload.description = updates.description;
-        data = await fetchJson(`${API_BASE}/products/${productId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      }
-      if (data.success) {
-        Alert.alert('Updated', 'Product updated');
-        setEditing((e) => ({ ...e, [productId]: false }));
-        await refreshProducts();
-      } else {
-        Alert.alert('Failed', data.message || 'Could not update product');
-      }
-    } catch (err) {
-      Alert.alert('Error', err.message || String(err));
-    } finally {
-      setSavingIds((s) => ({ ...s, [productId]: false }));
+    } else if (mode === 'barcode') {
+        Alert.alert(
+            'Barcode Scanner',
+            'Scanner integration pending. Please enter manually for now.',
+            [
+                { text: 'Enter Manually', onPress: () => setShowAddModal(true) },
+                { text: 'Cancel', style: 'cancel' }
+            ]
+        );
     }
   }
 
-  if (authLoading) {
+  if (authLoading || loading) {
     return (
-      <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
-        <ActivityIndicator size="large" color={colors.accent} />
-        <Text style={{ marginTop: 12, color: colors.subtext }}>Checking authentication...</Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (!token || !shopId) {
-    return (
-      <SafeAreaView
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: colors.background,
-          padding: 32,
-        }}
-      >
-        <Text style={{ fontSize: 48, marginBottom: 16, color: colors.accent }}>🔒</Text>
-        <Text style={{ color: colors.subtext, fontSize: 20, textAlign: "center", marginBottom: 16 }}>
-          You are not logged in. Please sign in to view products.
-        </Text>
-        <TouchableOpacity
-          onPress={() => router.replace("/signin")}
-          style={{ backgroundColor: colors.accent, paddingVertical: 12, paddingHorizontal: 32, borderRadius: 8 }}
-        >
-          <Text style={{ color: colors.buttonText, fontWeight: "700", fontSize: 16 }}>Sign In</Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
-  if (loading) {
-    return (
-      <SafeAreaView
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: colors.background,
-        }}
-      >
-        <ActivityIndicator size="large" color={colors.accent} />
-        <Text style={{ marginTop: 12, color: colors.subtext }}>Loading products...</Text>
-      </SafeAreaView>
-    );
-  }
-
-  // Show verification pending/rejected message
-  if (verificationStatus && verificationStatus !== 'approved') {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-          <Text style={{ fontSize: 48, marginBottom: 16 }}>
-            {verificationStatus === 'pending' ? '...' : 'X'}
-          </Text>
-          <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text, textAlign: 'center', marginBottom: 12 }}>
-            {verificationStatus === 'pending' ? 'Verification Pending' : 'Account Not Verified'}
-          </Text>
-          <Text style={{ fontSize: 15, color: colors.subtext, textAlign: 'center', lineHeight: 22 }}>
-            {verificationStatus === 'pending' 
-              ? 'Your account is awaiting admin approval. You will be able to manage products once verified.'
-              : 'Your account verification was denied. Please contact support for assistance.'}
-          </Text>
-        </View>
+      <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: THEME.background }}>
+        <ActivityIndicator size="large" color={THEME.accent} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: THEME.background }}>
+      <StatusBar barStyle="light-content" backgroundColor={THEME.background} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: width < 500 ? 12 : 32, paddingTop: 16, paddingBottom: 8 }}>
-          {/* Header */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 }}>
+          {/* Header Row */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <View>
-              <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>Products</Text>
-              <Text style={{ color: colors.subtext, marginTop: 2 }}>{viewMode === "my" ? `${myProducts.length} in your catalog` : `${globalProducts.length} global products`}</Text>
+              <Text style={{ fontSize: 26, fontWeight: '800', color: THEME.text }}>Inventory</Text>
+              <Text style={{ color: THEME.subtext, fontSize: 14 }}>
+                {viewMode === "my" ? `${myProducts.length} in your catalog` : `${globalProducts.length} global products`}
+              </Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flexDirection: 'row', borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
-                <TouchableOpacity onPress={() => setViewMode("my")} style={{ paddingVertical: 8, paddingHorizontal: 12, backgroundColor: viewMode === "my" ? colors.button : colors.card }}>
-                  <Text style={{ color: viewMode === "my" ? colors.buttonText : colors.text, fontWeight: '700' }}>My</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setViewMode("global")} style={{ paddingVertical: 8, paddingHorizontal: 12, backgroundColor: viewMode === "global" ? colors.button : colors.card }}>
-                  <Text style={{ color: viewMode === "global" ? colors.buttonText : colors.text, fontWeight: '700' }}>Global</Text>
-                </TouchableOpacity>
-              </View>
+            
+            <TouchableOpacity 
+              onPress={() => setShowStockSelection(true)} 
+              style={{ backgroundColor: THEME.button, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Ionicons name="add" size={20} color={THEME.buttonText} />
+              <Text style={{ color: THEME.buttonText, fontWeight: '700', fontSize: 14 }}>Add Product</Text>
+            </TouchableOpacity>
+          </View>
 
-              {/* Floating Add button now available; keep header compact */}
-              {viewMode === "my" && (
-                <TouchableOpacity onPress={() => setShowAddModal(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Add Product" style={{ backgroundColor: colors.button, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12 }}>
-                  <Text style={{ color: colors.buttonText, fontWeight: '700' }}>Add</Text>
+          {/* Search & Toggle */}
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 12 }}>
+            <View style={{ flex: 1, position: 'relative' }}>
+                <View style={{ position: 'absolute', left: 14, top: 14, zIndex: 1 }}>
+                    <Ionicons name="search" size={20} color={THEME.subtext} />
+                </View>
+                <TextInput
+                    placeholder={viewMode === "my" ? "Search inventory..." : "Search global..."}
+                    placeholderTextColor={THEME.subtext}
+                    value={search}
+                    onChangeText={setSearch}
+                    style={{ 
+                        backgroundColor: THEME.border, 
+                        color: THEME.text, 
+                        borderRadius: 12, 
+                        paddingVertical: 12, 
+                        paddingLeft: 44, 
+                        paddingRight: 12, 
+                        fontSize: 16 
+                    }}
+                />
+            </View>
+            <View style={{ flexDirection: 'row', backgroundColor: THEME.border, borderRadius: 12, padding: 4 }}>
+                <TouchableOpacity onPress={() => setViewMode("my")} style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: viewMode === 'my' ? THEME.card : 'transparent', borderRadius: 8 }}>
+                   <Text style={{ color: viewMode === 'my' ? THEME.text : THEME.subtext, fontWeight: '600', fontSize: 12 }}>My</Text>
                 </TouchableOpacity>
-              )}
+                <TouchableOpacity onPress={() => setViewMode("global")} style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: viewMode === 'global' ? THEME.card : 'transparent', borderRadius: 8 }}>
+                   <Text style={{ color: viewMode === 'global' ? THEME.text : THEME.subtext, fontWeight: '600', fontSize: 12 }}>Global</Text>
+                </TouchableOpacity>
             </View>
           </View>
 
-          {/* Add product modal is rendered below as a Modal to keep UI clean */}
-          <View style={{ marginBottom: 16, alignSelf: 'center' }}>
-            <Text style={{ fontWeight: '700', color: colors.subtext }}>{viewMode === "my" ? `${myProducts.length} in your catalog` : `${globalProducts.length} global products`}</Text>
-          </View>
-          <TextInput
-            placeholder="Search products..."
-            placeholderTextColor={isDark ? '#a1a1aa' : '#6e6e73'}
-            value={search}
-            onChangeText={setSearch}
-            style={{
-              padding: width < 500 ? 12 : 18,
-              borderRadius: 16,
-              borderWidth: 1.5,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
-              color: colors.text,
-              fontSize: width < 500 ? 16 : 18,
-              marginBottom: 18,
-              shadowColor: colors.shadow,
-              shadowOpacity: 0.08,
-              shadowRadius: 6,
-              elevation: 2,
-            }}
-          />
+          {/* Restocking Banner (Only in My View) */}
+          {viewMode === "my" && (
+            <View style={{ marginBottom: 8, backgroundColor: THEME.successBg, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: THEME.successBorder, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Ionicons name="sync-circle" size={32} color={THEME.accent} />
+                <View style={{ flex: 1 }}>
+                    <Text style={{ color: THEME.accent, fontWeight: '700', fontSize: 15, marginBottom: 2 }}>Automatic Restocking Enabled</Text>
+                    <Text style={{ color: THEME.subtext, fontSize: 13 }}>Low stock will be automatically reordered to baseline</Text>
+                </View>
+            </View>
+          )}
         </View>
 
+        {/* Product List */}
         <FlatList
           data={filtered}
-          keyExtractor={(item) => (viewMode === "global" ? `g-${item.id}` : (item.id ? item.id.toString() : Math.random().toString()))}
-          extraData={{ prices, stocks, savingIds, myProductsMap, editing, viewMode }}
-          contentContainerStyle={{ paddingHorizontal: width < 500 ? 8 : 32, paddingBottom: 40, paddingTop: 6, flexGrow: 1 }}
+          keyExtractor={(item) => (viewMode === "global" ? `g-${item.id}` : String(item.id))}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
           renderItem={({ item }) => {
             const isGlobal = viewMode === "global";
-            // Prefer explicit category fields; fallback to common alternate keys or to first line of description
-            const categoryDisplay =
-              item.category ||
-              item.category_name ||
-              item.type ||
-              item.subcategory ||
-              (typeof item.description === "string" && item.description.trim() ? item.description.split("\n")[0] : "") ||
-              "";
-            const rawPrice = isGlobal ? (item.price != null ? String(item.price) : "") : (prices[item.id] ?? (item.price != null ? String(item.price) : ""));
-            const rawStock = isGlobal ? "" : (stocks[item.id] ?? (item.stock != null ? String(item.stock) : ""));
-            const price = rawPrice != null ? rawPrice : "";
-            const stock = rawStock != null ? rawStock : "";
-            const isSavedByShopkeeper = viewMode === "my" ? true : !!myProductsMap[item.id];
+            const categoryDisplay = item.category || item.category_name || (typeof item.description === "string" ? item.description.split("\n")[0] : "") || "Uncategorized";
+            
+            const stock = isGlobal ? "" : (stocks[item.id] ?? (item.stock != null ? String(item.stock) : ""));
+            const price = isGlobal ? "" : (prices[item.id] ?? (item.price != null ? String(item.price) : ""));
+            const lowStock = Number(stock) < 10;
+
             return (
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderRadius: 14,
-                  marginBottom: 18,
-                  padding: width < 500 ? 12 : 16,
-                  shadowColor: colors.shadow,
-                  shadowOpacity: 0.08,
-                  shadowRadius: 6,
-                  elevation: 2,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Image source={{ uri: item.image }} style={{ width: width < 500 ? 64 : 88, height: width < 500 ? 64 : 88, borderRadius: 12 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '800', fontSize: width < 500 ? 16 : 18, color: colors.text }}>{item.name}</Text>
-                    <Text style={{ color: colors.subtext, marginTop: 4 }}>{categoryDisplay || item.description || ""}</Text>
-                    {isGlobal ? (
-                      <Text style={{ color: colors.accent, marginTop: 6, fontWeight: '700' }}>Global product</Text>
-                    ) : (
-                      <Text style={{ color: colors.accent, marginTop: 6, fontWeight: '700' }}>Saved for your shop</Text>
-                    )}
-                    {viewMode === "my" && myProductsMap[item.id] && (
-                      <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <View style={{ backgroundColor: isDark ? '#1f2937' : '#eef2ff', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 }}>
-                          <Text style={{ color: isDark ? '#9ca3af' : '#4338ca', fontSize: 12, fontWeight: '700' }}>Owner</Text>
+              <View style={{ backgroundColor: THEME.card, borderRadius: 16, marginBottom: 16, overflow: 'hidden', borderWidth: 1, borderColor: THEME.border }}>
+                <View style={{ flexDirection: 'row', padding: 16 }}>
+                    {/* Image Column */}
+                    <View style={{ alignItems: 'center', marginRight: 16 }}>
+                        <Image source={{ uri: item.image }} style={{ width: 80, height: 80, borderRadius: 12, backgroundColor: THEME.border }} />
+                        {!isGlobal && (
+                            <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
+                                <Text style={{ color: THEME.text, fontWeight: '600', fontSize: 12 }}>- 5 </Text>
+                                <Ionicons name="arrow-forward" size={12} color={THEME.subtext} />
+                            </View>
+                        )}
+                    </View>
+
+                    {/* Info Column */}
+                    <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={{ color: THEME.text, fontSize: 17, fontWeight: '700', marginBottom: 4 }}>{item.name}</Text>
+                                <Text style={{ color: THEME.subtext, fontSize: 14 }}>{categoryDisplay}</Text>
+                            </View>
+                            <Text style={{ color: THEME.subtext, fontSize: 12 }}>ID: {item.id}</Text>
                         </View>
-                      </View>
-                    )}
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ color: colors.subtext }}>ID: {item.id}</Text>
-                  </View>
+
+                        {!isGlobal && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: 12 }}>
+                                <Ionicons name="refresh-circle" size={16} color={THEME.accent} style={{ marginRight: 4 }} />
+                                <Text style={{ color: THEME.accent, fontSize: 12, fontWeight: '600' }}>Auto Restocking: On</Text>
+                            </View>
+                        )}
+
+                        {/* Stock Input Row */}
+                        {!isGlobal && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                <View style={{ flex: 1, backgroundColor: THEME.inputBg, borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: THEME.border }}>
+                                    <TextInput 
+                                        value={stock}
+                                        onChangeText={(t) => setStocks(s => ({...s, [item.id]: t}))}
+                                        keyboardType="numeric"
+                                        style={{ color: THEME.text, flex: 1, paddingVertical: 10, fontSize: 15 }}
+                                    />
+                                    <Text style={{ color: THEME.subtext, fontSize: 13, marginLeft: 4 }}>units</Text>
+                                </View>
+                                <TouchableOpacity 
+                                    onPress={() => saveProduct(item.id, price, stock)} 
+                                    disabled={!!savingIds[item.id]}
+                                    style={{ backgroundColor: THEME.button, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20 }}
+                                >
+                                    {savingIds[item.id] ? <ActivityIndicator color={THEME.buttonText} size="small" /> : <Text style={{ color: THEME.buttonText, fontWeight: '700', fontSize: 13 }}>Edit Baseline</Text>}
+                                </TouchableOpacity>
+                            </View>
+                        )}
+
+                        {/* Price & Delete Row */}
+                        {!isGlobal && (
+                           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                              <Text style={{ color: THEME.subtext, fontSize: 12, marginRight: 8 }}>Price:</Text>
+                              <TextInput 
+                                  value={price}
+                                  onChangeText={(t) => setPrices(p => ({...p, [item.id]: t}))}
+                                  keyboardType="numeric"
+                                  style={{ color: THEME.text, backgroundColor: THEME.inputBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, minWidth: 60, textAlign: 'right', fontSize: 13, borderWidth: 1, borderColor: THEME.border }}
+                              />
+                              <TouchableOpacity onPress={() => deleteProduct(item.id)} style={{ marginLeft: 'auto' }}>
+                                  <Ionicons name="trash-outline" color={THEME.danger} size={18} />
+                              </TouchableOpacity>
+                           </View>
+                        )}
+
+                        {/* Reorder Warning */}
+                        {!isGlobal && lowStock && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                                <Ionicons name="alert-circle-outline" size={16} color={THEME.warning} style={{ marginRight: 4 }} />
+                                <Text style={{ color: THEME.warning, fontSize: 12, fontWeight: '600' }}>Reorder Soon</Text>
+                            </View>
+                        )}
+                    </View>
                 </View>
 
-                {/* Owner edit only shown when viewing my products */}
-                {!isGlobal && editing[item.id] && myProductsMap[item.id] ? (
-                  <View style={{ marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: isDark ? '#111827' : '#fbfbff' }}>
-                    <TextInput placeholder="Name" placeholderTextColor={colors.placeholder} defaultValue={String(myProductsMap[item.id].name || item.name)} onChangeText={(t) => setMyProducts((prev) => prev.map((p) => p.id === item.id ? { ...p, name: t } : p))} style={{ padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8, marginBottom: 8, color: colors.text }} />
-                    
-                    {/* Category Dropdown for Edit */}
-                    <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, marginBottom: 8, backgroundColor: colors.card }}>
-                      <Picker
-                        selectedValue={myProductsMap[item.id].category || item.category || ''}
-                        onValueChange={(itemValue) => setMyProducts((prev) => prev.map((p) => p.id === item.id ? { ...p, category: itemValue } : p))}
-                        style={{ color: colors.text }}
-                        dropdownIconColor={colors.text}
-                      >
-                        <Picker.Item label="Select Category" value="" />
-                        {PRODUCT_CATEGORIES.map((cat) => (
-                          <Picker.Item key={cat} label={cat} value={cat} />
-                        ))}
-                      </Picker>
-                    </View>
-
-                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-                      <TouchableOpacity onPress={() => pickImageForEdit(item.id)} style={{ padding: 8, backgroundColor: colors.card, borderRadius: 8 }}>
-                        <Text style={{ color: colors.text, fontWeight: '700' }}>Pick image</Text>
-                      </TouchableOpacity>
-                      {(myProductsMap[item.id] && myProductsMap[item.id].image) || item.image ? (
-                        <Image source={{ uri: (myProductsMap[item.id] && myProductsMap[item.id].image) || item.image }} style={{ width: 56, height: 56, borderRadius: 8 }} />
-                      ) : null}
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <TouchableOpacity onPress={() => {
-                        const current = myProducts.find((p) => p.id === item.id) || myProductsMap[item.id];
-                        updateMyProduct(item.id, { name: current.name, category: current.category, image: current.image });
-                      }} style={{ padding: 10, backgroundColor: colors.button, borderRadius: 8 }}>
-                        {savingIds[item.id] ? <ActivityIndicator color={colors.buttonText} /> : <Text style={{ color: colors.buttonText, fontWeight: '700' }}>Save</Text>}
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setEditing((e) => ({ ...e, [item.id]: false }))} style={{ padding: 10, backgroundColor: colors.card, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}>
-                        <Text style={{ color: colors.text, fontWeight: '700' }}>Cancel</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : null}
-
-                {/* Price/stock inputs for owner view */}
+                {/* Card Footer */}
                 {!isGlobal && (
-                  <View style={{ marginTop: 12, flexDirection: 'row', gap: 10 }}>
-                    <TextInput placeholder="Price" placeholderTextColor={colors.placeholder} value={price} onChangeText={(text) => setPrices((prev) => ({ ...prev, [item.id]: text }))} keyboardType="numeric" style={{ flex: 1, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text }} />
-                    <TextInput placeholder="Stock" placeholderTextColor={colors.placeholder} value={stock} onChangeText={(text) => setStocks((prev) => ({ ...prev, [item.id]: text }))} keyboardType="numeric" style={{ flex: 1, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text }} />
-                  </View>
+                    <View style={{ backgroundColor: THEME.cardFooter, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ color: THEME.accent, fontWeight: '600', fontSize: 13 }}>Stock Restocks to {stock || '...'} units</Text>
+                        <Ionicons name="chevron-forward" size={16} color={THEME.subtext} />
+                    </View>
                 )}
-
-                <View style={{ marginTop: 12, flexDirection: 'row', gap: 10 }}>
-                  {isGlobal ? (
-                    <TouchableOpacity onPress={() => {
-                      setAddGlobalModal({ visible: true, product: item, price: item.price != null ? String(item.price) : "", stock: "1" });
-                    }} disabled={!!savingIds[`g-${item.id}`]} style={{ flex: 1, backgroundColor: colors.button, paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}>
-                      {savingIds[`g-${item.id}`] ? <ActivityIndicator color={colors.buttonText} /> : <Text style={{ color: colors.buttonText, fontWeight: '800' }}>Add to my shop</Text>}
-                    </TouchableOpacity>
-                  ) : (
-                    <TouchableOpacity onPress={() => saveProduct(item.id, prices[item.id] ?? price, stocks[item.id] ?? stock)} disabled={!!savingIds[item.id]} style={{ flex: 1, backgroundColor: colors.button, paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}>
-                      {savingIds[item.id] ? <ActivityIndicator color={colors.buttonText} /> : <Text style={{ color: colors.buttonText, fontWeight: '800' }}>{isSavedByShopkeeper ? 'Update' : 'Save'}</Text>}
-                    </TouchableOpacity>
-                  )}
-
-                  {!isGlobal && isSavedByShopkeeper && (
-                    <TouchableOpacity onPress={() => deleteProduct(item.id)} disabled={!!savingIds[item.id]} style={{ paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', backgroundColor: '#ff3b30' }}>
-                      {savingIds[item.id] ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800' }}>Remove</Text>}
-                    </TouchableOpacity>
-                  )}
-                </View>
+                {isGlobal && (
+                   <View style={{ padding: 16, paddingTop: 0 }}>
+                      <TouchableOpacity 
+                        onPress={() => setAddGlobalModal({ visible: true, product: item, price: item.price ? String(item.price) : "", stock: "1" })}
+                        style={{ backgroundColor: THEME.button, padding: 12, borderRadius: 12, alignItems: 'center' }}
+                      >
+                          <Text style={{ color: THEME.buttonText, fontWeight: '700' }}>Add to my shop</Text>
+                      </TouchableOpacity>
+                   </View>
+                )}
               </View>
             );
           }}
           ListEmptyComponent={
-            <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32 }}>
-              <Text style={{ color: colors.subtext, fontWeight: '700', marginBottom: 8 }}>
-                {search ? 'No matching products.' : viewMode === "global" ? 'No global products.' : 'No products in your catalog.'}
-              </Text>
-              {!search ? (
-                <Text style={{ color: colors.subtext }}>{viewMode === "global" ? "Browse global products and tap 'Add to my shop'." : "Use \"Add Product\" to add items to your shop."}</Text>
-              ) : null}
+            <View style={{ alignItems: "center", padding: 32 }}>
+              <Text style={{ color: THEME.subtext, fontWeight: '600' }}>No items found.</Text>
             </View>
           }
         />
-        {/* Add Product Modal (existing) */}
+
+        {/* Stock Selection Modal */}
+        <StockSelectionModal 
+            visible={showStockSelection}
+            onClose={() => setShowStockSelection(false)}
+            onSelect={handleSelectionMode}
+            colors={THEME}
+        />
+
+        {/* Manual Add Product Modal */}
         <Modal visible={showAddModal} animationType="slide" transparent={true} onRequestClose={() => setShowAddModal(false)}>
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', padding: 20 }}>
-            <View style={{ width: '100%', maxWidth: 700, backgroundColor: colors.card, borderRadius: 12, padding: 16 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginBottom: 8 }}>Add Product</Text>
-              <TextInput placeholder="Name" value={newProduct.name} onChangeText={(t) => setNewProduct((p) => ({ ...p, name: t }))} placeholderTextColor={colors.placeholder} style={{ padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 6, color: colors.text }} />
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 20 }}>
+            <View style={{ backgroundColor: THEME.card, borderRadius: 20, padding: 20 }}>
+              <Text style={{ color: THEME.text, fontSize: 20, fontWeight: '800', marginBottom: 16 }}>New Product</Text>
               
-              {/* Category Dropdown */}
-              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 10, backgroundColor: colors.card }}>
-                <Picker
-                  selectedValue={newProduct.category}
-                  onValueChange={(itemValue) => setNewProduct((p) => ({ ...p, category: itemValue }))}
-                  style={{ color: colors.text }}
-                  dropdownIconColor={colors.text}
-                >
-                  <Picker.Item label="Select Category" value="" />
-                  {PRODUCT_CATEGORIES.map((cat) => (
-                    <Picker.Item key={cat} label={cat} value={cat} />
-                  ))}
+              <TextInput placeholder="Name" value={newProduct.name} onChangeText={t => setNewProduct(p=>({...p,name:t}))} placeholderTextColor={THEME.placeholder} style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 4 }} />
+              {addErrors.name && <Text style={{color: THEME.danger, fontSize: 12, marginBottom: 8, marginLeft: 4}}>{addErrors.name}</Text>}
+              {!addErrors.name && <View style={{height: 12}} />}
+
+              <View style={{ backgroundColor: THEME.inputBg, borderRadius: 10, marginBottom: 12, overflow:'hidden' }}>
+                <Picker selectedValue={newProduct.category} onValueChange={v => setNewProduct(p=>({...p,category:v}))} style={{ color: THEME.text }} dropdownIconColor={THEME.text}>
+                  <Picker.Item label="Select Category" value="" color={THEME.subtext} />
+                  {PRODUCT_CATEGORIES.map(c => <Picker.Item key={c} label={c} value={c} color={THEME.text} />)}
                 </Picker>
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                <TextInput placeholder="Price" keyboardType="numeric" value={newProduct.price} onChangeText={(t) => setNewProduct((p) => ({ ...p, price: t }))} placeholderTextColor={colors.placeholder} style={{ flex: 1, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text }} />
-                <TextInput placeholder="Stock" keyboardType="numeric" value={newProduct.stock} onChangeText={(t) => setNewProduct((p) => ({ ...p, stock: t }))} placeholderTextColor={colors.placeholder} style={{ flex: 1, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text }} />
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 4 }}>
+                <TextInput placeholder="Price" keyboardType="numeric" value={newProduct.price} onChangeText={t => setNewProduct(p=>({...p,price:t}))} placeholderTextColor={THEME.placeholder} style={{ flex: 1, backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12 }} />
+                <TextInput placeholder="Stock" keyboardType="numeric" value={newProduct.stock} onChangeText={t => setNewProduct(p=>({...p,stock:t}))} placeholderTextColor={THEME.placeholder} style={{ flex: 1, backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12 }} />
               </View>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 10 }}>
-                <TouchableOpacity onPress={pickImageForNew} style={{ padding: 10, backgroundColor: colors.card, borderRadius: 8 }}>
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>Pick image</Text>
-                </TouchableOpacity>
-                {newProduct.image ? (
-                  <>
-                    <Image source={{ uri: newProduct.image }} style={{ width: 60, height: 60, borderRadius: 8 }} />
-                    <TouchableOpacity onPress={() => setNewProduct((p) => ({ ...p, image: '' }))} style={{ marginLeft: 8 }}>
-                      <Text style={{ color: 'crimson' }}>Clear</Text>
-                    </TouchableOpacity>
-                  </>
-                ) : null}
-              </View>
-              <TextInput placeholder="Description" value={newProduct.description} onChangeText={(t) => setNewProduct((p) => ({ ...p, description: t }))} placeholderTextColor={colors.placeholder} style={{ padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 10, color: colors.text }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                <TouchableOpacity onPress={() => setShowAddModal(false)} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.card }}>
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={async () => { await addProduct(); setShowAddModal(false); }} disabled={!!savingIds.add} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.button }}>
-                  {savingIds.add ? <ActivityIndicator color={colors.buttonText} /> : <Text style={{ color: colors.buttonText, fontWeight: '700' }}>Create</Text>}
-                </TouchableOpacity>
+              {(addErrors.price || addErrors.stock) && <Text style={{color: THEME.danger, fontSize: 12, marginBottom: 8, marginLeft: 4}}>{addErrors.price || addErrors.stock}</Text>}
+              {!(addErrors.price || addErrors.stock) && <View style={{height: 12}} />}
+
+              <TouchableOpacity onPress={pickImageForNew} style={{ backgroundColor: THEME.inputBg, padding: 12, borderRadius: 10, marginBottom: 16, alignItems: 'center' }}>
+                <Text style={{ color: THEME.accent, fontWeight: '600' }}>{newProduct.image ? 'Change Image' : 'Pick Image'}</Text>
+              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
+                <TouchableOpacity onPress={() => setShowAddModal(false)} style={{ padding: 12 }}><Text style={{ color: THEME.subtext, fontWeight: '600' }}>Cancel</Text></TouchableOpacity>
+                <TouchableOpacity onPress={addProduct} style={{ backgroundColor: THEME.button, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}><Text style={{ color: THEME.buttonText, fontWeight: '700' }}>Create</Text></TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
 
-        {/* Add-from-global modal */}
+        {/* Add Global Modal */}
         <Modal visible={addGlobalModal.visible} animationType="slide" transparent={true} onRequestClose={() => setAddGlobalModal({ visible: false, product: null, price: "", stock: "" })}>
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', padding: 20 }}>
-            <View style={{ width: '100%', maxWidth: 520, backgroundColor: colors.card, borderRadius: 12, padding: 16 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginBottom: 8 }}>Add Global Product</Text>
-              <Text style={{ color: colors.subtext, marginBottom: 8 }}>{addGlobalModal.product ? addGlobalModal.product.name : ''}</Text>
-              <TextInput placeholder="Price (optional)" keyboardType="numeric" value={addGlobalModal.price} onChangeText={(t) => setAddGlobalModal((s) => ({ ...s, price: t }))} placeholderTextColor={colors.placeholder} style={{ padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 10, color: colors.text }} />
-              <TextInput placeholder="Stock (required)" keyboardType="numeric" value={addGlobalModal.stock} onChangeText={(t) => setAddGlobalModal((s) => ({ ...s, stock: t }))} placeholderTextColor={colors.placeholder} style={{ padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 10, marginBottom: 10, color: colors.text }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                <TouchableOpacity onPress={() => setAddGlobalModal({ visible: false, product: null, price: "", stock: "" })} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.card }}>
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => addFromGlobalConfirm()} disabled={!!savingIds.addGlobal} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.button }}>
-                  {savingIds.addGlobal ? <ActivityIndicator color={colors.buttonText} /> : <Text style={{ color: colors.buttonText, fontWeight: '700' }}>Add to my shop</Text>}
-                </TouchableOpacity>
-              </View>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 20 }}>
+            <View style={{ backgroundColor: THEME.card, borderRadius: 20, padding: 20 }}>
+               <Text style={{ color: THEME.text, fontSize: 18, fontWeight: '700', marginBottom: 4 }}>Add Global Item</Text>
+               <Text style={{ color: THEME.subtext, marginBottom: 16 }}>{addGlobalModal.product?.name}</Text>
+               <TextInput placeholder="Price" keyboardType="numeric" value={addGlobalModal.price} onChangeText={t => setAddGlobalModal(s=>({...s,price:t}))} placeholderTextColor={THEME.placeholder} style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 12 }} />
+               <TextInput placeholder="Stock" keyboardType="numeric" value={addGlobalModal.stock} onChangeText={t => setAddGlobalModal(s=>({...s,stock:t}))} placeholderTextColor={THEME.placeholder} style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 16 }} />
+               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+                 <TouchableOpacity onPress={() => setAddGlobalModal({visible:false, product:null, price:"", stock:""})} style={{ padding: 12 }}><Text style={{ color: THEME.subtext, fontWeight: '600' }}>Cancel</Text></TouchableOpacity>
+                 <TouchableOpacity onPress={addFromGlobalConfirm} style={{ backgroundColor: THEME.button, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}><Text style={{ color: THEME.buttonText, fontWeight: '700' }}>Add</Text></TouchableOpacity>
+               </View>
             </View>
           </View>
         </Modal>
-
-        {/* Floating Add button */}
-        {viewMode === "my" && (
-          <TouchableOpacity onPress={() => setShowAddModal(true)} style={{ position: 'absolute', right: 20, bottom: 30, backgroundColor: colors.button, padding: 16, borderRadius: 28, elevation: 6 }} accessibilityRole="button" accessibilityLabel="Add Product">
-            <Text style={{ color: colors.buttonText, fontWeight: '800', fontSize: 16 }}>＋</Text>
-          </TouchableOpacity>
-        )}
-
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

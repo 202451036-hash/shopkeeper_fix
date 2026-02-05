@@ -67,6 +67,10 @@ export default function SignUp() {
     setAlert({ visible: false, title: '', message: '', type: 'info', buttons: [] });
   };
 
+  const handleGoogleSignUp = () => {
+    showAlert("Coming Soon", "Google Sign Up is currently being implemented.", "info");
+  };
+
   // Fetch user's location on mount
   useEffect(() => {
     (async () => {
@@ -161,11 +165,8 @@ export default function SignUp() {
         aspect: [1, 1],
         quality: 0.7,
       });
-      const canceled = res.hasOwnProperty("canceled")
-        ? res.canceled
-        : res.hasOwnProperty("cancelled")
-        ? res.canceled
-        : false;
+      const canceled = res.canceled || res.cancelled;
+      
       if (!canceled) {
         const uri = res.uri || (res.assets && res.assets[0] && res.assets[0].uri);
         if (uri) setAvatar(uri);
@@ -468,6 +469,47 @@ export default function SignUp() {
               }}
             >
               {loading ? "Signing Up..." : "Sign Up"}
+            </Text>
+          </TouchableOpacity>
+
+          {/* OR Divider and Google Sign Up */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 20 }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+            <Text style={{ marginHorizontal: 10, color: colors.subtext, fontSize: width * 0.035 }}>OR</Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+          </View>
+
+          <TouchableOpacity
+            style={{
+              paddingVertical: 16,
+              borderRadius: 18,
+              backgroundColor: colors.card,
+              alignItems: "center",
+              flexDirection: "row",
+              justifyContent: "center",
+              borderWidth: 1.5,
+              borderColor: colors.border,
+              shadowColor: colors.shadow,
+              shadowOpacity: isDark ? 0.15 : 0.05,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 2,
+              width: "100%",
+            }}
+            onPress={handleGoogleSignUp}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="logo-google" size={22} color={colors.text} style={{ marginRight: 10 }} />
+            <Text
+              style={{
+                color: colors.text,
+                textAlign: "center",
+                fontWeight: "700",
+                fontSize: width * 0.05,
+                letterSpacing: 0.5,
+              }}
+            >
+              Sign up with Google
             </Text>
           </TouchableOpacity>
 

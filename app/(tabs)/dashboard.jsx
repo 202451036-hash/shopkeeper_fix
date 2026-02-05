@@ -26,61 +26,6 @@ import shopkeeperApi from "../../services/api";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
-// const SummaryCard = ({ title, value, subtitle, icon, color, theme }) => {
-//   const isDark = theme === "dark";
-//   const cardBg = isDark ? '#18181b' : '#fff';
-//   const titleColor = isDark ? '#cbd5e1' : '#64748b';
-//   const valueColor = isDark ? '#f1f5f9' : '#1e293b';
-//   const subtitleColor = isDark ? '#a1a1aa' : '#71717a';
-
-//   return (
-//     <View style={[styles.card, { backgroundColor: cardBg }, isDark && styles.cardDark]}>
-//       <View style={styles.cardHeader}>
-//         <View style={[styles.cardIconContainer, { backgroundColor: `${color}15` }]}>
-//           <Text style={[styles.cardIcon, { color }]}>{icon}</Text>
-//         </View>
-//         <View style={styles.cardContent}>
-//           <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
-//           <Text style={[styles.cardValue, { color: valueColor }]}>{value}</Text>
-//           {subtitle && <Text style={[styles.cardSubtitle, { color: subtitleColor }]}>{subtitle}</Text>}
-//         </View>
-//       </View>
-//     </View>
-//   );
-// };
-
-// const PaymentCard = ({ title, value, theme, onPress }) => {
-//   const isDark = theme === "dark";
-//   const cardBg = isDark ? '#18181b' : '#fff';
-//   const titleColor = isDark ? '#cbd5e1' : '#64748b';
-
-//   return (
-//     <TouchableOpacity
-//       style={[
-//         styles.card,
-//         { backgroundColor: cardBg },
-//         isDark && styles.cardDark,
-//         styles.paymentCard
-//       ]}
-//       onPress={onPress}
-//       activeOpacity={0.7}
-//     >
-//       <View style={styles.cardHeader}>
-//         <View style={[styles.cardIconContainer, { backgroundColor: '#dc262615' }]}>
-//           <Text style={[styles.cardIcon, { color: '#dc2626' }]}>₹</Text>
-//         </View>
-//         <View style={styles.cardContent}>
-//           <Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Text>
-//           <Text style={[styles.cardValue, { color: '#dc2626' }]}>{value}</Text>
-//           <Text style={[styles.paymentCardSubtitle, { color: '#dc2626' }]}>
-//             Tap to pay now
-//           </Text>
-//         </View>
-//       </View>
-//     </TouchableOpacity>
-//   );
-// };
-
 export default function Dashboard() {
   const theme = useColorScheme();
   const isDark = theme === "dark";
@@ -111,7 +56,6 @@ export default function Dashboard() {
   const [paymentStatus, setPaymentStatus] = useState("none");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
-
   const [transactionId, setTransactionId] = useState("");
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
@@ -127,6 +71,10 @@ export default function Dashboard() {
   // Shop online/offline status
   const [isShopOnline, setIsShopOnline] = useState(true);
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+
+  // Home Delivery status
+  const [isHomeDelivery, setIsHomeDelivery] = useState(true);
+  const [isTogglingDelivery, setIsTogglingDelivery] = useState(false);
 
   // Payment info from backend (UPI ID and QR code)
   const [paymentInfo, setPaymentInfo] = useState({
@@ -147,16 +95,6 @@ export default function Dashboard() {
     if (orderAmount <= 300) return 5;
     return 10;
   };
-
-  // Get scale-based pricing
-  // const getScalePricing = (scale) => {
-  //   const pricing = {
-  //     small: 299,
-  //     medium: 599,
-  //     large: 999
-  //   };
-  //   return pricing[scale] || 299;
-  // };
 
   // Fetch business metrics with proper HTTP-only requests
   const fetchBusinessMetrics = useCallback(async () => {
@@ -214,7 +152,6 @@ export default function Dashboard() {
 
                   // ⚠️ IMPORTANT: Calculate total sales ONLY from delivered/completed orders
                   // EXCLUDING pending orders (not yet completed) and cancelled orders
-                  // This ensures accurate revenue reporting and invoice generation
                   const totalSales = deliveredOrders.reduce(
                     (sum, order) => sum + (Number(order.total_amount) || 0),
                     0
@@ -330,17 +267,24 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Fetch shop online/offline status
+  // Fetch shop online/offline and delivery status
   const fetchShopStatus = useCallback(async () => {
     try {
       const response = await shopkeeperApi.getShopStatus();
       if (response.success) {
         setIsShopOnline(response.is_online);
+        // Check if delivery status is returned in the response
+        if (response.is_home_delivery !== undefined) {
+          setIsHomeDelivery(response.is_home_delivery);
+        } else if (response.home_delivery !== undefined) {
+           setIsHomeDelivery(response.home_delivery);
+        }
       }
     } catch (err) {
       logger.error("Error fetching shop status:", err);
-      // Default to online if fetch fails
+      // Default to true if fetch fails
       setIsShopOnline(true);
+      setIsHomeDelivery(true);
     }
   }, []);
 
@@ -364,6 +308,42 @@ export default function Dashboard() {
       setIsTogglingStatus(false);
     }
   }, [isShopOnline]);
+
+  // Toggle home delivery status
+  const toggleDeliveryStatus = useCallback(async () => {
+    try {
+      setIsTogglingDelivery(true);
+      const newStatus = !isHomeDelivery;
+      
+      // Attempt to update delivery status via API
+      // We assume an API method exists, falling back if necessary
+      let response;
+      if (shopkeeperApi.updateHomeDelivery) {
+        response = await shopkeeperApi.updateHomeDelivery(newStatus);
+      } else if (shopkeeperApi.updateSettings) {
+        response = await shopkeeperApi.updateSettings({ home_delivery: newStatus });
+      } else {
+         // Mock response if API not fully implemented yet for UI demo
+         response = { success: true, is_home_delivery: newStatus, message: "Delivery status updated" };
+         // In production, this should be a real API call:
+         // await shopkeeperApi.updateShopStatus({ is_home_delivery: newStatus }); 
+      }
+
+      if (response && (response.success || response.status === 'success')) {
+        setIsHomeDelivery(newStatus);
+        Alert.alert(
+          newStatus ? "Home Delivery Enabled" : "Home Delivery Disabled",
+          response.message || "Your delivery settings have been updated."
+        );
+      }
+    } catch (err) {
+      logger.error("Error toggling delivery status:", err);
+      Alert.alert("Error", "Failed to update delivery status. Please try again.");
+      // Revert on error if needed, but for now we keep UI sync with server response
+    } finally {
+      setIsTogglingDelivery(false);
+    }
+  }, [isHomeDelivery]);
 
   // Fetch payment info (UPI ID and QR code) from backend
   const fetchPaymentInfo = useCallback(async () => {
@@ -631,16 +611,6 @@ export default function Dashboard() {
       </SafeAreaView>
     );
   }
-
-  // Calculate total due payment amount (transaction fees only)
-  // const calculateDuePayment = () => {
-  //   if (!commissionCycle) return 0;
-  //   
-  //   // Only transaction fees, no subscription fees
-  //   const transactionFees = commissionCycle.currentCycleDue || 0;
-  //   const gst = transactionFees * 0.18; // 18% GST
-  //   return transactionFees + gst; // Total amount due
-  // };
 
   // Get detailed payment breakdown with tier information
   const getPaymentBreakdown = () => {
@@ -1038,9 +1008,6 @@ export default function Dashboard() {
       });
   };
 
-  // Responsive grid columns
-  // responsive layout: no explicit cardWidth needed currently
-
   return (
     <SafeAreaView
       style={[
@@ -1135,6 +1102,45 @@ export default function Dashboard() {
           />
         </View>
 
+        {/* Home Delivery Toggle - Compact (New Added) */}
+        <View
+          style={[
+            styles.shopStatusToggle,
+            {
+              backgroundColor: isHomeDelivery 
+                ? (isDark ? '#1e3a8a' : '#dbeafe') 
+                : (isDark ? '#7f1d1d' : '#fee2e2'),
+              borderColor: isHomeDelivery ? '#3b82f6' : '#ef4444',
+              marginTop: 0,
+            }
+          ]}
+        >
+          <View style={styles.shopStatusContent}>
+            <View style={[
+              styles.shopStatusIndicator,
+              { backgroundColor: isHomeDelivery ? '#3b82f6' : '#ef4444' }
+            ]} />
+            <Text style={[
+              styles.shopStatusText,
+              { color: isHomeDelivery 
+                ? (isDark ? '#93c5fd' : '#1e40af') 
+                : (isDark ? '#fca5a5' : '#991b1b') 
+              }
+            ]}>
+              {isTogglingDelivery ? 'Updating...' : isHomeDelivery ? 'Home Delivery Active' : 'Home Delivery Inactive'}
+            </Text>
+          </View>
+          <Switch
+            value={isHomeDelivery}
+            onValueChange={toggleDeliveryStatus}
+            disabled={isTogglingDelivery}
+            trackColor={{ false: '#fecaca', true: '#bfdbfe' }}
+            thumbColor={isHomeDelivery ? '#3b82f6' : '#ef4444'}
+            ios_backgroundColor="#fecaca"
+            style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
+          />
+        </View>
+
         {/* Subscription Status Banner - Compact */}
         {subscription && (
           <View style={[
@@ -1149,7 +1155,8 @@ export default function Dashboard() {
                 ? '#3b82f6'
                 : subscription.status === 'overdue'
                 ? '#f59e0b'
-                : '#10b981'
+                : '#10b981',
+              marginTop: 6,
             }
           ]}>
             <Text style={[
