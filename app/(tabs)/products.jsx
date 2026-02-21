@@ -21,8 +21,10 @@ import { Picker } from '@react-native-picker/picker';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from '@expo/vector-icons';
 
-// Import the Stock Selection component
+// Import the Stock Selection component and Barcode Scanner
 import StockSelectionModal from '../stock';
+import BarcodeScanner from '../../components/BarcodeScanner';
+import inventoryApi from '../../services/inventoryApi';
 
 const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL;
 
@@ -80,6 +82,8 @@ function ProductCustomize() {
   const [addGlobalModal, setAddGlobalModal] = useState({ visible: false, product: null, price: "", stock: "" });
   const [showStockSelection, setShowStockSelection] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [barcodeRestockModal, setBarcodeRestockModal] = useState({ visible: false, product: null, quantity: "" });
   
   const [newProduct, setNewProduct] = useState({ name: '', description: '', category: '', price: '', stock: '', image: '' });
   const [hasImagePermission, setHasImagePermission] = useState(false);
@@ -415,6 +419,99 @@ function ProductCustomize() {
     } catch (err) {}
   }
 
+  // Handle barcode scan result
+  async function handleBarcodeScan(barcode) {
+    setShowBarcodeScanner(false);
+    
+    if (!barcode || !shopId) return;
+    
+    try {
+      setSavingIds((s) => ({ ...s, barcodeLookup: true }));
+      
+      // Lookup product by barcode
+      const result = await inventoryApi.lookupBarcode(barcode);
+      
+      if (result.success && result.product) {
+        const product = result.product;
+        
+        // Check if product already exists in shop
+        if (result.source === 'shop_product') {
+          // Product exists - show restock modal
+          setBarcodeRestockModal({
+            visible: true,
+            product: product,
+            quantity: "10"
+          });
+        } else {
+          // Product from global catalog - add to shop
+          Alert.alert(
+            'Product Found',
+            `${product.name}\nPrice: ₹${product.price || 0}\n\nAdd to your shop?`,
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { 
+                text: 'Add', 
+                onPress: () => {
+                  setAddGlobalModal({
+                    visible: true,
+                    product: product,
+                    price: product.price ? String(product.price) : "",
+                    stock: "10"
+                  });
+                }
+              }
+            ]
+          );
+        }
+      } else {
+        Alert.alert(
+          'Product Not Found',
+          `Barcode: ${barcode}\n\nProduct not found in catalog. Add manually?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Add Manually', onPress: () => setShowAddModal(true) }
+          ]
+        );
+      }
+    } catch (err) {
+      Alert.alert('Error', err.message || 'Failed to lookup barcode');
+    } finally {
+      setSavingIds((s) => ({ ...s, barcodeLookup: false }));
+    }
+  }
+
+  // Handle restock from barcode
+  async function handleBarcodeRestock() {
+    const { product, quantity } = barcodeRestockModal;
+    if (!product || !quantity) return;
+    
+    const parsedQty = Number(quantity);
+    if (Number.isNaN(parsedQty) || parsedQty <= 0) {
+      Alert.alert('Invalid Quantity', 'Please enter a valid quantity');
+      return;
+    }
+    
+    try {
+      setSavingIds((s) => ({ ...s, barcodeRestock: true }));
+      
+      const result = await inventoryApi.restockProduct(product.barcode, parsedQty, shopId);
+      
+      if (result.success) {
+        Alert.alert('Success', `Added ${parsedQty} units to ${product.name}`);
+        setBarcodeRestockModal({ visible: false, product: null, quantity: "" });
+        
+        // Refresh products to show updated stock
+        await refreshProducts();
+      } else {
+        Alert.alert('Failed', result.message || 'Could not restock product');
+      }
+    } catch (err) {
+      Alert.alert('Error', err.message || 'Failed to restock product');
+    } finally {
+      setSavingIds((s) => ({ ...s, barcodeRestock: false }));
+    }
+  }
+
   // Handle actions from the StockSelectionModal
   async function handleSelectionMode(mode) {
     setShowStockSelection(false);
@@ -445,14 +542,7 @@ function ProductCustomize() {
             Alert.alert('Camera Error', 'Could not launch camera');
         }
     } else if (mode === 'barcode') {
-        Alert.alert(
-            'Barcode Scanner',
-            'Scanner integration pending. Please enter manually for now.',
-            [
-                { text: 'Enter Manually', onPress: () => setShowAddModal(true) },
-                { text: 'Cancel', style: 'cancel' }
-            ]
-        );
+        setShowBarcodeScanner(true);
     }
   }
 
@@ -708,6 +798,55 @@ function ProductCustomize() {
             </View>
           </View>
         </Modal>
+
+        {/* Barcode Restock Modal */}
+        <Modal visible={barcodeRestockModal.visible} animationType="slide" transparent={true} onRequestClose={() => setBarcodeRestockModal({ visible: false, product: null, quantity: "" })}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 20 }}>
+            <View style={{ backgroundColor: THEME.card, borderRadius: 20, padding: 20 }}>
+               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+                 <Ionicons name="cube-outline" size={24} color={THEME.accent} style={{ marginRight: 12 }} />
+                 <Text style={{ color: THEME.text, fontSize: 18, fontWeight: '700' }}>Restock Product</Text>
+               </View>
+               <Text style={{ color: THEME.text, fontSize: 16, marginBottom: 4 }}>{barcodeRestockModal.product?.name}</Text>
+               <Text style={{ color: THEME.subtext, fontSize: 14, marginBottom: 16 }}>Current Stock: {barcodeRestockModal.product?.stock || 0} units</Text>
+               <TextInput 
+                 placeholder="Quantity to add" 
+                 keyboardType="numeric" 
+                 value={barcodeRestockModal.quantity} 
+                 onChangeText={t => setBarcodeRestockModal(s=>({...s,quantity:t}))} 
+                 placeholderTextColor={THEME.placeholder} 
+                 style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 16 }} 
+               />
+               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+                 <TouchableOpacity onPress={() => setBarcodeRestockModal({visible:false, product:null, quantity:""})} style={{ padding: 12 }}>
+                   <Text style={{ color: THEME.subtext, fontWeight: '600' }}>Cancel</Text>
+                 </TouchableOpacity>
+                 <TouchableOpacity 
+                   onPress={handleBarcodeRestock} 
+                   disabled={!!savingIds.barcodeRestock}
+                   style={{ backgroundColor: THEME.button, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                 >
+                   {savingIds.barcodeRestock ? (
+                     <ActivityIndicator color={THEME.buttonText} size="small" />
+                   ) : (
+                     <>
+                       <Ionicons name="add-circle" size={18} color={THEME.buttonText} />
+                       <Text style={{ color: THEME.buttonText, fontWeight: '700' }}>Restock</Text>
+                     </>
+                   )}
+                 </TouchableOpacity>
+               </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Barcode Scanner */}
+        <BarcodeScanner 
+          visible={showBarcodeScanner}
+          onClose={() => setShowBarcodeScanner(false)}
+          onScan={handleBarcodeScan}
+          colors={THEME}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
