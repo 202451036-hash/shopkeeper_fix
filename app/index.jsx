@@ -1,7 +1,6 @@
 
 // File top (entry)
 import 'react-native-gesture-handler';
-import 'react-native-reanimated';
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useEffect } from "react";
@@ -14,12 +13,26 @@ import {
     useColorScheme,
     View,
 } from "react-native";
+import logger from "../utils/logger";
+
+console.log('🚀 [index.jsx] FILE LOADED - Top level');
+
 // Removed CSS import because default Metro config doesn't support CSS files.
 // import './globals.css';
 export default function WelcomeScreen() {
+  console.log('🚀 [index.jsx] WelcomeScreen function called');
+  
   const { width } = Dimensions.get("window");
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
+  
+  console.log('📱 [index.jsx] Screen dimensions:', { width });
+  console.log('🎨 [index.jsx] Color scheme:', colorScheme);
+  
+  logger.info('=== WelcomeScreen rendered ===');
+  logger.debug('Screen width:', width);
+  logger.debug('Color scheme:', colorScheme);
+  
   const colors = {
     background: isDark ? '#101014' : '#f8fafc',
     card: isDark ? '#23232a' : '#fff',
@@ -36,15 +49,27 @@ export default function WelcomeScreen() {
 
     // Auto-redirect if already logged in
   useEffect(() => {
+    console.log('🔐 [index.jsx] useEffect - Checking auth token...');
     (async () => {
-      const token = await SecureStore.getItemAsync("shopkeeperToken");
-      if (token) {
-        router.replace("/(tabs)/orders");
+      try {
+        logger.info('Checking for existing auth token...');
+        const token = await SecureStore.getItemAsync("shopkeeperToken");
+        if (token) {
+          console.log('✅ [index.jsx] Token found, redirecting to orders...');
+          logger.log('✓ Token found, redirecting to orders...');
+          router.replace("/(tabs)/orders");
+        } else {
+          console.log('ℹ️ [index.jsx] No token found, showing welcome screen');
+          logger.info('No token found, showing welcome screen');
+        }
+      } catch (error) {
+        console.error('❌ [index.jsx] Error checking auth token:', error);
+        logger.error('Error checking auth token:', error);
       }
     })();
   }, []);
 
-
+  console.log('🎨 [index.jsx] Rendering WelcomeScreen UI');
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: width * 0.06 }}>
@@ -82,7 +107,11 @@ export default function WelcomeScreen() {
               shadowOffset: { width: 0, height: 2 },
               elevation: 3,
             }}
-            onPress={() => router.push("/signup")}
+            onPress={() => {
+              console.log('🔘 [index.jsx] Get Started button pressed');
+              logger.info('Get Started button pressed');
+              router.push("/signup");
+            }}
             activeOpacity={0.85}
           >
             <Text style={{ color: colors.buttonText, textAlign: 'center', fontWeight: '700', fontSize: width * 0.052, letterSpacing: 0.5 }}>
@@ -100,7 +129,11 @@ export default function WelcomeScreen() {
               width: '100%',
               alignItems: 'center',
             }}
-            onPress={() => router.push("/signin")}
+            onPress={() => {
+              console.log('🔘 [index.jsx] Sign In button pressed');
+              logger.info('Sign In button pressed');
+              router.push("/signin");
+            }}
             activeOpacity={0.85}
           >
             <Text style={{ color: colors.button, textAlign: 'center', fontWeight: '700', fontSize: width * 0.052, letterSpacing: 0.5 }}>

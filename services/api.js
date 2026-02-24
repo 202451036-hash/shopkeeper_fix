@@ -165,6 +165,27 @@ class ShopkeeperApiService {
     });
   }
 
+  // Dashboard Summary - Get complete dashboard data
+  async getDashboardSummary() {
+    return this.request('/shopkeeper/dashboard/summary');
+  }
+
+  // Home Delivery Status Toggle
+  async updateHomeDelivery(homeDeliveryActive) {
+    return this.request('/shopkeeper/dashboard/home-delivery-status', {
+      method: 'PATCH',
+      body: { homeDeliveryActive },
+    });
+  }
+
+  // Online Status Toggle (alternative endpoint)
+  async updateOnlineStatus(isOnline) {
+    return this.request('/shopkeeper/dashboard/online-status', {
+      method: 'PATCH',
+      body: { isOnline },
+    });
+  }
+
   async updateExpoPushToken(expoPushToken) {
     const shopkeeperId = await AsyncStorage.getItem('userId');
     if (!shopkeeperId) {

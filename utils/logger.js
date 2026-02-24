@@ -1,17 +1,20 @@
 /**
  * Production-safe logger utility
  * Automatically disables console logs in production builds
+ * VERBOSE MODE ENABLED FOR DEBUGGING
  */
 
 const isDevelopment = __DEV__;
+const VERBOSE_DEBUG = true; // Enable verbose debugging
 
 export const logger = {
   /**
    * Log general information (disabled in production)
    */
   log: (...args) => {
-    if (isDevelopment) {
-      console.log(...args);
+    if (isDevelopment || VERBOSE_DEBUG) {
+      const timestamp = new Date().toISOString();
+      console.log(`[${timestamp}] [LOG]`, ...args);
     }
   },
 
@@ -19,8 +22,9 @@ export const logger = {
    * Log errors (always enabled, but sanitized in production)
    */
   error: (...args) => {
-    if (isDevelopment) {
-      console.error(...args);
+    const timestamp = new Date().toISOString();
+    if (isDevelopment || VERBOSE_DEBUG) {
+      console.error(`[${timestamp}] [ERROR]`, ...args);
     } else {
       // In production, log to error tracking service (e.g., Sentry)
       // Sentry.captureException(args[0]);
@@ -32,8 +36,9 @@ export const logger = {
    * Log warnings (disabled in production)
    */
   warn: (...args) => {
-    if (isDevelopment) {
-      console.warn(...args);
+    if (isDevelopment || VERBOSE_DEBUG) {
+      const timestamp = new Date().toISOString();
+      console.warn(`[${timestamp}] [WARN]`, ...args);
     }
   },
 
@@ -41,8 +46,9 @@ export const logger = {
    * Log debug information (disabled in production)
    */
   debug: (...args) => {
-    if (isDevelopment) {
-      console.debug(...args);
+    if (isDevelopment || VERBOSE_DEBUG) {
+      const timestamp = new Date().toISOString();
+      console.debug(`[${timestamp}] [DEBUG]`, ...args);
     }
   },
 
@@ -50,8 +56,9 @@ export const logger = {
    * Log info (disabled in production)
    */
   info: (...args) => {
-    if (isDevelopment) {
-      console.info(...args);
+    if (isDevelopment || VERBOSE_DEBUG) {
+      const timestamp = new Date().toISOString();
+      console.info(`[${timestamp}] [INFO]`, ...args);
     }
   },
 };

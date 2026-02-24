@@ -51,7 +51,7 @@ export default {
             "compileSdkVersion": 35,
             "targetSdkVersion": 34,
             "minSdkVersion": 24,
-            "ndkVersion": "25.1.8937393"
+            "ndkVersion": "28.2.13676358"
           },
           "ios": {
             "deploymentTarget": "15.1"

@@ -267,18 +267,13 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Fetch shop online/offline and delivery status
+  // Fetch shop online/offline and delivery status from dashboard summary
   const fetchShopStatus = useCallback(async () => {
     try {
-      const response = await shopkeeperApi.getShopStatus();
-      if (response.success) {
-        setIsShopOnline(response.is_online);
-        // Check if delivery status is returned in the response
-        if (response.is_home_delivery !== undefined) {
-          setIsHomeDelivery(response.is_home_delivery);
-        } else if (response.home_delivery !== undefined) {
-           setIsHomeDelivery(response.home_delivery);
-        }
+      const response = await shopkeeperApi.getDashboardSummary();
+      if (response.success && response.data) {
+        setIsShopOnline(response.data.isOnline);
+        setIsHomeDelivery(response.data.homeDeliveryActive);
       }
     } catch (err) {
       logger.error("Error fetching shop status:", err);
@@ -293,9 +288,9 @@ export default function Dashboard() {
     try {
       setIsTogglingStatus(true);
       const newStatus = !isShopOnline;
-      const response = await shopkeeperApi.updateShopStatus(newStatus);
+      const response = await shopkeeperApi.updateOnlineStatus(newStatus);
       if (response.success) {
-        setIsShopOnline(response.is_online);
+        setIsShopOnline(response.isOnline);
         Alert.alert(
           newStatus ? "Shop Online" : "Shop Offline",
           response.message
@@ -315,22 +310,10 @@ export default function Dashboard() {
       setIsTogglingDelivery(true);
       const newStatus = !isHomeDelivery;
       
-      // Attempt to update delivery status via API
-      // We assume an API method exists, falling back if necessary
-      let response;
-      if (shopkeeperApi.updateHomeDelivery) {
-        response = await shopkeeperApi.updateHomeDelivery(newStatus);
-      } else if (shopkeeperApi.updateSettings) {
-        response = await shopkeeperApi.updateSettings({ home_delivery: newStatus });
-      } else {
-         // Mock response if API not fully implemented yet for UI demo
-         response = { success: true, is_home_delivery: newStatus, message: "Delivery status updated" };
-         // In production, this should be a real API call:
-         // await shopkeeperApi.updateShopStatus({ is_home_delivery: newStatus }); 
-      }
+      const response = await shopkeeperApi.updateHomeDelivery(newStatus);
 
-      if (response && (response.success || response.status === 'success')) {
-        setIsHomeDelivery(newStatus);
+      if (response && response.success) {
+        setIsHomeDelivery(response.homeDeliveryActive);
         Alert.alert(
           newStatus ? "Home Delivery Enabled" : "Home Delivery Disabled",
           response.message || "Your delivery settings have been updated."
@@ -339,7 +322,6 @@ export default function Dashboard() {
     } catch (err) {
       logger.error("Error toggling delivery status:", err);
       Alert.alert("Error", "Failed to update delivery status. Please try again.");
-      // Revert on error if needed, but for now we keep UI sync with server response
     } finally {
       setIsTogglingDelivery(false);
     }
@@ -1016,7 +998,7 @@ export default function Dashboard() {
       ]}
     >
       <ScrollView
-        contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: 'center' }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1024,393 +1006,182 @@ export default function Dashboard() {
               setRefreshing(true);
               fetchAllData();
             }}
+            tintColor={isDark ? zinc[400] : zinc[600]}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
-        {/* Professional Header */}
-        <View style={styles.header}>
-          <View style={styles.headerContent}>
-            <View>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
-                <Text
-                  style={[
-                    styles.headerTitle,
-                    { color: isDark ? zinc[100] : zinc[900], marginRight: 10 },
-                  ]}
-                >
-                  Business Dashboard
+        {/* Hero Header with Gradient Effect */}
+        <View style={[styles.heroHeader, { backgroundColor: isDark ? zinc[800] : '#fff' }]}>
+          <View style={styles.heroGradient}>
+            <View style={styles.heroContent}>
+              <View style={styles.heroTitleRow}>
+                <Text style={[styles.heroTitle, { color: isDark ? zinc[50] : zinc[900] }]}>
+                  Dashboard
                 </Text>
-
-                <View style={[styles.statusBadge, { backgroundColor: "#10b981" }]}>
-                  <View style={styles.statusDot} />
-                  <Text style={styles.statusBadgeText}>Live</Text>
+                <View style={styles.liveBadge}>
+                  <View style={styles.livePulse} />
+                  <Text style={styles.liveBadgeText}>LIVE</Text>
                 </View>
               </View>
-
-              <Text
-                style={[
-                  styles.headerSubtitle,
-                  { color: isDark ? zinc[400] : zinc[500], textAlign: 'center' },
-                ]}
-              >
+              <Text style={[styles.heroDate, { color: isDark ? zinc[400] : zinc[600] }]}>
                 {new Date().toLocaleDateString("en-US", {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
+                  weekday: "short",
+                  month: "short",
                   day: "numeric",
                 })}
               </Text>
             </View>
-          </View>
-        </View>
 
-        {/* Shop Online/Offline Toggle - Compact */}
-        <View
-          style={[
-            styles.shopStatusToggle,
-            {
-              backgroundColor: isShopOnline 
-                ? (isDark ? '#064e3b' : '#d1fae5') 
-                : (isDark ? '#7f1d1d' : '#fee2e2'),
-              borderColor: isShopOnline ? '#10b981' : '#ef4444',
-            }
-          ]}
-        >
-          <View style={styles.shopStatusContent}>
-            <View style={[
-              styles.shopStatusIndicator,
-              { backgroundColor: isShopOnline ? '#10b981' : '#ef4444' }
-            ]} />
-            <Text style={[
-              styles.shopStatusText,
-              { color: isShopOnline 
-                ? (isDark ? '#6ee7b7' : '#065f46') 
-                : (isDark ? '#fca5a5' : '#991b1b') 
-              }
-            ]}>
-              {isTogglingStatus ? 'Updating...' : isShopOnline ? 'Online' : 'Offline'}
-            </Text>
-          </View>
-          <Switch
-            value={isShopOnline}
-            onValueChange={toggleShopStatus}
-            disabled={isTogglingStatus}
-            trackColor={{ false: '#fecaca', true: '#bbf7d0' }}
-            thumbColor={isShopOnline ? '#10b981' : '#ef4444'}
-            ios_backgroundColor="#fecaca"
-            style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
-          />
-        </View>
-
-        {/* Home Delivery Toggle - Compact (New Added) */}
-        <View
-          style={[
-            styles.shopStatusToggle,
-            {
-              backgroundColor: isHomeDelivery 
-                ? (isDark ? '#1e3a8a' : '#dbeafe') 
-                : (isDark ? '#7f1d1d' : '#fee2e2'),
-              borderColor: isHomeDelivery ? '#3b82f6' : '#ef4444',
-              marginTop: 0,
-            }
-          ]}
-        >
-          <View style={styles.shopStatusContent}>
-            <View style={[
-              styles.shopStatusIndicator,
-              { backgroundColor: isHomeDelivery ? '#3b82f6' : '#ef4444' }
-            ]} />
-            <Text style={[
-              styles.shopStatusText,
-              { color: isHomeDelivery 
-                ? (isDark ? '#93c5fd' : '#1e40af') 
-                : (isDark ? '#fca5a5' : '#991b1b') 
-              }
-            ]}>
-              {isTogglingDelivery ? 'Updating...' : isHomeDelivery ? 'Home Delivery Active' : 'Home Delivery Inactive'}
-            </Text>
-          </View>
-          <Switch
-            value={isHomeDelivery}
-            onValueChange={toggleDeliveryStatus}
-            disabled={isTogglingDelivery}
-            trackColor={{ false: '#fecaca', true: '#bfdbfe' }}
-            thumbColor={isHomeDelivery ? '#3b82f6' : '#ef4444'}
-            ios_backgroundColor="#fecaca"
-            style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
-          />
-        </View>
-
-        {/* Subscription Status Banner - Compact */}
-        {subscription && (
-          <View style={[
-            styles.subscriptionBanner,
-            { 
-              backgroundColor: subscription.status === 'trial' 
-                ? '#eff6ff' 
-                : subscription.status === 'overdue' 
-                ? '#fef3c7' 
-                : '#f0fdf4',
-              borderLeftColor: subscription.status === 'trial'
-                ? '#3b82f6'
-                : subscription.status === 'overdue'
-                ? '#f59e0b'
-                : '#10b981',
-              marginTop: 6,
-            }
-          ]}>
-            <Text style={[
-              styles.subscriptionTitle,
-              { 
-                color: subscription.status === 'trial'
-                  ? '#1e40af'
-                  : subscription.status === 'overdue'
-                  ? '#92400e'
-                  : '#065f46'
-              }
-            ]}>
-              {subscription.status === 'trial' && `🎉 Trial: ${subscription.trialDaysRemaining} days left`}
-              {subscription.status === 'active' && '✓ Active'}
-              {subscription.status === 'overdue' && `⚠ Overdue: ${subscription.graceDaysRemaining} days`}
-            </Text>
-          </View>
-        )}
-
-        {/* Key Metrics Section - Card Based */}
-        <View style={styles.metricsSection}>
-          <View style={styles.metricsGrid}>
-            {/* Total Sales Card */}
-            <TouchableOpacity
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: isDark ? zinc[800] : "#fff",
-                  borderColor: isDark ? zinc[700] : zinc[200],
-                  minHeight: expandedCard === "sales" ? 180 : 130,
-                },
-              ]}
-              onPress={() => setExpandedCard(expandedCard === "sales" ? null : "sales")}
-              activeOpacity={0.7}
-            >
-              <Text
+            {/* Status Pills Row */}
+            <View style={styles.statusPillsRow}>
+              {/* Shop Status Pill */}
+              <TouchableOpacity
                 style={[
-                  styles.metricValue,
-                  { color: isDark ? zinc[100] : zinc[900] },
+                  styles.statusPill,
+                  {
+                    backgroundColor: isShopOnline
+                      ? 'rgba(16, 185, 129, 0.15)'
+                      : 'rgba(239, 68, 68, 0.15)',
+                    borderColor: isShopOnline ? '#10b981' : '#ef4444',
+                  },
                 ]}
+                onPress={toggleShopStatus}
+                disabled={isTogglingStatus}
+                activeOpacity={0.7}
               >
+                <View style={[styles.statusPillDot, { backgroundColor: isShopOnline ? '#10b981' : '#ef4444' }]} />
+                <Text style={[styles.statusPillText, { color: isShopOnline ? '#10b981' : '#ef4444' }]}>
+                  {isShopOnline ? 'Online' : 'Offline'}
+                </Text>
+              </TouchableOpacity>
+
+              {/* Delivery Status Pill */}
+              <TouchableOpacity
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: isHomeDelivery
+                      ? 'rgba(59, 130, 246, 0.15)'
+                      : 'rgba(161, 161, 170, 0.15)',
+                    borderColor: isHomeDelivery ? '#3b82f6' : zinc[500],
+                  },
+                ]}
+                onPress={toggleDeliveryStatus}
+                disabled={isTogglingDelivery}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.statusPillText, { color: isHomeDelivery ? '#3b82f6' : zinc[500] }]}>
+                  🚚 {isHomeDelivery ? 'Delivery On' : 'Delivery Off'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Trial Banner */}
+            {subscription?.status === 'trial' && subscription.trialDaysRemaining > 0 && (
+              <View style={styles.trialPill}>
+                <Text style={styles.trialPillText}>
+                  ✨ {subscription.trialDaysRemaining} days trial left
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* KPI Cards - Redesigned */}
+        <View style={styles.kpiSection}>
+          <View style={styles.kpiGrid}>
+            {/* Total Sales - Primary KPI */}
+            <View
+              style={[
+                styles.kpiCardLarge,
+                { backgroundColor: isDark ? zinc[800] : '#fff' },
+              ]}
+            >
+              <View style={styles.kpiHeader}>
+                <Text style={[styles.kpiLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Total Sales
+                </Text>
+              </View>
+              <Text style={[styles.kpiValueLarge, { color: isDark ? zinc[50] : zinc[900] }]}>
                 ₹{businessMetrics ? (businessMetrics.totalSales || 0).toLocaleString() : "0"}
               </Text>
-              <Text
-                style={[
-                  styles.metricLabel,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                TOTAL SALES
-              </Text>
-              {expandedCard === "sales" && (
-                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Delivered</Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>{businessMetrics?.totalDelivered || 0}</Text>
-                  </View>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Pending</Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>{businessMetrics?.totalPending || 0}</Text>
-                  </View>
-                </View>
-              )}
-              <View style={styles.cardFooter}>
-                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
-                  {expandedCard === "sales" ? "▼" : "▲"}
+              <View style={styles.kpiFooter}>
+                <Text style={[styles.kpiSubtext, { color: isDark ? zinc[500] : zinc[500] }]}>
+                  {businessMetrics?.totalDelivered || 0} orders completed
                 </Text>
               </View>
-            </TouchableOpacity>
+            </View>
 
-            {/* Orders Delivered Card */}
-            <TouchableOpacity
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: isDark ? zinc[800] : "#fff",
-                  borderColor: isDark ? zinc[700] : zinc[200],
-                  minHeight: expandedCard === "delivered" ? 180 : 130,
-                },
-              ]}
-              onPress={() => setExpandedCard(expandedCard === "delivered" ? null : "delivered")}
-              activeOpacity={0.7}
-            >
-              <Text
+            {/* Secondary KPIs */}
+            <View style={styles.kpiSecondaryRow}>
+              {/* Orders Delivered */}
+              <View
                 style={[
-                  styles.metricValue,
-                  { color: isDark ? zinc[100] : zinc[900] },
+                  styles.kpiCardSmall,
+                  { backgroundColor: isDark ? zinc[800] : '#fff' },
                 ]}
               >
-                {businessMetrics ? (businessMetrics.totalDelivered || 0) : 0}
-              </Text>
-              <Text
-                style={[
-                  styles.metricLabel,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                ORDERS DELIVERED
-              </Text>
-              {expandedCard === "delivered" && (
-                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Total Sales</Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>₹{businessMetrics?.totalSales || 0}</Text>
-                  </View>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Cancelled</Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>{businessMetrics?.totalCancelled || 0}</Text>
-                  </View>
-                </View>
-              )}
-              <View style={styles.cardFooter}>
-                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
-                  {expandedCard === "delivered" ? "▼" : "▲"}
+                <Text style={[styles.kpiLabelSmall, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Delivered
+                </Text>
+                <Text style={[styles.kpiValueSmall, { color: '#10b981' }]}>
+                  {businessMetrics ? (businessMetrics.totalDelivered || 0) : 0}
                 </Text>
               </View>
-            </TouchableOpacity>
 
-            {/* Top Selling Product Card */}
-            <TouchableOpacity
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: isDark ? zinc[800] : "#fff",
-                  borderColor: isDark ? zinc[700] : zinc[200],
-                  minHeight: expandedCard === "product" ? 200 : 130,
-                },
-              ]}
-              onPress={() => setExpandedCard(expandedCard === "product" ? null : "product")}
-              activeOpacity={0.7}
-            >
-              <Text
+              {/* Cancelled Orders */}
+              <View
                 style={[
-                  styles.metricLabel,
-                  { color: isDark ? zinc[400] : zinc[600] },
+                  styles.kpiCardSmall,
+                  { backgroundColor: isDark ? zinc[800] : '#fff' },
                 ]}
               >
-                TOP SELLING
-              </Text>
-              <Text
-                style={[
-                  styles.metricText,
-                  { color: isDark ? zinc[100] : zinc[900], marginTop: 6 },
-                ]}
-                numberOfLines={2}
-              >
-                {businessMetrics?.topSellingProducts?.length > 0
-                  ? businessMetrics.topSellingProducts[0].name
-                  : "No products"}
-              </Text>
-              <Text
-                style={[
-                  styles.metricValue,
-                  { color: isDark ? zinc[100] : zinc[900], marginTop: 4 },
-                ]}
-              >
-                {businessMetrics?.topSellingProducts?.length > 0
-                  ? businessMetrics.topSellingProducts[0].sold
-                  : 0}
-              </Text>
-              <Text
-                style={[
-                  styles.topProductText,
-                  { color: isDark ? zinc[500] : zinc[500], marginTop: 2 },
-                ]}
-              >
-                units sold
-              </Text>
-              {expandedCard === "product" && businessMetrics?.topSellingProducts?.length > 1 && (
-                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                      2nd Top
-                    </Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]} numberOfLines={1}>
-                      {businessMetrics.topSellingProducts[1].name}
-                    </Text>
-                  </View>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
-                      Units
-                    </Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>
-                      {businessMetrics.topSellingProducts[1].sold}
-                    </Text>
-                  </View>
-                </View>
-              )}
-              <View style={styles.cardFooter}>
-                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
-                  {expandedCard === "product" ? "▼" : "▲"}
+                <Text style={[styles.kpiLabelSmall, { color: isDark ? zinc[400] : zinc[600] }]}>
+                  Cancelled
+                </Text>
+                <Text style={[styles.kpiValueSmall, { color: '#ef4444' }]}>
+                  {businessMetrics ? (businessMetrics.totalCancelled || 0) : 0}
                 </Text>
               </View>
-            </TouchableOpacity>
+            </View>
 
-            {/* Cancelled Orders Card */}
-            <TouchableOpacity
+            {/* Top Selling Product */}
+            <View
               style={[
-                styles.metricCard,
-                {
-                  backgroundColor: isDark ? zinc[800] : "#fff",
-                  borderColor: isDark ? zinc[700] : zinc[200],
-                  minHeight: expandedCard === "cancelled" ? 200 : 130,
-                },
+                styles.topProductCard,
+                { backgroundColor: isDark ? zinc[800] : '#fff' },
               ]}
-              onPress={() => setExpandedCard(expandedCard === "cancelled" ? null : "cancelled")}
-              activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.metricValue,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                {businessMetrics ? (businessMetrics.totalCancelled || 0) : 0}
+              <Text style={[styles.topProductLabel, { color: isDark ? zinc[400] : zinc[600] }]}>
+                Top Selling Product
               </Text>
-              <Text
-                style={[
-                  styles.metricLabel,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                CANCELLED ORDERS
-              </Text>
-              {expandedCard === "cancelled" && (
-                <View style={[styles.expandedSection, { borderTopColor: isDark ? zinc[700] : zinc[200] }]}>
-                  <View style={styles.expandedRow}>
-                    <Text style={[styles.expandedLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Success Rate</Text>
-                    <Text style={[styles.expandedValue, { color: isDark ? zinc[100] : zinc[900] }]}>
-                      {businessMetrics?.totalDelivered > 0
-                        ? Math.round(
-                          (businessMetrics.totalDelivered /
-                            (businessMetrics.totalDelivered +
-                              businessMetrics.totalPending +
-                              (businessMetrics.totalCancelled || 0))) *
-                          100
-                        )
-                        : 0}%
+              {businessMetrics?.topSellingProducts?.length > 0 ? (
+                <View style={styles.topProductContent}>
+                  <View style={styles.topProductIcon}>
+                    <Text style={styles.topProductIconText}>🏆</Text>
+                  </View>
+                  <View style={styles.topProductInfo}>
+                    <Text
+                      style={[styles.topProductName, { color: isDark ? zinc[100] : zinc[900] }]}
+                      numberOfLines={1}
+                    >
+                      {businessMetrics.topSellingProducts[0].name}
+                    </Text>
+                    <Text style={[styles.topProductUnits, { color: isDark ? zinc[500] : zinc[600] }]}>
+                      {businessMetrics.topSellingProducts[0].sold} units sold
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    style={[styles.viewAllButton, { backgroundColor: isDark ? zinc[700] : zinc[200], marginTop: 8 }]}
-                    onPress={() => router.push("/(tabs)/orders?status=Cancelled")}
-                  >
-                    <Text style={[styles.viewAllText, { color: isDark ? zinc[100] : zinc[900] }]}>View Cancelled</Text>
-                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyStateIcon}>📦</Text>
+                  <Text style={[styles.emptyStateText, { color: isDark ? zinc[500] : zinc[600] }]}>
+                    No sales yet
+                  </Text>
                 </View>
               )}
-              <View style={styles.cardFooter}>
-                <Text style={{ color: isDark ? zinc[400] : zinc[600], fontSize: 14 }}>
-                  {expandedCard === "cancelled" ? "▼" : "▲"}
-                </Text>
-              </View>
-            </TouchableOpacity>
+            </View>
           </View>
         </View>
 
@@ -2134,199 +1905,226 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  // Trial Banner Styles
-  trialBanner: {
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 2,
-    marginBottom: 16,
-    alignItems: 'center',
+  
+  // Hero Header Styles
+  heroHeader: {
+    paddingTop: 20,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 5,
   },
-  trialBannerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 6,
+  heroGradient: {
+    gap: 16,
   },
-  trialBannerText: {
-    fontSize: 14,
-    fontWeight: '500',
-    textAlign: 'center',
-    lineHeight: 20,
+  heroContent: {
+    gap: 4,
   },
-  trialBannerDays: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 8,
-  },
-  // Shop Status Toggle Styles - Compact
-  shopStatusToggle: {
+  heroTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    marginBottom: 10,
   },
-  shopStatusContent: {
+  heroTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  heroDate: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#10b981',
   },
-  shopStatusIndicator: {
+  livePulse: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10b981',
+    marginRight: 6,
+  },
+  liveBadgeText: {
+    color: '#10b981',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  
+  // Status Pills
+  statusPillsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  statusPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    minHeight: 48,
+  },
+  statusPillDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
     marginRight: 8,
   },
-  shopStatusText: {
+  statusPillText: {
     fontSize: 13,
     fontWeight: '600',
   },
-  shopStatusAction: {
-    fontSize: 11,
-    fontWeight: '400',
-    marginTop: 2,
-  },
-  // Professional Header Styles
-  header: {
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  headerContent: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 32,
-    fontWeight: "700",
-    marginBottom: 5,
-    letterSpacing: -0.5,
-    textAlign: "center",
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    fontWeight: "400",
-    marginTop: 3,
-    opacity: 0.8,
-    textAlign: "center",
-  },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#fff",
-    marginRight: 6,
-  },
-  statusBadgeText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "600",
-    textTransform: "uppercase",
-  },
-  // Section Styles
-  sectionTitle: {
-    textAlign: "center",
-    fontSize: 20,
-    fontWeight: "700",
-    marginBottom: 12,
-    letterSpacing: -0.3,
-  },
-  metricsSection: {
-    marginBottom: 16,
-  },
-  metricsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginBottom: 16,
-  },
-  metricCard: {
-    width: "48%",
-    padding: 16,
+  trialPill: {
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     borderRadius: 12,
     borderWidth: 1,
-    minHeight: 130,
+    borderColor: 'rgba(59, 130, 246, 0.3)',
+  },
+  trialPillText: {
+    color: '#3b82f6',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  
+  // KPI Section
+  kpiSection: {
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  },
+  kpiGrid: {
+    gap: 16,
+  },
+  kpiCardLarge: {
+    padding: 20,
+    borderRadius: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 3,
-    position: "relative",
-    justifyContent: "flex-start",
   },
-  cardFooter: {
-    marginTop: "auto",
-    paddingTop: 12,
-    alignItems: "flex-end",
+  kpiHeader: {
+    marginBottom: 8,
   },
-  expandedSection: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-  },
-  expandedRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  expandedLabel: {
-    fontSize: 11,
-    fontWeight: "500",
-  },
-  expandedValue: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  metricValue: {
-    fontSize: 28,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
-  },
-  metricText: {
+  kpiLabel: {
     fontSize: 13,
-    fontWeight: "500",
-    marginBottom: 2,
-    lineHeight: 18,
-    textAlign: "left",
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  topProductText: {
-    fontSize: 11,
-    fontWeight: "400",
-    marginBottom: 0,
-    marginLeft: 0,
-    lineHeight: 16,
-    textAlign: "left",
+  kpiValueLarge: {
+    fontSize: 36,
+    fontWeight: '700',
+    letterSpacing: -1,
+    marginBottom: 8,
   },
-  expandedInfo: {
+  kpiFooter: {
+    marginTop: 4,
+  },
+  kpiSubtext: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  kpiSecondaryRow: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  kpiCardSmall: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  kpiLabelSmall: {
     fontSize: 12,
-    fontWeight: "500",
-    lineHeight: 18,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
   },
-  viewAllButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignSelf: "flex-start",
+  kpiValueSmall: {
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
-  viewAllText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "600",
+  topProductCard: {
+    padding: 20,
+    borderRadius: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  topProductLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 12,
+  },
+  topProductContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  topProductIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(251, 191, 36, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topProductIconText: {
+    fontSize: 24,
+  },
+  topProductInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  topProductName: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  topProductUnits: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 8,
+  },
+  emptyStateIcon: {
+    fontSize: 32,
+    opacity: 0.5,
+  },
+  emptyStateText: {
+    fontSize: 14,
+    fontWeight: '500',
   },
   financialSection: {
     marginBottom: 8,

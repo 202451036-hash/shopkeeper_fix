@@ -1,6 +1,15 @@
 import messaging from '@react-native-firebase/messaging';
-import notifee, { AndroidImportance } from '@notifee/react-native';
+import * as Notifications from 'expo-notifications';
 import logger from '../utils/logger';
+
+// Configure notification handler
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
 
 class FirebaseNotificationService {
   constructor() {
@@ -80,16 +89,11 @@ class FirebaseNotificationService {
 
   async createNotificationChannel() {
     try {
-      await notifee.createChannel({
-        id: 'order_notifications',
-        name: 'Order Notifications',
-        importance: AndroidImportance.HIGH,
-        sound: 'default',
-        vibration: true,
-      });
-      logger.log('✅ Notification channel created');
+      // Expo notifications handles channels automatically on Android
+      // No manual channel creation needed
+      logger.log('✅ Notification channel ready (managed by Expo)');
     } catch (error) {
-      logger.error('Error creating notification channel:', error);
+      logger.error('Error setting up notifications:', error);
     }
   }
 
@@ -97,19 +101,14 @@ class FirebaseNotificationService {
     try {
       const { notification, data } = remoteMessage;
       
-      await notifee.displayNotification({
-        title: notification?.title || 'New Order',
-        body: notification?.body || '',
-        data: data || {},
-        android: {
-          channelId: 'order_notifications',
-          importance: AndroidImportance.HIGH,
-          pressAction: {
-            id: 'default',
-          },
-          sound: 'default',
-          vibrationPattern: [300, 500],
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: notification?.title || 'New Order',
+          body: notification?.body || '',
+          data: data || {},
+          sound: true,
         },
+        trigger: null, // Show immediately
       });
       
       logger.log('✅ Notification displayed');
