@@ -7,6 +7,10 @@ export default {
     userInterfaceStyle: "automatic",
     scheme: "shopkeeper",
     jsEngine: "hermes",
+    runtimeVersion: {
+      policy: "appVersion"
+    },
+    newArchEnabled: false,
     icon: "./assets/images/icon.png",
     splash: {
       image: "./assets/images/icon.png",
@@ -15,12 +19,18 @@ export default {
     },
     platforms: ["ios", "android"],
     assetBundlePatterns: ["**/*"],
+    web: {
+      bundler: "metro",
+      output: "static",
+      favicon: "./assets/images/icon.png"
+    },
     android: {
       package: "com.nexkirana.shopkeeper",
       googleServicesFile: "./google-services.json",
       permissions: [
         "INTERNET",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "CAMERA"
       ],
       adaptiveIcon: {
         foregroundImage: "./assets/images/icon.png",
@@ -33,6 +43,7 @@ export default {
     },
     plugins: [
       "expo-router",
+      "expo-font",
       [
         "expo-splash-screen",
         {
@@ -45,13 +56,19 @@ export default {
       "@react-native-firebase/app",
       "@react-native-firebase/messaging",
       [
+        "expo-barcode-scanner",
+        {
+          "cameraPermission": "Allow Shopkeeper to access camera for scanning QR codes"
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 35,
+            "compileSdkVersion": 34,
             "targetSdkVersion": 34,
-            "minSdkVersion": 24,
-            "ndkVersion": "28.2.13676358"
+            "minSdkVersion": 25,
+            "ndkVersion": "26.1.10909125"
           },
           "ios": {
             "deploymentTarget": "15.1"
@@ -59,6 +76,9 @@ export default {
         }
       ]
     ],
+    experiments: {
+      typedRoutes: true
+    },
     extra: {
       BACKEND_URL: process.env.EXPO_PUBLIC_BACKEND_URL || "https://nexbackend.onrender.com",
       DEV_BACKEND_URL: process.env.EXPO_PUBLIC_DEV_BACKEND_URL || "https://nexbackend.onrender.com",
