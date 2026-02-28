@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ActivityIndicator, Alert, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useColorScheme } from "react-native";
+import QRScanner from "./QRScanner";
 
 
 const statusColors = {
@@ -15,6 +16,7 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [selectedReason, setSelectedReason] = useState('');
+  const [showQRScanner, setShowQRScanner] = useState(false);
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const styles = getStyles(isDark);
@@ -117,6 +119,69 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
     }
   };
 
+  const handleQRScan = async (data) => {
+    try {
+      // Parse QR code data
+      const qrData = JSON.parse(data);
+      
+      // Validate QR data structure
+      if (!qrData.order_id || !qrData.pickup_code) {
+        Alert.alert("Invalid QR Code", "QR code does not contain valid order information");
+        setShowQRScanner(false);
+        return;
+      }
+
+      // Validate order ID is numeric
+      const scannedOrderId = parseInt(qrData.order_id);
+      if (isNaN(scannedOrderId) || scannedOrderId <= 0) {
+        Alert.alert("Invalid QR Code", "QR code contains invalid order ID");
+        setShowQRScanner(false);
+        return;
+      }
+
+      // Check if QR code matches this order
+      if (scannedOrderId !== Number(order.id)) {
+        Alert.alert("Wrong Order", `This QR code is for order #${scannedOrderId}, but you're viewing order #${order.id}`);
+        setShowQRScanner(false);
+        return;
+      }
+
+      // Validate pickup code format (6 digits)
+      const pickupCode = String(qrData.pickup_code).trim();
+      if (!/^\d{6}$/.test(pickupCode)) {
+        Alert.alert("Invalid QR Code", "Pickup code must be 6 digits");
+        setShowQRScanner(false);
+        return;
+      }
+
+      // Close scanner
+      setShowQRScanner(false);
+
+      // Set the code and trigger verification
+      setStopCode(pickupCode);
+      
+      // Auto-verify after a brief delay
+      setTimeout(async () => {
+        if (!order.id) return;
+        
+        setLoading(true);
+        try {
+          if (onDeliverWithCode) {
+            await onDeliverWithCode(order.id, pickupCode);
+            setStopCode('');
+          }
+        } finally {
+          setLoading(false);
+        }
+      }, 300);
+
+    } catch (err) {
+      console.error("QR scan error:", err);
+      Alert.alert("Scan Error", "Failed to read QR code. Please try manual entry.");
+      setShowQRScanner(false);
+    }
+  };
+
   return (
     <View style={styles.card}>
       <View style={{ flex: 1 }}>
@@ -137,6 +202,25 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
         <Text style={styles.address}>
           📍 {order.customer?.address || order.delivery_address || 'Address N/A'}
         </Text>
+
+        {/* Show delivery time slot for home delivery orders */}
+        {order.time_slot && (
+          <View style={{ 
+            flexDirection: 'row', 
+            alignItems: 'center', 
+            marginTop: 4,
+            marginBottom: 4,
+            backgroundColor: isDark ? '#1e3a8a' : '#dbeafe',
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 6,
+            alignSelf: 'flex-start'
+          }}>
+            <Text style={{ fontSize: 12, color: isDark ? '#93c5fd' : '#1e40af', fontWeight: '600' }}>
+              🕒 Delivery: {order.time_slot}
+            </Text>
+          </View>
+        )}
 
         <View style={{ marginBottom: 8 }}>
           <Text style={styles.total}>
@@ -227,7 +311,17 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
                   </TouchableOpacity>
                 </View>
 
-
+                {/* QR Scanner Button */}
+                <TouchableOpacity
+                  style={[styles.qrScanButton, { 
+                    backgroundColor: isDark ? '#3b82f6' : '#2563eb',
+                    borderColor: isDark ? '#60a5fa' : '#3b82f6'
+                  }]}
+                  onPress={() => setShowQRScanner(true)}
+                  disabled={loading}
+                >
+                  <Text style={styles.qrScanButtonText}>📷 Scan QR Code</Text>
+                </TouchableOpacity>
               </View>
               
               <View style={styles.cancelButtonContainer}>
@@ -252,6 +346,19 @@ const OrderCard = ({ order, onStatusChange, onDeliverWithCode }) => {
           {!order.id && <Text style={{ color: "red", marginTop: 8 }}>Order missing ID</Text>}
         </View>
       </View>
+
+      {/* QR Scanner Modal */}
+      <Modal
+        visible={showQRScanner}
+        transparent={false}
+        animationType="slide"
+        onRequestClose={() => setShowQRScanner(false)}
+      >
+        <QRScanner
+          onScan={handleQRScan}
+          onClose={() => setShowQRScanner(false)}
+        />
+      </Modal>
 
       {/* Cancellation Reason Modal */}
       <Modal
@@ -414,6 +521,19 @@ const getStyles = (isDark) =>
       justifyContent: 'center',
     },
     deliverButtonText: {
+      color: '#fff',
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    qrScanButton: {
+      paddingVertical: 12,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      marginTop: 8,
+    },
+    qrScanButtonText: {
       color: '#fff',
       fontSize: 14,
       fontWeight: '600',

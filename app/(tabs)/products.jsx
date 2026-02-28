@@ -15,7 +15,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  StatusBar
+  StatusBar,
+  useColorScheme
 } from "react-native";
 import { Picker } from '@react-native-picker/picker';
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -39,26 +40,30 @@ const PRODUCT_CATEGORIES = [
   'Groceries'
 ];
 
-// Theme Colors (Dark Mode matching screenshot)
-const THEME = {
-  background: '#0D0D0F',
-  card: '#1C1C1E',
-  cardFooter: '#252529',
-  text: '#FFFFFF',
-  subtext: '#A1A1AA',
-  accent: '#22D3EE', // Cyan
-  placeholder: '#52525B',
-  border: '#27272A',
-  button: '#22D3EE',
-  buttonText: '#000000',
+// Theme Colors - Dynamic based on color scheme
+const getTheme = (isDark) => ({
+  background: isDark ? '#0D0D0F' : '#F8F9FB',
+  card: isDark ? '#1C1C1E' : '#FFFFFF',
+  cardFooter: isDark ? '#252529' : '#F3F4F6',
+  text: isDark ? '#FFFFFF' : '#18181B',
+  subtext: isDark ? '#A1A1AA' : '#71717A',
+  accent: isDark ? '#22D3EE' : '#0EA5E9', // Cyan
+  placeholder: isDark ? '#52525B' : '#A1A1AA',
+  border: isDark ? '#27272A' : '#E4E4E7',
+  button: isDark ? '#22D3EE' : '#0EA5E9',
+  buttonText: isDark ? '#000000' : '#FFFFFF',
   danger: '#EF4444',
   warning: '#EAB308',
-  inputBg: '#27272A',
-  successBg: '#131F25',
-  successBorder: '#1E293B'
-};
+  inputBg: isDark ? '#27272A' : '#F4F4F5',
+  successBg: isDark ? '#131F25' : '#ECFDF5',
+  successBorder: isDark ? '#1E293B' : '#A7F3D0'
+});
 
 function ProductCustomize() {
+  // Detect color scheme
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const THEME = getTheme(isDark);
   // State
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -556,7 +561,7 @@ function ProductCustomize() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: THEME.background }}>
-      <StatusBar barStyle="light-content" backgroundColor={THEME.background} />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={THEME.background} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 }}>
           {/* Header Row */}

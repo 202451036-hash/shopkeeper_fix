@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require("expo/metro-config");
+const { withNativeWind } = require('nativewind/metro');
  
 const config = getDefaultConfig(__dirname);
 
@@ -46,7 +47,7 @@ config.resolver = {
     'svg',
   ],
   // Enable source map generation for debugging (disable in production)
-  sourceExts: [...config.resolver.sourceExts],
+  sourceExts: Array.from(new Set([...config.resolver.sourceExts, 'cjs', 'mjs'])),
 };
 
 // Enable bundle compression and code splitting
@@ -74,4 +75,4 @@ config.cacheStores = [
   ...config.cacheStores || [],
 ];
 
-module.exports = config;
+module.exports = withNativeWind(config, { input: './app/globals.css' });
