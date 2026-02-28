@@ -18,6 +18,7 @@ import CustomAlert from "../components/CustomAlert";
 import LoadingOverlay from "../components/LoadingOverlay";
 import logger from "../utils/logger";
 import notificationIntegration from "../utils/notificationIntegration";
+import googleAuthService from "../services/googleAuth";
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -55,8 +56,55 @@ export default function SignInScreen() {
     setAlert({ visible: false, title: '', message: '', type: 'info', buttons: [] });
   };
 
-  const handleGoogleSignIn = () => {
-    showAlert("Coming Soon", "Google Sign In is currently being implemented.", "info");
+  const handleGoogleSignIn = async () => {
+    if (loading) return;
+    
+    setLoading(true);
+    try {
+      const result = await googleAuthService.signIn();
+      
+      if (result.success) {
+        // Initialize push notifications after successful login
+        try {
+          const notifSuccess = await notificationIntegration.initialize();
+          if (notifSuccess) {
+            logger.log('Push notifications initialized after Google login');
+          }
+        } catch (notifError) {
+          logger.error('Failed to initialize notifications after Google login:', notifError);
+        }
+
+        const message = result.isNewUser 
+          ? "Welcome to Shopkeeper! Your account has been created."
+          : "Welcome back!";
+          
+        showAlert("Success", message, "success", [
+          {
+            text: "Continue",
+            style: "primary",
+            onPress: () => router.replace("/(tabs)"),
+          },
+        ]);
+      } else if (result.cancelled) {
+        // User cancelled, no need to show error
+        return;
+      } else {
+        showAlert(
+          "Sign In Failed", 
+          result.message || "Google sign-in failed. Please try again.", 
+          "error"
+        );
+      }
+    } catch (error) {
+      logger.error("Google sign-in error:", error);
+      showAlert(
+        "Error",
+        "An unexpected error occurred. Please try again.",
+        "error"
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSignIn = async () => {
