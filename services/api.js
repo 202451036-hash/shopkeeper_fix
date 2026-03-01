@@ -288,6 +288,11 @@ class ShopkeeperApiService {
     return this.request('/shopkeeper/earnings/status');
   }
 
+  // Subscription Status - Check grace period and suspension
+  async getSubscriptionStatus() {
+    return this.request('/shopkeeper/subscription-status');
+  }
+
   // Payment Info - Get admin payment credentials
   async getPaymentInfo() {
     return this.request('/shopkeeper/payment-info');

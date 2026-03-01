@@ -288,6 +288,59 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Fetch subscription status and check for grace period or suspension
+  const checkSubscriptionStatus = useCallback(async () => {
+    try {
+      const response = await shopkeeperApi.getSubscriptionStatus();
+      if (response.success && response.data) {
+        const status = response.data.subscription_status;
+        const graceDays = response.data.graceDaysRemaining || 0;
+        const canAccess = response.data.can_access !== false;
+
+        // Store subscription data
+        setSubscription(response.data);
+
+        // Handle suspended status - block access
+        if (status === 'suspended' || !canAccess) {
+          Alert.alert(
+            '🚫 Account Suspended',
+            'Your account has been suspended due to payment overdue. Please contact admin or make payment to restore access.',
+            [
+              { 
+                text: 'Contact Admin', 
+                onPress: () => Linking.openURL('tel:+1234567890') // Replace with actual admin phone
+              },
+              { 
+                text: 'OK', 
+                onPress: () => router.replace('/signin')
+              }
+            ],
+            { cancelable: false }
+          );
+          return false;
+        }
+
+        // Handle grace period - show warning but allow access
+        if (status === 'grace_period' && graceDays > 0) {
+          Alert.alert(
+            '⚠️ Payment Due - Grace Period',
+            `Your payment is overdue. You have ${graceDays} day(s) remaining in grace period. Please make payment soon to avoid suspension.`,
+            [
+              { text: 'Make Payment', onPress: () => setShowPaymentModal(true) },
+              { text: 'Later', style: 'cancel' }
+            ]
+          );
+        }
+
+        return true;
+      }
+      return true; // Allow access if check fails
+    } catch (err) {
+      logger.error("Error checking subscription status:", err);
+      return true; // Allow access if check fails
+    }
+  }, []);
+
   // Toggle shop online/offline status
   const toggleShopStatus = useCallback(async () => {
     try {
@@ -524,6 +577,13 @@ export default function Dashboard() {
         return;
       }
 
+      // Check subscription status first - may block access
+      const canContinue = await checkSubscriptionStatus();
+      if (!canContinue) {
+        setLoading(false);
+        return;
+      }
+
       // Then fetch other data
       await Promise.all([
         fetchBusinessMetrics(), 
@@ -541,7 +601,7 @@ export default function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus]);
+  }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus, checkSubscriptionStatus]);
 
   // Run once on mount
   useEffect(() => {
