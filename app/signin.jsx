@@ -18,7 +18,6 @@ import CustomAlert from "../components/CustomAlert";
 import LoadingOverlay from "../components/LoadingOverlay";
 import logger from "../utils/logger";
 import notificationIntegration from "../utils/notificationIntegration";
-import googleAuthService from "../services/googleAuth";
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -54,57 +53,6 @@ export default function SignInScreen() {
 
   const closeAlert = () => {
     setAlert({ visible: false, title: '', message: '', type: 'info', buttons: [] });
-  };
-
-  const handleGoogleSignIn = async () => {
-    if (loading) return;
-    
-    setLoading(true);
-    try {
-      const result = await googleAuthService.signIn();
-      
-      if (result.success) {
-        // Initialize push notifications after successful login
-        try {
-          const notifSuccess = await notificationIntegration.initialize();
-          if (notifSuccess) {
-            logger.log('Push notifications initialized after Google login');
-          }
-        } catch (notifError) {
-          logger.error('Failed to initialize notifications after Google login:', notifError);
-        }
-
-        const message = result.isNewUser 
-          ? "Welcome to Shopkeeper! Your account has been created."
-          : "Welcome back!";
-          
-        showAlert("Success", message, "success", [
-          {
-            text: "Continue",
-            style: "primary",
-            onPress: () => router.replace("/(tabs)"),
-          },
-        ]);
-      } else if (result.cancelled) {
-        // User cancelled, no need to show error
-        return;
-      } else {
-        showAlert(
-          "Sign In Failed", 
-          result.message || "Google sign-in failed. Please try again.", 
-          "error"
-        );
-      }
-    } catch (error) {
-      logger.error("Google sign-in error:", error);
-      showAlert(
-        "Error",
-        "An unexpected error occurred. Please try again.",
-        "error"
-      );
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleSignIn = async () => {
@@ -327,6 +275,7 @@ export default function SignInScreen() {
               shadowOffset: { width: 0, height: 2 },
               elevation: 3,
               opacity: loading ? 0.7 : 1,
+              marginBottom: 20,
             }}
             onPress={handleSignIn}
             disabled={loading}
@@ -342,46 +291,6 @@ export default function SignInScreen() {
               }}
             >
               {loading ? "Signing In..." : "Sign In"}
-            </Text>
-          </TouchableOpacity>
-
-          {/* OR Divider and Google Sign In */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 20 }}>
-            <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-            <Text style={{ marginHorizontal: 10, color: colors.subtext, fontSize: width * 0.035 }}>OR</Text>
-            <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-          </View>
-
-          <TouchableOpacity
-            style={{
-              paddingVertical: 16,
-              borderRadius: 18,
-              backgroundColor: colors.card,
-              alignItems: "center",
-              flexDirection: "row",
-              justifyContent: "center",
-              borderWidth: 1.5,
-              borderColor: colors.border,
-              shadowColor: colors.shadow,
-              shadowOpacity: isDark ? 0.15 : 0.05,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}
-            onPress={handleGoogleSignIn}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="logo-google" size={22} color={colors.text} style={{ marginRight: 10 }} />
-            <Text
-              style={{
-                color: colors.text,
-                textAlign: "center",
-                fontWeight: "700",
-                fontSize: width * 0.052,
-                letterSpacing: 0.5,
-              }}
-            >
-              Sign in with Google
             </Text>
           </TouchableOpacity>
 

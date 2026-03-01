@@ -28,15 +28,8 @@ export const APP_CONFIG = {
   ENVIRONMENT: Constants.expoConfig?.extra?.NODE_ENV || 'production',
 };
 
-// Google OAuth configuration
-export const GOOGLE_CONFIG = {
-  WEB_CLIENT_ID: '664815906028-2fkqn0bd9dqbk09g452v3n0nkq723a9r.apps.googleusercontent.com',
-  USER_TYPE: 'shopkeeper',
-};
-
 export default {
   BACKEND_URL,
   API_ENDPOINTS,
   APP_CONFIG,
-  GOOGLE_CONFIG,
 };
