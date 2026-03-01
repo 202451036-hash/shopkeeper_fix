@@ -3,7 +3,7 @@
 buildscript {
     ext {
         buildToolsVersion = findProperty('android.buildToolsVersion') ?: '34.0.0'
-        minSdkVersion = Integer.parseInt(findProperty('android.minSdkVersion') ?: '25')
+        minSdkVersion = Integer.parseInt(findProperty('android.minSdkVersion') ?: '23')
         compileSdkVersion = Integer.parseInt(findProperty('android.compileSdkVersion') ?: '34')
         targetSdkVersion = Integer.parseInt(findProperty('android.targetSdkVersion') ?: '34')
         kotlinVersion = findProperty('android.kotlinVersion') ?: '1.9.23'
@@ -13,11 +13,10 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://repo1.maven.org/maven2' }
     }
     dependencies {
         classpath 'com.google.gms:google-services:4.4.1'
-        classpath('com.android.tools.build:gradle:8.2.1')
+        classpath('com.android.tools.build:gradle')
         classpath('com.facebook.react:react-native-gradle-plugin')
         classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
     }
@@ -39,40 +38,9 @@ allprojects {
         google()
         mavenCentral()
         maven { url 'https://www.jitpack.io' }
-        maven { url 'https://repo1.maven.org/maven2' }
     }
 }
-
-// FORCE NDK 26 ON ALL ANDROID MODULES AND RELAX LINT (mirrors NexKirana)
-subprojects { project ->
-    plugins.withId('com.android.library') {
-        project.extensions.findByName('android')?.with {
-            ndkVersion "26.1.10909125"
-            if (hasProperty('lint')) {
-                lint {
-                    checkReleaseBuilds false
-                    abortOnError false
-                }
-            }
-        }
-    }
-    plugins.withId('com.android.application') {
-        project.extensions.findByName('android')?.with {
-            ndkVersion "26.1.10909125"
-            if (hasProperty('lint')) {
-                lint {
-                    checkReleaseBuilds false
-                    abortOnError false
-                }
-            }
-        }
-    }
-    tasks.matching { it.name.toLowerCase().contains('generatereleaseliftmodel') || it.name.toLowerCase().contains('generatereleaselintmodel') || it.name.toLowerCase().contains('lint') }.configureEach {
-        enabled = false
-    }
-}
-
-// @generated begin expo-camera-import - expo prebuild (DO NOT MODIFY)
+// @generated begin expo-camera-import - expo prebuild (DO NOT MODIFY) sync-f244f4f3d8bf7229102e8f992b525b8602c74770
 def expoCameraMavenPath = new File(["node", "--print", "require.resolve('expo-camera/package.json')"].execute(null, rootDir).text.trim(), "../android/maven")
 allprojects { repositories { maven { url(expoCameraMavenPath) } } }
 // @generated end expo-camera-import

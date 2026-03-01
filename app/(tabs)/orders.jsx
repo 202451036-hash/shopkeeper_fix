@@ -168,14 +168,10 @@ const MyOrdersScreen = () => {
   useEffect(() => {
     if (!token || !userId) return;
     
-    // Decode token to get shopkeeper ID
+    // Use userId directly - backend uses JWE tokens which are encrypted
+    // JWE tokens cannot be decoded client-side (they have 5 parts and are encrypted)
+    // The backend will verify the token and extract the shopkeeper ID
     let shopkeeperId = userId;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      shopkeeperId = payload.id || userId;
-    } catch (e) {
-      logger.error("Token decode error:", e);
-    }
     
     // Disconnect existing socket if any
     if (socketRef.current) {

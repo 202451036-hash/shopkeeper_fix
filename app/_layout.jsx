@@ -1,17 +1,31 @@
 import { Stack } from "expo-router";
-import { useEffect } from "react";
+import * as SplashScreen from "expo-splash-screen";
+import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
 
-console.log('🚀 [_layout.jsx] FILE LOADED - Top level');
+// Keep the splash screen visible while we set up
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  console.log('🚀 [_layout.jsx] RootLayout function called');
-  
+  const [appIsReady, setAppIsReady] = useState(false);
+
   useEffect(() => {
-    console.log('🚀 [_layout.jsx] useEffect - App mounted');
+    // Lightweight synchronous prep; avoid async side-effects here
+    setAppIsReady(true);
   }, []);
 
-  console.log('🎨 [_layout.jsx] Rendering Stack component');
+  const onLayoutRootView = useCallback(async () => {
+    if (appIsReady) {
+      await SplashScreen.hideAsync();
+    }
+  }, [appIsReady]);
+
+  if (!appIsReady) {
+    return null;
+  }
+
   return (
+    <View style={{ flex: 1 }} onLayout={onLayoutRootView}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="signin" />
@@ -19,5 +33,6 @@ export default function RootLayout() {
         <Stack.Screen name="scale-selection" />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
+    </View>
   );
 }
