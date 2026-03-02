@@ -90,6 +90,67 @@ export default function SignInScreen() {
           await AsyncStorage.setItem("shopId", String(data.user.id));
         }
 
+        // Check subscription status BEFORE allowing access
+        try {
+          const subResponse = await fetch(`${BACKEND_URL}/api/shopkeeper/subscription-status`, {
+            headers: { 
+              'Authorization': `Bearer ${data.token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          const subData = await subResponse.json();
+          
+          if (subData.success && subData.data) {
+            const status = subData.data.subscription_status;
+            const canAccess = subData.data.can_access !== false;
+            
+            // Block suspended accounts
+            if (status === 'suspended' || !canAccess) {
+              await SecureStore.deleteItemAsync("shopkeeperToken"); // Clear token
+              await AsyncStorage.removeItem("userId");
+              await AsyncStorage.removeItem("shopId");
+              showAlert(
+                "🚫 Account Suspended",
+                "Your account has been suspended. Please contact admin to restore access.",
+                "error"
+              );
+              return;
+            }
+            
+            // Warn grace period accounts but allow access
+            if (status === 'grace_period') {
+              const graceDays = subData.data.graceDaysRemaining || 0;
+              
+              // Initialize push notifications after successful login
+              try {
+                const notifSuccess = await notificationIntegration.initialize();
+                if (notifSuccess) {
+                  logger.log('Push notifications initialized after login');
+                }
+              } catch (notifError) {
+                logger.error('Failed to initialize notifications after login:', notifError);
+              }
+              
+              showAlert(
+                "⚠️ Payment Overdue",
+                `Your payment is overdue. You have ${graceDays} day(s) remaining before suspension. Please make payment soon.`,
+                "warning",
+                [
+                  { 
+                    text: "OK", 
+                    style: 'primary',
+                    onPress: () => router.replace("/(tabs)/orders")
+                  }
+                ]
+              );
+              return;
+            }
+          }
+        } catch (subError) {
+          logger.error("Subscription check error:", subError);
+          // Allow login if check fails (don't block on network error)
+        }
+
         // Initialize push notifications after successful login
         try {
           const notifSuccess = await notificationIntegration.initialize();
