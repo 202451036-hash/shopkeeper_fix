@@ -73,7 +73,6 @@ function ProductCustomize() {
 
   const [prices, setPrices] = useState({});
   const [baselineQtys, setBaselineQtys] = useState({});
-  const [stocks, setStocks] = useState({});
   const [savingIds, setSavingIds] = useState({});
   const [myProducts, setMyProducts] = useState([]);
   const [myProductsMap, setMyProductsMap] = useState({});
@@ -188,17 +187,14 @@ function ProductCustomize() {
         const mp = {};
         const pPrices = {};
         const pBaselineQtys = {};
-        const pStocks = {};
         products.forEach((p) => { 
           mp[p.id] = p; 
           pPrices[p.id] = p.price != null ? String(p.price) : "";
           pBaselineQtys[p.id] = p.baselineQty != null ? String(p.baselineQty) : "";
-          pStocks[p.id] = p.stock != null ? String(p.stock) : "";
         });
         setMyProductsMap(mp);
         setPrices(pPrices);
         setBaselineQtys(pBaselineQtys);
-        setStocks(pStocks);
       } catch (err) {
         if (err.message !== 'VERIFICATION_REQUIRED') {
           console.log("Error fetching my products:", err);
@@ -235,7 +231,7 @@ function ProductCustomize() {
   }, [search, myProducts, globalProducts, viewMode]);
 
   // --- Actions ---
-  async function saveProduct(productId, priceVal, baselineQtyVal, stockVal) {
+  async function saveProduct(productId, priceVal, baselineQtyVal) {
     if (!token) { Alert.alert('Not authenticated'); return; }
     setSavingIds((s) => ({ ...s, [productId]: true }));
     try {
@@ -250,14 +246,9 @@ function ProductCustomize() {
         if (Number.isNaN(bnum) || bnum < 0) { Alert.alert('Invalid baseline quantity'); setSavingIds((s) => ({ ...s, [productId]: false })); return; }
         updates.baselineQty = bnum;
       }
-      if (stockVal !== "" && stockVal !== null) {
-        const snum = Number(stockVal);
-        if (Number.isNaN(snum) || snum < 0) { Alert.alert('Invalid stock'); setSavingIds((s) => ({ ...s, [productId]: false })); return; }
-        updates.stock = snum;
-      }
 
       if (Object.keys(updates).length === 0) {
-        Alert.alert('No changes', 'Please change price, baseline quantity, or stock before saving');
+        Alert.alert('No changes', 'Please change price or baseline quantity before saving');
         setSavingIds((s) => ({ ...s, [productId]: false }));
         return;
       }
@@ -306,10 +297,8 @@ function ProductCustomize() {
     if (!newProduct.name || !newProduct.name.trim()) errs.name = 'Name is required';
     const parsedPrice = newProduct.price === '' ? null : Number(newProduct.price);
     const parsedBaselineQty = newProduct.baselineQty === '' ? 0 : Number(newProduct.baselineQty);
-    const parsedStock = newProduct.stock === '' ? parsedBaselineQty : Number(newProduct.stock);
     if (parsedPrice == null || Number.isNaN(parsedPrice) || parsedPrice < 0) errs.price = 'Valid price required';
     if (Number.isNaN(parsedBaselineQty) || parsedBaselineQty < 0) errs.baselineQty = 'Valid baseline quantity required';
-    if (Number.isNaN(parsedStock) || parsedStock < 0) errs.stock = 'Valid stock required';
     
     setAddErrors(errs);
     if (Object.keys(errs).length > 0) return;
@@ -326,7 +315,6 @@ function ProductCustomize() {
         form.append('category', newProduct.category || '');
         form.append('price', String(newProduct.price));
         form.append('baselineQty', String(parsedBaselineQty));
-        form.append('stock', String(parsedStock));
         if (newProduct.barcode && newProduct.barcode.trim()) {
           form.append('barcode', newProduct.barcode.trim());
         }
@@ -352,7 +340,6 @@ function ProductCustomize() {
           category: newProduct.category,
           price: Number(newProduct.price),
           baselineQty: parsedBaselineQty,
-          stock: parsedStock,
           image: newProduct.image || null,
         };
         if (newProduct.barcode && newProduct.barcode.trim()) {
@@ -371,7 +358,6 @@ function ProductCustomize() {
           category: newProduct.category, 
           price: parsedPrice, 
           baselineQty: parsedBaselineQty,
-          stock: parsedStock,
           image: newProduct.image || (data.product && data.product.image) || null 
         };
         
@@ -379,9 +365,8 @@ function ProductCustomize() {
         setMyProductsMap((m) => ({ ...(m || {}), [created.id]: created }));
         setPrices((p) => ({ ...(p || {}), [created.id]: String(parsedPrice) }));
         setBaselineQtys((b) => ({ ...(b || {}), [created.id]: String(parsedBaselineQty) }));
-        setStocks((s) => ({ ...(s || {}), [created.id]: String(parsedStock) }));
         
-        setNewProduct({ name: '', description: '', category: '', price: '', baselineQty: '', stock: '', barcode: '', image: '' });
+        setNewProduct({ name: '', description: '', category: '', price: '', baselineQty: '', barcode: '', image: '' });
         setShowAddModal(false);
         refreshProducts().catch(() => {});
       } else {
@@ -659,7 +644,6 @@ function ProductCustomize() {
             
             const price = isGlobal ? "" : (prices[item.id] ?? (item.price != null ? String(item.price) : ""));
             const baselineQty = isGlobal ? "" : (baselineQtys[item.id] ?? (item.baselineQty != null ? String(item.baselineQty) : ""));
-            const stock = isGlobal ? "" : (stocks[item.id] ?? (item.stock != null ? String(item.stock) : ""));
             const currentStock = item.stock != null ? item.stock : 0;
             const lowStock = currentStock < 10;
 
@@ -715,29 +699,15 @@ function ProductCustomize() {
                                     </View>
                                 </View>
 
-                                {/* Current Stock Input */}
-                                <View>
-                                    <Text style={{ color: THEME.subtext, fontSize: 12, marginBottom: 6, fontWeight: '600' }}>Current Stock</Text>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                        <View style={{ flex: 1, backgroundColor: THEME.inputBg, borderRadius: 10, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderWidth: 1.5, borderColor: THEME.border }}>
-                                            <TextInput 
-                                                value={stock}
-                                                onChangeText={(t) => setStocks(s => ({...s, [item.id]: t}))}
-                                                keyboardType="numeric"
-                                                placeholder="Enter current stock"
-                                                placeholderTextColor={THEME.placeholder}
-                                                style={{ color: THEME.text, flex: 1, paddingVertical: 12, fontSize: 16, fontWeight: '600' }}
-                                            />
-                                            <Text style={{ color: THEME.subtext, fontSize: 14, fontWeight: '500' }}>units</Text>
-                                        </View>
-                                        <TouchableOpacity 
-                                            onPress={() => saveProduct(item.id, price, baselineQty, stock)} 
-                                            disabled={!!savingIds[item.id]}
-                                            style={{ backgroundColor: THEME.button, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, minWidth: 70, alignItems: 'center' }}
-                                        >
-                                            {savingIds[item.id] ? <ActivityIndicator color={THEME.buttonText} size="small" /> : <Text style={{ color: THEME.buttonText, fontWeight: '700', fontSize: 14 }}>Save</Text>}
-                                        </TouchableOpacity>
-                                    </View>
+                                {/* Save Button */}
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                    <TouchableOpacity 
+                                        onPress={() => saveProduct(item.id, price, baselineQty)} 
+                                        disabled={!!savingIds[item.id]}
+                                        style={{ flex: 1, backgroundColor: THEME.button, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 10, alignItems: 'center' }}
+                                    >
+                                        {savingIds[item.id] ? <ActivityIndicator color={THEME.buttonText} size="small" /> : <Text style={{ color: THEME.buttonText, fontWeight: '700', fontSize: 15 }}>Save Changes</Text>}
+                                    </TouchableOpacity>
                                 </View>
 
                                 {/* Price & Delete Row */}
@@ -851,17 +821,6 @@ function ProductCustomize() {
               />
               {addErrors.baselineQty && <Text style={{color: THEME.danger, fontSize: 12, marginBottom: 8, marginLeft: 4}}>{addErrors.baselineQty}</Text>}
               {!addErrors.baselineQty && <View style={{height: 12}} />}
-
-              <TextInput 
-                placeholder="Current Stock (defaults to baseline)" 
-                keyboardType="numeric" 
-                value={newProduct.stock} 
-                onChangeText={t => setNewProduct(p=>({...p,stock:t}))} 
-                placeholderTextColor={THEME.placeholder} 
-                style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 4 }} 
-              />
-              {addErrors.stock && <Text style={{color: THEME.danger, fontSize: 12, marginBottom: 8, marginLeft: 4}}>{addErrors.stock}</Text>}
-              {!addErrors.stock && <View style={{height: 12}} />}
 
               <TextInput 
                 placeholder="Barcode (optional)" 
