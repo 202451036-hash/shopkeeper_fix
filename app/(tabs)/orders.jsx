@@ -164,128 +164,102 @@ const MyOrdersScreen = () => {
     fetchOrders();
   }, [token, userId]);
 
-  // Setup Socket.IO connection
+  // Setup Socket.IO connection using socket service
   useEffect(() => {
     if (!token || !userId) return;
     
-    // Use userId directly - backend uses JWE tokens which are encrypted
-    // JWE tokens cannot be decoded client-side (they have 5 parts and are encrypted)
-    // The backend will verify the token and extract the shopkeeper ID
-    let shopkeeperId = userId;
-    
-    // Disconnect existing socket if any
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-    }
-    
-    logger.info("Socket connecting to:", BACKEND_URL);
-    
-    const socket = io(BACKEND_URL, { 
-      transports: ["polling", "websocket"], // polling first - more reliable on Render
-      auth: { token },
-      reconnection: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 20000,
-      upgrade: true, // allow upgrade to websocket after polling connects
-    });
-    
-    socketRef.current = socket;
-
-    socket.on("connect", () => {
-      // Join shopkeeper-specific room for real-time order updates
-      const roomName = `shop_${shopkeeperId}`;
-      logger.info("Socket connected! Socket ID:", socket.id);
-      logger.info("Joining room:", roomName, "with shopkeeperId:", shopkeeperId, "type:", typeof shopkeeperId);
-      socket.emit("joinShop", shopkeeperId);
-      setSocketConnected(true);
-      logger.info("Socket connected and joined shop room:", roomName);
-    });
-
-    socket.on("disconnect", (reason) => {
-      setSocketConnected(false);
-      logger.warn("Socket disconnected:", reason);
-    });
-
-    socket.on("reconnect", (attemptNumber) => {
-      logger.info("Socket reconnected after", attemptNumber, "attempts");
-      socket.emit("joinShop", shopkeeperId);
-      setSocketConnected(true);
-    });
-
-    socket.on("newOrder", (order) => {
-      logger.info("Socket: NEW ORDER received via socket!");
-      logger.info("Socket: Order data:", JSON.stringify(order).substring(0, 200));
-      logger.info("Socket: Order ID:", order.orderId || order.id);
+    // Import and use socket service
+    import('../../services/socket').then(({ default: socketService }) => {
+      logger.info("Connecting shopkeeper socket service");
       
-      const normalizedOrder = {
-        ...order,
-        id: order.orderId || order.order_id || order.id,
-        customer: {
-          name: order.customer_name,
-          phone: order.customer_phone,
-          email: order.customer_email,
-          address: order.delivery_address || order.address,
-        },
-        // Parse items if it's a JSON string, otherwise use as array
-        items: typeof order.items === 'string' 
-          ? JSON.parse(order.items) 
-          : Array.isArray(order.items) ? order.items : [],
-      };
-      
-      setOrders((prev) => {
-        logger.info("Socket: Current orders count:", prev.length);
-        // Avoid duplicates
-        const exists = prev.some(o => Number(o.id) === Number(normalizedOrder.id));
-        if (exists) {
-          logger.warn("Socket: Order already exists, skipping");
-          return prev;
-        } // Determine delivery method if not explicit (optional logic can go here)
+      // Connect socket service
+      socketService.connect().then(() => {
+        const status = socketService.getConnectionStatus();
+        setSocketConnected(status.connected);
+        logger.info("Socket service connected:", status);
+      });
+
+      // Listen for new orders
+      const handleNewOrder = (order) => {
+        logger.info("Socket: NEW ORDER received via socket!");
+        logger.info("Socket: Order data:", JSON.stringify(order).substring(0, 200));
+        logger.info("Socket: Order ID:", order.orderId || order.id);
         
-        const newOrders = sortOrders([normalizedOrder, ...prev]);
-        logger.info("Socket: Added new order, total count:", newOrders.length);
-        return newOrders;
-      });
-      
-      // Show alert for new order
-      Alert.alert("New Order!", `Order #${normalizedOrder.id} received`);
-    });
+        const normalizedOrder = {
+          ...order,
+          id: order.orderId || order.order_id || order.id,
+          customer: {
+            name: order.customer_name,
+            phone: order.customer_phone,
+            email: order.customer_email,
+            address: order.delivery_address || order.address,
+          },
+          // Parse items if it's a JSON string, otherwise use as array
+          items: typeof order.items === 'string' 
+            ? JSON.parse(order.items) 
+            : Array.isArray(order.items) ? order.items : [],
+        };
+        
+        setOrders((prev) => {
+          logger.info("Socket: Current orders count:", prev.length);
+          // Avoid duplicates
+          const exists = prev.some(o => Number(o.id) === Number(normalizedOrder.id));
+          if (exists) {
+            logger.warn("Socket: Order already exists, skipping");
+            return prev;
+          }
+          
+          const newOrders = sortOrders([normalizedOrder, ...prev]);
+          logger.info("Socket: Added new order, total count:", newOrders.length);
+          return newOrders;
+        });
+        
+        // Show alert for new order
+        Alert.alert("New Order!", `Order #${normalizedOrder.id} received`);
+      };
 
-    socket.on("orderStatusUpdate", ({ orderId, status, cancelled_by, cancellation_reason }) => {
-      logger.info("Socket: Order status update received - orderId:", orderId, "status:", status);
-      
-      setOrders((prev) => {
-        const updated = prev.map((o) =>
-          Number(o.id) === Number(orderId) ? { 
-            ...o, 
-            status,
-            cancelled_by: cancelled_by || o.cancelled_by,
-            cancellation_reason: cancellation_reason || o.cancellation_reason
-          } : o
-        );
-        return sortOrders(updated);
-      });
-      
-      // Show notification for cancelled orders
-      if (status === 'Cancelled') {
-        logger.info("Socket: Showing cancellation alert for order", orderId);
-        const reasonText = cancellation_reason ? `\nReason: ${cancellation_reason}` : '';
-        Alert.alert("Order Cancelled", `Order #${orderId} has been cancelled by the customer.${reasonText}`);
-      }
-    });
+      // Listen for order status updates
+      const handleOrderStatusUpdate = ({ orderId, status, cancelled_by, cancellation_reason }) => {
+        logger.info("Socket: Order status update received - orderId:", orderId, "status:", status);
+        
+        setOrders((prev) => {
+          const updated = prev.map((o) =>
+            Number(o.id) === Number(orderId) ? { 
+              ...o, 
+              status,
+              cancelled_by: cancelled_by || o.cancelled_by,
+              cancellation_reason: cancellation_reason || o.cancellation_reason
+            } : o
+          );
+          return sortOrders(updated);
+        });
+        
+        // Show notification for cancelled orders
+        if (status === 'Cancelled') {
+          logger.info("Socket: Showing cancellation alert for order", orderId);
+          const reasonText = cancellation_reason ? `\nReason: ${cancellation_reason}` : '';
+          Alert.alert("Order Cancelled", `Order #${orderId} has been cancelled by the customer.${reasonText}`);
+        }
+      };
 
-    socket.on("connect_error", (err) => {
-      logger.error("Socket connection error:", err.message);
-      setSocketConnected(false);
-    });
+      // Register listeners
+      socketService.on('newOrderReceived', handleNewOrder);
+      socketService.on('orderStatusUpdated', handleOrderStatusUpdate);
 
-    return () => {
-      logger.info("Socket: Cleaning up and disconnecting");
-      socket.disconnect();
-      socketRef.current = null;
-    };
-  }, [BACKEND_URL, token, userId]);
+      // Monitor connection status
+      const statusInterval = setInterval(() => {
+        const status = socketService.getConnectionStatus();
+        setSocketConnected(status.connected);
+      }, 5000);
+
+      // Cleanup
+      return () => {
+        clearInterval(statusInterval);
+        socketService.off('newOrderReceived', handleNewOrder);
+        socketService.off('orderStatusUpdated', handleOrderStatusUpdate);
+      };
+    });
+  }, [token, userId]);
 
   // Pull to refresh handler
   const onRefresh = useCallback(async () => {
