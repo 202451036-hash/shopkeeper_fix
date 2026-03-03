@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io } from 'socket.io-client';
 import logger from '../utils/logger';
 
@@ -20,13 +21,34 @@ class ShopkeeperSocketService {
 
     try {
       const shopkeeperToken = await SecureStore.getItemAsync('shopkeeperToken');
-      if (!shopkeeperToken) return;
+      if (!shopkeeperToken) {
+        logger.warn('Socket: No shopkeeper token found, skipping connect');
+        return;
+      }
 
-      // Decode token to get shopkeeper ID
+      // Try to extract shopkeeper ID from token if it's a JWT (3 parts).
+      // If it's a JWE (5 parts), payload is opaque, so fall back to persisted ID.
       try {
-        const payload = JSON.parse(atob(shopkeeperToken.split('.')[1]));
-        this.shopkeeperId = payload.id;
-      } catch {
+        const parts = shopkeeperToken.split('.');
+        if (parts.length === 3) {
+          const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          const payload = JSON.parse(atob(b64));
+          this.shopkeeperId = payload.id || payload.userId || payload.sub || null;
+          logger.debug && logger.debug('Socket: Extracted shopkeeperId from JWT', { shopkeeperId: this.shopkeeperId });
+        } else {
+          // JWE or unknown format: fallback to persisted ID
+          const persistedId = await AsyncStorage.getItem('userId');
+          this.shopkeeperId = persistedId ? Number(persistedId) : null;
+          logger.debug && logger.debug('Socket: Fallback shopkeeperId from storage', { shopkeeperId: this.shopkeeperId });
+        }
+      } catch (e) {
+        const persistedId = await AsyncStorage.getItem('userId');
+        this.shopkeeperId = persistedId ? Number(persistedId) : null;
+        logger.warn('Socket: Token decode failed, using persisted ID', { error: e?.message, shopkeeperId: this.shopkeeperId });
+      }
+
+      if (!this.shopkeeperId) {
+        logger.error('Socket: shopkeeperId not available, cannot join room');
         return;
       }
 
@@ -51,7 +73,9 @@ class ShopkeeperSocketService {
         logger.log('Shopkeeper socket connected:', this.socket.id);
         this.isConnected = true;
         if (this.shopkeeperId) {
-          this.socket.emit('joinShop', this.shopkeeperId);
+          const numericId = Number(this.shopkeeperId);
+          this.socket.emit('joinShop', numericId);
+          logger.debug && logger.debug('Socket: joinShop emitted', { room: `shop_${numericId}` });
         }
       });
 

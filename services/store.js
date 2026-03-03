@@ -31,6 +31,12 @@ export const useShopkeeperStore = create(
         try {
           const response = await shopkeeperApi.login(email, password);
           if (response.success) {
+            // Persist shopkeeperId for socket fallback (JWE token support)
+            try {
+              if (response.user?.id != null) {
+                await AsyncStorage.setItem('userId', String(response.user.id));
+              }
+            } catch {}
             set({
               isAuthenticated: true,
               shopkeeper: response.user,
@@ -54,6 +60,12 @@ export const useShopkeeperStore = create(
         try {
           const response = await shopkeeperApi.register(formData);
           if (response.success) {
+            // Persist shopkeeperId for socket fallback (JWE token support)
+            try {
+              if (response.user?.id != null) {
+                await AsyncStorage.setItem('userId', String(response.user.id));
+              }
+            } catch {}
             set({
               isAuthenticated: true,
               shopkeeper: response.user,
@@ -73,6 +85,9 @@ export const useShopkeeperStore = create(
       logout: async () => {
         await shopkeeperApi.logout();
         socketService.disconnect();
+        try {
+          await AsyncStorage.removeItem('userId');
+        } catch {}
         set({
           isAuthenticated: false,
           shopkeeper: null,
