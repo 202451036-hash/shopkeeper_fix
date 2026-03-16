@@ -1,11 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs, router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import PaymentBlocker from "../components/PaymentBlocker";
 import SubscriptionBlocker from "../components/SubscriptionBlocker";
+import notificationIntegration from "../../utils/notificationIntegration";
+import logger from "../../utils/logger";
 
 /**
  * Lazy Loading Strategy for Shopkeeper App
@@ -39,7 +42,31 @@ export default function TabLayout() {
       const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token) {
         router.replace("/signin");
+        setLoading(false);
+        return;
       }
+      
+      // Initialize notifications when entering authenticated area
+      try {
+        logger.log('🔔 Initializing notifications in tabs layout...');
+        const notifSuccess = await notificationIntegration.initialize();
+        
+        if (notifSuccess) {
+          logger.log('✅ Notifications initialized successfully');
+          
+          // Subscribe to shopkeeper-specific topics
+          const shopkeeperId = await AsyncStorage.getItem('userId');
+          if (shopkeeperId) {
+            await notificationIntegration.subscribeToShopkeeperTopics(shopkeeperId);
+            logger.log(`✅ Subscribed to topics for shopkeeper ${shopkeeperId}`);
+          }
+        } else {
+          logger.warn('⚠️ Notifications failed to initialize');
+        }
+      } catch (error) {
+        logger.error('❌ Error initializing notifications:', error);
+      }
+      
       setLoading(false);
     };
     checkAuth();

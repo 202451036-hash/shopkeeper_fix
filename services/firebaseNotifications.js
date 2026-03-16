@@ -146,11 +146,14 @@ class FirebaseNotificationService {
     return this.fcmToken;
   }
 
-  async sendTokenToServer(apiService) {
+  async sendTokenToServer(apiService, retryCount = 0) {
     if (!this.fcmToken) {
       logger.log('⚠️ FCM: No token available to send');
       return false;
     }
+
+    const maxRetries = 3;
+    const retryDelay = Math.min(1000 * Math.pow(2, retryCount), 10000); // Exponential backoff, max 10s
 
     try {
       // The API should have a method to update the expo_push_token
@@ -158,20 +161,98 @@ class FirebaseNotificationService {
       const result = await apiService.updateExpoPushToken(this.fcmToken);
       logger.log('✅ FCM: Token sent to server successfully');
       logger.log('Server response:', result);
+      
+      // Clear any pending retry
+      await this.clearPendingToken();
       return true;
     } catch (error) {
+      const isNetworkError = error.message?.includes('Network error') || 
+                            error.message?.includes('timeout') ||
+                            error.message?.includes('connection');
+      
       logger.error('❌ FCM: Failed to send token to server:', error);
       logger.error('Error details:', error.message);
-      // Don't fail silently - try alternative method
+      
+      // Try alternative method
       try {
         logger.log('Trying alternative method: savePushToken');
         await apiService.savePushToken(this.fcmToken);
         logger.log('✅ FCM: Token sent via alternative method');
+        
+        // Clear any pending retry
+        await this.clearPendingToken();
         return true;
       } catch (altError) {
         logger.error('❌ FCM: Alternative method also failed:', altError);
+        
+        // If it's a network error and we haven't exceeded retries, schedule retry
+        if (isNetworkError && retryCount < maxRetries) {
+          logger.log(`⏳ FCM: Will retry in ${retryDelay / 1000}s (attempt ${retryCount + 1}/${maxRetries})`);
+          
+          // Store token for later retry
+          await this.storePendingToken();
+          
+          // Schedule retry
+          setTimeout(() => {
+            this.sendTokenToServer(apiService, retryCount + 1);
+          }, retryDelay);
+        } else {
+          // Store token for retry on next app launch
+          await this.storePendingToken();
+          logger.log('⚠️ FCM: Token stored for retry on next app launch');
+        }
+        
         return false;
       }
+    }
+  }
+
+  async storePendingToken() {
+    if (!this.fcmToken) return;
+    
+    try {
+      const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+      await AsyncStorage.setItem('pendingFCMToken', this.fcmToken);
+      await AsyncStorage.setItem('pendingFCMTokenTime', Date.now().toString());
+    } catch (error) {
+      logger.error('Failed to store pending token:', error);
+    }
+  }
+
+  async clearPendingToken() {
+    try {
+      const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+      await AsyncStorage.removeItem('pendingFCMToken');
+      await AsyncStorage.removeItem('pendingFCMTokenTime');
+    } catch (error) {
+      logger.error('Failed to clear pending token:', error);
+    }
+  }
+
+  async retryPendingToken(apiService) {
+    try {
+      const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+      const pendingToken = await AsyncStorage.getItem('pendingFCMToken');
+      const pendingTime = await AsyncStorage.getItem('pendingFCMTokenTime');
+      
+      if (!pendingToken) {
+        return false;
+      }
+      
+      // Check if token is not too old (7 days)
+      const tokenAge = Date.now() - parseInt(pendingTime || '0');
+      if (tokenAge > 7 * 24 * 60 * 60 * 1000) {
+        logger.log('⚠️ FCM: Pending token too old, clearing');
+        await this.clearPendingToken();
+        return false;
+      }
+      
+      logger.log('🔄 FCM: Retrying pending token from previous session');
+      this.fcmToken = pendingToken;
+      return await this.sendTokenToServer(apiService);
+    } catch (error) {
+      logger.error('Failed to retry pending token:', error);
+      return false;
     }
   }
 

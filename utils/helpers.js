@@ -223,6 +223,8 @@ export const checkNetworkStatus = async () => {
     const networkState = await getNetworkStateAsync();
     return networkState.isConnected;
   } catch (error) {
-    return true; // Assume connected if check fails
+    // expo-network not available - assume connected to avoid blocking user
+    // This is expected behavior when the package is not installed
+    return true;
   }
 };

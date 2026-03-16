@@ -1,26 +1,73 @@
 {
   "project_info": {
-    "project_number": "123456789",
-    "project_id": "shopkeeper-temp",
-    "storage_bucket": "shopkeeper-temp.appspot.com"
+    "project_number": "592540397508",
+    "project_id": "nexkirana-850d0",
+    "storage_bucket": "nexkirana-850d0.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:123456789:android:abc123",
+        "mobilesdk_app_id": "1:592540397508:android:47521d8a64f9d853cd7e91",
         "android_client_info": {
-          "package_name": "com.nexkirana.shopkeeper"
+          "package_name": "com.nexkirana.nexkirana"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "592540397508-03jkf3k8a7c7lap2nj3kljv6s7ukbrbf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nexkirana.nexkirana",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "592540397508-u8re5v18pskg4fgevcs724j78rf5g43m.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyDummy-Key-For-Build-Only"
+          "current_key": "AIzaSyBhicP1P_BM9tcvsC7sN1XBUxFXtRt_M4c"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "592540397508-u8re5v18pskg4fgevcs724j78rf5g43m.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:592540397508:android:fee748ef152dd279cd7e91",
+        "android_client_info": {
+          "package_name": "com.nexkirana.shopkeeper"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "592540397508-u8re5v18pskg4fgevcs724j78rf5g43m.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhicP1P_BM9tcvsC7sN1XBUxFXtRt_M4c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "592540397508-u8re5v18pskg4fgevcs724j78rf5g43m.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

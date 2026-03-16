@@ -58,7 +58,7 @@ export default {
       [
         "expo-barcode-scanner",
         {
-          "cameraPermission": "Allow Shopkeeper to access camera for scanning QR codes"
+          "cameraPermission": "Allow Shopkeeper to access camera for scanning product barcodes"
         }
       ],
       [
@@ -86,7 +86,7 @@ export default {
       API_TIMEOUT: process.env.API_TIMEOUT ? parseInt(process.env.API_TIMEOUT) : undefined,
       MAX_RETRY_ATTEMPTS: process.env.MAX_RETRY_ATTEMPTS ? parseInt(process.env.MAX_RETRY_ATTEMPTS) : undefined,
       eas: {
-        projectId: "4943102c-90e2-488d-a30c-772fd1f10d53"
+        projectId: "580660fc-f4be-4e11-9775-147bd66a8dce"
       }
     }
   }

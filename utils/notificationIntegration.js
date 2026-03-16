@@ -32,18 +32,28 @@ class ShopkeeperNotificationIntegration {
         
         logger.log('🔑 FCM Token obtained:', token.substring(0, 20) + '...');
         
-        // Send FCM token to server
-        const tokenSent = await firebaseNotifications.sendTokenToServer(shopkeeperApi);
-        if (tokenSent) {
-          logger.log('✅ FCM token sent to backend successfully');
-        } else {
-          logger.error('❌ Failed to send FCM token to backend');
-          logger.log('⚠️ Notifications may not work until token is saved');
-          // Don't fail initialization - token might be sent later
+        // Try to retry any pending token from previous session first
+        const pendingRetried = await firebaseNotifications.retryPendingToken(shopkeeperApi);
+        if (pendingRetried) {
+          logger.log('✅ Pending token from previous session sent successfully');
         }
+        
+        // Send FCM token to server (non-blocking)
+        // Don't await - let it retry in background if it fails
+        firebaseNotifications.sendTokenToServer(shopkeeperApi).then(tokenSent => {
+          if (tokenSent) {
+            logger.log('✅ FCM token sent to backend successfully');
+          } else {
+            logger.log('⚠️ FCM token will be retried automatically');
+          }
+        }).catch(error => {
+          logger.error('❌ FCM token send error:', error.message);
+          logger.log('⚠️ Token saved for retry - notifications will work once connection is restored');
+        });
         
         this.isInitialized = true;
         logger.log('✅ Firebase notification integration complete');
+        logger.log('✅ Notifications initialized successfully');
         return true;
       } else {
         logger.error('❌ Shopkeeper Firebase notifications failed to initialize');
@@ -81,6 +91,30 @@ class ShopkeeperNotificationIntegration {
 
   async getFCMToken() {
     return await firebaseNotifications.getFCMToken();
+  }
+
+  async retryTokenSync() {
+    try {
+      logger.log('🔄 Manually retrying FCM token sync...');
+      const token = await firebaseNotifications.getFCMToken();
+      
+      if (!token) {
+        logger.error('❌ No FCM token available');
+        return false;
+      }
+      
+      const success = await firebaseNotifications.sendTokenToServer(shopkeeperApi);
+      if (success) {
+        logger.log('✅ FCM token sync successful');
+      } else {
+        logger.log('⚠️ FCM token sync failed, will retry automatically');
+      }
+      
+      return success;
+    } catch (error) {
+      logger.error('❌ Manual token sync error:', error);
+      return false;
+    }
   }
 
   cleanup() {

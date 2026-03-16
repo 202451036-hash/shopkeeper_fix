@@ -82,6 +82,7 @@ function ProductCustomize() {
   const [verificationStatus, setVerificationStatus] = useState(null);
 
   const [viewMode, setViewMode] = useState("my"); // "my" | "global"
+  const [filterMode, setFilterMode] = useState("all"); // "all" | "baseline" | "nobaseline"
 
   // Modals
   const [addGlobalModal, setAddGlobalModal] = useState({ visible: false, product: null, price: "", baselineQty: "" });
@@ -226,9 +227,19 @@ function ProductCustomize() {
   // --- Filtering ---
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    const list = viewMode === "global" ? globalProducts : myProducts;
+    let list = viewMode === "global" ? globalProducts : myProducts;
+    
+    // Apply baseline filter
+    if (viewMode === "my" && filterMode !== "all") {
+      if (filterMode === "baseline") {
+        list = list.filter(p => p.baselineQty != null && p.baselineQty > 0);
+      } else if (filterMode === "nobaseline") {
+        list = list.filter(p => !p.baselineQty || p.baselineQty === 0);
+      }
+    }
+    
     return (list || []).filter((p) => (p.name || "").toLowerCase().includes(q));
-  }, [search, myProducts, globalProducts, viewMode]);
+  }, [search, myProducts, globalProducts, viewMode, filterMode]);
 
   // --- Actions ---
   async function saveProduct(productId, priceVal, baselineQtyVal) {
@@ -245,6 +256,7 @@ function ProductCustomize() {
         const bnum = Number(baselineQtyVal);
         if (Number.isNaN(bnum) || bnum < 0) { Alert.alert('Invalid baseline quantity'); setSavingIds((s) => ({ ...s, [productId]: false })); return; }
         updates.baselineQty = bnum;
+        updates.stock = bnum; // Set stock to match baseline
       }
 
       if (Object.keys(updates).length === 0) {
@@ -621,14 +633,50 @@ function ProductCustomize() {
             </View>
           </View>
 
-          {/* Restocking Banner (Only in My View) */}
+          {/* Stats Row - Baseline Set vs Not Set (Only in My View) */}
           {viewMode === "my" && (
-            <View style={{ marginBottom: 8, backgroundColor: THEME.successBg, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: THEME.successBorder, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Ionicons name="sync-circle" size={32} color={THEME.accent} />
-                <View style={{ flex: 1 }}>
-                    <Text style={{ color: THEME.accent, fontWeight: '700', fontSize: 15, marginBottom: 2 }}>Automatic Restocking Enabled</Text>
-                    <Text style={{ color: THEME.subtext, fontSize: 13 }}>Low stock will be automatically reordered to baseline</Text>
+            <View style={{ marginBottom: 12, flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity 
+                onPress={() => setFilterMode(filterMode === "baseline" ? "all" : "baseline")}
+                style={{ 
+                  flex: 1, 
+                  backgroundColor: filterMode === "baseline" ? THEME.successBg : THEME.card, 
+                  borderRadius: 10, 
+                  padding: 10, 
+                  borderWidth: 1.5, 
+                  borderColor: filterMode === "baseline" ? THEME.accent : THEME.border 
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+                  <Ionicons name="checkmark-circle" size={16} color={THEME.accent} style={{ marginRight: 4 }} />
+                  <Text style={{ color: THEME.accent, fontWeight: '700', fontSize: 12 }}>Baseline Set</Text>
                 </View>
+                <Text style={{ color: THEME.text, fontSize: 18, fontWeight: '800' }}>
+                  {myProducts.filter(p => p.baselineQty != null && p.baselineQty > 0).length}
+                </Text>
+                <Text style={{ color: THEME.subtext, fontSize: 10, marginTop: 1 }}>Auto-restock</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                onPress={() => setFilterMode(filterMode === "nobaseline" ? "all" : "nobaseline")}
+                style={{ 
+                  flex: 1, 
+                  backgroundColor: filterMode === "nobaseline" ? THEME.inputBg : THEME.card, 
+                  borderRadius: 10, 
+                  padding: 10, 
+                  borderWidth: 1.5, 
+                  borderColor: filterMode === "nobaseline" ? THEME.warning : THEME.border 
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+                  <Ionicons name="alert-circle-outline" size={16} color={THEME.warning} style={{ marginRight: 4 }} />
+                  <Text style={{ color: THEME.warning, fontWeight: '700', fontSize: 12 }}>No Baseline</Text>
+                </View>
+                <Text style={{ color: THEME.text, fontSize: 18, fontWeight: '800' }}>
+                  {myProducts.filter(p => !p.baselineQty || p.baselineQty === 0).length}
+                </Text>
+                <Text style={{ color: THEME.subtext, fontSize: 10, marginTop: 1 }}>Manual only</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -644,125 +692,128 @@ function ProductCustomize() {
             
             const price = isGlobal ? "" : (prices[item.id] ?? (item.price != null ? String(item.price) : ""));
             const baselineQty = isGlobal ? "" : (baselineQtys[item.id] ?? (item.baselineQty != null ? String(item.baselineQty) : ""));
-            const currentStock = item.stock != null ? item.stock : 0;
+            
+            const hasBaseline = baselineQty && Number(baselineQty) > 0;
+            const currentStock = item.stock != null ? Number(item.stock) : 0;
             const lowStock = currentStock < 10;
-
+            
             return (
-              <View style={{ backgroundColor: THEME.card, borderRadius: 16, marginBottom: 16, overflow: 'hidden', borderWidth: 1, borderColor: THEME.border }}>
-                <View style={{ flexDirection: 'row', padding: 16 }}>
+              <View style={{ backgroundColor: THEME.card, borderRadius: 12, marginBottom: 12, overflow: 'hidden', borderWidth: 1, borderColor: THEME.border }}>
+                <View style={{ flexDirection: 'row', padding: 12 }}>
                     {/* Image Column */}
-                    <View style={{ alignItems: 'center', marginRight: 16 }}>
-                        <Image source={{ uri: item.image }} style={{ width: 80, height: 80, borderRadius: 12, backgroundColor: THEME.border }} />
-                        {!isGlobal && (
-                            <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
-                                <Text style={{ color: THEME.text, fontWeight: '600', fontSize: 12 }}>- 5 </Text>
-                                <Ionicons name="arrow-forward" size={12} color={THEME.subtext} />
+                    <View style={{ marginRight: 12 }}>
+                        {item.image ? (
+                            <Image source={{ uri: item.image }} style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: THEME.border }} />
+                        ) : (
+                            <View style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: THEME.border, justifyContent: 'center', alignItems: 'center' }}>
+                                <Ionicons name="image-outline" size={24} color={THEME.subtext} />
                             </View>
                         )}
                     </View>
 
                     {/* Info Column */}
                     <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ color: THEME.text, fontSize: 17, fontWeight: '700', marginBottom: 4 }}>{item.name}</Text>
-                                <Text style={{ color: THEME.subtext, fontSize: 14 }}>{categoryDisplay}</Text>
+                                <Text style={{ color: THEME.text, fontSize: 15, fontWeight: '700', marginBottom: 2 }} numberOfLines={1}>{item.name}</Text>
+                                <Text style={{ color: THEME.subtext, fontSize: 12 }} numberOfLines={1}>{categoryDisplay}</Text>
                             </View>
-                            <Text style={{ color: THEME.subtext, fontSize: 12 }}>ID: {item.id}</Text>
+                            {!isGlobal && (
+                              <TouchableOpacity 
+                                  onPress={() => deleteProduct(item.id)} 
+                                  style={{ padding: 6, marginLeft: 8 }}
+                              >
+                                  <Ionicons name="trash-outline" color={THEME.danger} size={18} />
+                              </TouchableOpacity>
+                            )}
                         </View>
 
+                        {/* Compact Info Row */}
                         {!isGlobal && (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: 12 }}>
-                                <Ionicons name="refresh-circle" size={16} color={THEME.accent} style={{ marginRight: 4 }} />
-                                <Text style={{ color: THEME.accent, fontSize: 12, fontWeight: '600' }}>Auto Restocking: On</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+                                {/* Price */}
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Text style={{ color: THEME.subtext, fontSize: 11, marginRight: 4 }}>Price:</Text>
+                                    <View style={{ backgroundColor: THEME.inputBg, borderRadius: 6, borderWidth: 1, borderColor: THEME.border, paddingHorizontal: 8, paddingVertical: 4, minWidth: 50 }}>
+                                        <TextInput 
+                                            value={price}
+                                            onChangeText={(t) => setPrices(p => ({...p, [item.id]: t}))}
+                                            keyboardType="numeric"
+                                            placeholder="0"
+                                            placeholderTextColor={THEME.placeholder}
+                                            style={{ color: THEME.text, fontSize: 13, fontWeight: '600', textAlign: 'center', padding: 0 }}
+                                        />
+                                    </View>
+                                    <Text style={{ color: THEME.subtext, fontSize: 11, marginLeft: 3 }}>₹</Text>
+                                </View>
+                                
+                                {/* Daily Stock Display */}
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="cube-outline" size={12} color={hasBaseline ? (lowStock ? THEME.warning : THEME.accent) : THEME.subtext} style={{ marginRight: 3 }} />
+                                    <Text style={{ color: hasBaseline ? THEME.text : THEME.subtext, fontSize: 12, fontWeight: '600' }}>
+                                      {hasBaseline ? `${currentStock}/day` : 'Not set'}
+                                    </Text>
+                                </View>
+                                
+                                {/* Baseline Status Badge */}
+                                {hasBaseline ? (
+                                  <View style={{ backgroundColor: THEME.successBg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: THEME.successBorder }}>
+                                      <Text style={{ color: THEME.accent, fontSize: 10, fontWeight: '600' }}>AUTO</Text>
+                                  </View>
+                                ) : (
+                                  <View style={{ backgroundColor: THEME.inputBg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: THEME.border }}>
+                                      <Text style={{ color: THEME.warning, fontSize: 10, fontWeight: '600' }}>MANUAL</Text>
+                                  </View>
+                                )}
                             </View>
                         )}
 
-                        {/* Daily Baseline, Stock & Price Section */}
+                        {/* Baseline Input Row */}
                         {!isGlobal && (
-                            <View style={{ marginTop: 8, gap: 10 }}>
-                                {/* Daily Baseline Input */}
-                                <View>
-                                    <Text style={{ color: THEME.subtext, fontSize: 12, marginBottom: 6, fontWeight: '600' }}>Daily Baseline Quantity</Text>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                        <View style={{ flex: 1, backgroundColor: THEME.inputBg, borderRadius: 10, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderWidth: 1.5, borderColor: THEME.border }}>
-                                            <TextInput 
-                                                value={baselineQty}
-                                                onChangeText={(t) => setBaselineQtys(b => ({...b, [item.id]: t}))}
-                                                keyboardType="numeric"
-                                                placeholder="Enter daily limit"
-                                                placeholderTextColor={THEME.placeholder}
-                                                style={{ color: THEME.text, flex: 1, paddingVertical: 12, fontSize: 16, fontWeight: '600' }}
-                                            />
-                                            <Text style={{ color: THEME.subtext, fontSize: 14, fontWeight: '500' }}>units</Text>
-                                        </View>
+                            <View style={{ flexDirection: 'column', gap: 4 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                    <View style={{ flex: 1, backgroundColor: THEME.inputBg, borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: THEME.border }}>
+                                        <Ionicons name="refresh-circle-outline" size={14} color={THEME.subtext} style={{ marginRight: 6 }} />
+                                        <TextInput 
+                                            value={baselineQty}
+                                            onChangeText={(t) => setBaselineQtys(b => ({...b, [item.id]: t}))}
+                                            keyboardType="numeric"
+                                            placeholder="Daily stock"
+                                            placeholderTextColor={THEME.placeholder}
+                                            style={{ color: THEME.text, flex: 1, paddingVertical: 8, fontSize: 13, fontWeight: '600' }}
+                                        />
+                                        <Text style={{ color: THEME.subtext, fontSize: 11 }}>units</Text>
                                     </View>
-                                </View>
-
-                                {/* Save Button */}
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                     <TouchableOpacity 
                                         onPress={() => saveProduct(item.id, price, baselineQty)} 
                                         disabled={!!savingIds[item.id]}
-                                        style={{ flex: 1, backgroundColor: THEME.button, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 10, alignItems: 'center' }}
+                                        style={{ backgroundColor: THEME.button, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 }}
                                     >
-                                        {savingIds[item.id] ? <ActivityIndicator color={THEME.buttonText} size="small" /> : <Text style={{ color: THEME.buttonText, fontWeight: '700', fontSize: 15 }}>Save Changes</Text>}
+                                        {savingIds[item.id] ? (
+                                          <ActivityIndicator color={THEME.buttonText} size="small" />
+                                        ) : (
+                                          <Ionicons name="checkmark" size={18} color={THEME.buttonText} />
+                                        )}
                                     </TouchableOpacity>
                                 </View>
-
-                                {/* Price & Delete Row */}
-                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                                        <Text style={{ color: THEME.subtext, fontSize: 13, marginRight: 8, fontWeight: '600' }}>Price:</Text>
-                                        <View style={{ backgroundColor: THEME.inputBg, borderRadius: 8, borderWidth: 1.5, borderColor: THEME.border, paddingHorizontal: 12, paddingVertical: 8, minWidth: 80 }}>
-                                            <TextInput 
-                                                value={price}
-                                                onChangeText={(t) => setPrices(p => ({...p, [item.id]: t}))}
-                                                keyboardType="numeric"
-                                                placeholder="0"
-                                                placeholderTextColor={THEME.placeholder}
-                                                style={{ color: THEME.text, fontSize: 15, fontWeight: '600', textAlign: 'right' }}
-                                            />
-                                        </View>
-                                        <Text style={{ color: THEME.subtext, fontSize: 13, marginLeft: 6 }}>₹</Text>
-                                    </View>
-                                    <TouchableOpacity 
-                                        onPress={() => deleteProduct(item.id)} 
-                                        style={{ backgroundColor: THEME.dangerBg || '#fee', padding: 10, borderRadius: 8, marginLeft: 12 }}
-                                    >
-                                        <Ionicons name="trash-outline" color={THEME.danger} size={20} />
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-                        )}
-
-                        {/* Reorder Warning */}
-                        {!isGlobal && lowStock && (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-                                <Ionicons name="alert-circle-outline" size={16} color={THEME.warning} style={{ marginRight: 4 }} />
-                                <Text style={{ color: THEME.warning, fontSize: 12, fontWeight: '600' }}>Reorder Soon</Text>
+                                {hasBaseline && (
+                                  <Text style={{ color: THEME.subtext, fontSize: 10, fontStyle: 'italic', marginLeft: 4 }}>
+                                    Resets to {baselineQty} daily at 12 AM
+                                  </Text>
+                                )}
                             </View>
                         )}
                     </View>
                 </View>
 
-                {/* Card Footer */}
-                {!isGlobal && (
-                    <View style={{ backgroundColor: THEME.cardFooter, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <View>
-                            <Text style={{ color: THEME.accent, fontWeight: '600', fontSize: 13 }}>Daily Baseline: {baselineQty || '...'} units</Text>
-                            <Text style={{ color: THEME.subtext, fontSize: 11, marginTop: 2 }}>Current Stock: {currentStock} units</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={THEME.subtext} />
-                    </View>
-                )}
+                {/* Global Product Footer */}
                 {isGlobal && (
-                   <View style={{ padding: 16, paddingTop: 0 }}>
+                   <View style={{ padding: 12, paddingTop: 0 }}>
                       <TouchableOpacity 
                         onPress={() => setAddGlobalModal({ visible: true, product: item, price: item.price ? String(item.price) : "", baselineQty: "10" })}
-                        style={{ backgroundColor: THEME.button, padding: 12, borderRadius: 12, alignItems: 'center' }}
+                        style={{ backgroundColor: THEME.button, padding: 10, borderRadius: 8, alignItems: 'center' }}
                       >
-                          <Text style={{ color: THEME.buttonText, fontWeight: '700' }}>Add to my shop</Text>
+                          <Text style={{ color: THEME.buttonText, fontWeight: '700', fontSize: 13 }}>Add to my shop</Text>
                       </TouchableOpacity>
                    </View>
                 )}
@@ -812,7 +863,7 @@ function ProductCustomize() {
               {!addErrors.price && <View style={{height: 12}} />}
 
               <TextInput 
-                placeholder="Daily Baseline Quantity (auto-restock limit)" 
+                placeholder="Daily Stock Quantity (resets at 12 AM)" 
                 keyboardType="numeric" 
                 value={newProduct.baselineQty} 
                 onChangeText={t => setNewProduct(p=>({...p,baselineQty:t}))} 
@@ -848,7 +899,7 @@ function ProductCustomize() {
                <Text style={{ color: THEME.text, fontSize: 18, fontWeight: '700', marginBottom: 4 }}>Add Global Item</Text>
                <Text style={{ color: THEME.subtext, marginBottom: 16 }}>{addGlobalModal.product?.name}</Text>
                <TextInput placeholder="Price" keyboardType="numeric" value={addGlobalModal.price} onChangeText={t => setAddGlobalModal(s=>({...s,price:t}))} placeholderTextColor={THEME.placeholder} style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 12 }} />
-               <TextInput placeholder="Daily Baseline Quantity" keyboardType="numeric" value={addGlobalModal.baselineQty} onChangeText={t => setAddGlobalModal(s=>({...s,baselineQty:t}))} placeholderTextColor={THEME.placeholder} style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 16 }} />
+               <TextInput placeholder="Daily Stock (resets at 12 AM)" keyboardType="numeric" value={addGlobalModal.baselineQty} onChangeText={t => setAddGlobalModal(s=>({...s,baselineQty:t}))} placeholderTextColor={THEME.placeholder} style={{ backgroundColor: THEME.inputBg, color: THEME.text, borderRadius: 10, padding: 12, marginBottom: 16 }} />
                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
                  <TouchableOpacity onPress={() => setAddGlobalModal({visible:false, product:null, price:"", baselineQty:""})} style={{ padding: 12 }}><Text style={{ color: THEME.subtext, fontWeight: '600' }}>Cancel</Text></TouchableOpacity>
                  <TouchableOpacity onPress={addFromGlobalConfirm} style={{ backgroundColor: THEME.button, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}><Text style={{ color: THEME.buttonText, fontWeight: '700' }}>Add</Text></TouchableOpacity>

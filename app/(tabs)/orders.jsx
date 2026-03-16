@@ -12,10 +12,12 @@ import {
     Text,
     TouchableOpacity,
     useColorScheme,
-    View
+    View,
+    Modal
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { io } from "socket.io-client";
+
 import logger from "../../utils/logger";
 import OrderCard from "../components/orderscard";
 
@@ -43,9 +45,54 @@ const MyOrdersScreen = () => {
 
   // Helper to determine if an order is Pickup or Delivery
   const isPickupOrder = (order) => {
+    console.log(`🔍 isPickupOrder check for order ${order.id}:`, {
+      delivery_type: order.delivery_type,
+      has_timer: order.has_timer,
+      order_type: order.order_type,
+      delivery_mode: order.delivery_mode
+    });
+    
+    // Backend returns delivery_type: 'click_and_collect' for pickup orders
+    // and delivery_type: 'home_delivery' for delivery orders
+    const deliveryType = (order.delivery_type || '').toLowerCase();
+    
+    // Primary check: delivery_type from backend (most reliable)
+    if (deliveryType === 'click_and_collect' || deliveryType === 'store_pickup') {
+      console.log(`✅ Order ${order.id} is PICKUP (delivery_type=${deliveryType})`);
+      return true;
+    }
+    
+    if (deliveryType === 'home_delivery') {
+      console.log(`✅ Order ${order.id} is DELIVERY (delivery_type=${deliveryType})`);
+      return false;
+    }
+    
+    // Secondary check: has_timer flag (pickup orders have has_timer = 1)
+    if (order.has_timer === 1 || order.has_timer === true) {
+      console.log(`✅ Order ${order.id} is PICKUP (has_timer=1)`);
+      return true;
+    }
+    
+    if (order.has_timer === 0 || order.has_timer === false || order.has_timer === null) {
+      console.log(`✅ Order ${order.id} is DELIVERY (has_timer=0/null)`);
+      return false;
+    }
+    
+    // Fallback: check legacy fields for backward compatibility
+    const deliveryMode = (order.delivery_mode || '').toLowerCase();
+    const orderType = (order.order_type || '').toLowerCase();
     const method = (order.delivery_method || order.type || '').toLowerCase();
-    // Check for explicit pickup keywords
-    return method.includes('pickup') || method.includes('takeaway') || method.includes('collection');
+    
+    const isPickup = deliveryMode.includes('pickup') || 
+           deliveryMode.includes('takeaway') || 
+           deliveryMode.includes('collection') ||
+           orderType.includes('pickup') ||
+           method.includes('pickup') || 
+           method.includes('takeaway') || 
+           method.includes('collection');
+    
+    console.log(`✅ Order ${order.id} is ${isPickup ? 'PICKUP' : 'DELIVERY'} (fallback check)`);
+    return isPickup;
   };
 
   // Filter orders by delivery mode AND status
@@ -134,7 +181,7 @@ const MyOrdersScreen = () => {
         // Normalize each order to match backend response structure
         const normalizedOrders = Array.isArray(data.orders)
           ? data.orders.map((order) => {
-              return {
+              const normalized = {
                 ...order,
                 id: order.order_id || order.id,
                 customer: {
@@ -148,6 +195,16 @@ const MyOrdersScreen = () => {
                   ? JSON.parse(order.items) 
                   : Array.isArray(order.items) ? order.items : [],
               };
+              
+              // Log order details for debugging
+              console.log(`📦 Order ${normalized.id}:`, {
+                delivery_type: normalized.delivery_type,
+                has_timer: normalized.has_timer,
+                order_type: normalized.order_type,
+                status: normalized.status
+              });
+              
+              return normalized;
             })
           : [];
         setOrders(sortOrders(normalizedOrders));
@@ -242,9 +299,12 @@ const MyOrdersScreen = () => {
         }
       };
 
-      // Register listeners
+      // Register listeners - listen to BOTH event names for compatibility
       socketService.on('newOrderReceived', handleNewOrder);
+      socketService.on('newOrder', handleNewOrder); // Backend emits this
+      socketService.on('orderCreated', handleNewOrder); // Backend also emits this
       socketService.on('orderStatusUpdated', handleOrderStatusUpdate);
+      socketService.on('orderStatusUpdate', handleOrderStatusUpdate); // Backend emits this
 
       // Monitor connection status
       const statusInterval = setInterval(() => {
@@ -256,7 +316,10 @@ const MyOrdersScreen = () => {
       return () => {
         clearInterval(statusInterval);
         socketService.off('newOrderReceived', handleNewOrder);
+        socketService.off('newOrder', handleNewOrder);
+        socketService.off('orderCreated', handleNewOrder);
         socketService.off('orderStatusUpdated', handleOrderStatusUpdate);
+        socketService.off('orderStatusUpdate', handleOrderStatusUpdate);
       };
     });
   }, [token, userId]);
@@ -325,8 +388,17 @@ const MyOrdersScreen = () => {
 
   // Handler for verifying pickup code
   const handleVerifyPickupCode = async (orderId, pickupCode) => {
+    const numericOrderId = Number(orderId);
+    
+    console.log(`🔑 Shopkeeper: Verifying pickup code for order ${numericOrderId}, code: ${pickupCode}`);
+    console.log(`🔑 Shopkeeper: Order ID type: ${typeof orderId}, Numeric: ${numericOrderId}`);
+    
     try {
-      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${orderId}/verify-pickup`, {
+      console.log(`📡 Shopkeeper: Sending verify-pickup request to backend...`);
+      console.log(`📡 Shopkeeper: URL: ${BACKEND_URL}/api/shopkeeper/orders/${numericOrderId}/verify-pickup`);
+      console.log(`📡 Shopkeeper: Payload: { pickup_code: "${pickupCode}" }`);
+      
+      const res = await fetch(`${BACKEND_URL}/api/shopkeeper/orders/${numericOrderId}/verify-pickup`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -335,20 +407,39 @@ const MyOrdersScreen = () => {
         body: JSON.stringify({ pickup_code: pickupCode }),
       });
       
+      console.log(`📡 Shopkeeper: Response status: ${res.status}`);
       const data = await res.json();
+      console.log(`📡 Shopkeeper: Response data:`, JSON.stringify(data, null, 2));
       
       if (res.ok && data.success) {
+        console.log(`✅ Shopkeeper: Pickup verified successfully for order ${numericOrderId}`);
+        console.log(`✅ Shopkeeper: Points awarded: ${data.points_awarded}, Was on time: ${data.was_on_time}`);
+        
+        // Find the order to check if it's home delivery
+        const completedOrder = orders.find(o => Number(o.id) === numericOrderId);
+        const isHomeDelivery = completedOrder?.delivery_mode === 'delivery' || completedOrder?.order_type === 'delivery';
+        
+        console.log(`✅ Shopkeeper: Order type check - isHomeDelivery: ${isHomeDelivery}`);
+        
         setOrders((prev) => {
           const updated = prev.map((o) =>
-            Number(o.id) === Number(orderId) ? { ...o, status: 'Completed' } : o
+            Number(o.id) === numericOrderId ? { ...o, status: 'Completed' } : o
           );
           return sortOrders(updated);
         });
-        Alert.alert("Success", data.message);
+        
+        // Show appropriate message based on order type
+        if (isHomeDelivery) {
+          Alert.alert("Success", "Order completed");
+        } else {
+          Alert.alert("Success", data.message || "Order completed successfully");
+        }
       } else {
-        Alert.alert("Error", data.message || "Invalid pickup code");
+        console.error(`❌ Shopkeeper: Pickup verification failed:`, data.message);
+        Alert.alert("Error", data.message || "Invalid pickup code. Please check and try again.");
       }
     } catch (err) {
+      console.error(`❌ Shopkeeper: Network error during pickup verification:`, err);
       logger.error("Verify pickup code error:", err);
       Alert.alert("Error", "Network error. Please check your connection and try again.");
     }
@@ -394,13 +485,20 @@ const MyOrdersScreen = () => {
     }
   };
 
-  const renderItem = ({ item }) => (
-    <OrderCard 
-      order={item} 
-      onStatusChange={handleStatusChange}
-      onDeliverWithCode={handleVerifyPickupCode}
-    />
-  );
+  const renderItem = ({ item }) => {
+    const isDeliveryOrder = !isPickupOrder(item);
+    
+    return (
+      <View>
+        <OrderCard 
+          order={item} 
+          onStatusChange={handleStatusChange}
+          onDeliverWithCode={handleVerifyPickupCode}
+        />
+
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>

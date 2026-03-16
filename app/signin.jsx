@@ -82,12 +82,71 @@ export default function SignInScreen() {
       const data = await response.json();
 
       if (response.ok && data?.token) {
+        console.log('📦 Shopkeeper signin response:', { 
+          hasToken: !!data.token, 
+          hasUser: !!data.user, 
+          userId: data.user?.id 
+        });
+        
         // Store token securely using SecureStore
         await SecureStore.setItemAsync("shopkeeperToken", String(data.token));
-        // Store non-sensitive user IDs in AsyncStorage
-        if (data.user?.id) {
-          await AsyncStorage.setItem("userId", String(data.user.id));
-          await AsyncStorage.setItem("shopId", String(data.user.id));
+        console.log('✅ Token stored successfully');
+        
+        // Extract and validate userId with explicit null checks
+        const userId = data?.user?.id;
+        
+        // Validate userId is not null/undefined and is a number
+        if (userId !== null && userId !== undefined && !isNaN(Number(userId))) {
+          const numericUserId = Number(userId);
+          const userIdStr = String(numericUserId);
+          console.log('📝 Storing userId from response:', userIdStr, '(type:', typeof numericUserId, ')');
+          
+          // Store in both SecureStore and AsyncStorage with consistent key "userId"
+          await SecureStore.setItemAsync("userId", userIdStr);
+          await AsyncStorage.setItem("userId", userIdStr);
+          
+          // Also store as shopId for backward compatibility (same value)
+          await AsyncStorage.setItem("shopId", userIdStr);
+          
+          console.log('✅ UserId stored successfully in both locations');
+          
+          // Verify storage by reading back
+          const verifySecure = await SecureStore.getItemAsync("userId");
+          const verifyAsync = await AsyncStorage.getItem("userId");
+          console.log('🔍 Storage verification - SecureStore:', verifySecure, 'AsyncStorage:', verifyAsync);
+          
+          // Check storage consistency
+          if (verifySecure !== userIdStr || verifyAsync !== userIdStr) {
+            console.error('❌ Storage verification failed! SecureStore:', verifySecure, 'AsyncStorage:', verifyAsync);
+            showAlert(
+              "Storage Error",
+              "Failed to store user data. Please try signing in again.",
+              "error"
+            );
+            return;
+          }
+          
+          console.log('✅ Storage verification passed');
+          
+          // Connect socket with the userId after storage verification
+          console.log('🔌 Connecting socket service...');
+          try {
+            const socketService = require('../services/socket').default;
+            await socketService.connect();
+            console.log('✅ Socket connection initiated successfully');
+          } catch (socketError) {
+            console.error('❌ Socket connection failed:', socketError);
+            // Don't block navigation on socket error, but log it
+            logger.error('Socket connection error after signin:', socketError);
+          }
+        } else {
+          console.error('❌ Invalid userId in response:', userId);
+          showAlert(
+            "Authentication Error",
+            "Unable to retrieve user information. Please try again.",
+            "error"
+          );
+          return;
         }
 
         // Check subscription status BEFORE allowing access

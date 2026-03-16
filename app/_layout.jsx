@@ -2,6 +2,16 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
+import messaging from '@react-native-firebase/messaging';
+import logger from "../utils/logger";
+
+// Register background handler for FCM
+// This must be called at the top level, outside of React components
+messaging().setBackgroundMessageHandler(async remoteMessage => {
+  logger.log('📬 FCM: Background message received:', remoteMessage);
+  // Background messages are automatically displayed by the system
+  return Promise.resolve();
+});
 
 // Keep the splash screen visible while we set up
 SplashScreen.preventAutoHideAsync();

@@ -95,10 +95,11 @@ class ShopkeeperApiService {
           throw new Error('Too many requests. Please try again later.');
         } else if (response.status >= 500) {
           // Prefer detailed error from backend (data.error) over generic message
-          throw new Error(`Server error: ${data.error || data.message || 'Unknown error'}`);
+          const errorMsg = data.error || data.message || 'Unknown server error';
+          throw new Error(errorMsg);
         }
 
-        throw new Error(data.message || `Request failed with status ${response.status}`);
+        throw new Error(data.error || data.message || `Request failed with status ${response.status}`);
       }
 
       return data;
