@@ -332,10 +332,7 @@ export const useShopkeeperStore = create(
   )
 );
 
-// Setup socket listeners
-socketService.on('newOrderReceived', (orderData) => {
-  useShopkeeperStore.getState().addNewOrder(orderData);
-});
+// Socket listeners removed - orders.jsx handles all socket events to prevent duplicates
 
 socketService.on('orderStatusUpdated', (updateData) => {
   useShopkeeperStore.getState().updateOrderStatusRealtime(updateData.orderId, updateData.status);

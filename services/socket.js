@@ -157,16 +157,9 @@ class ShopkeeperSocketService {
         this.isConnected = false;
       });
 
-      // Order event listeners - listen to BOTH event names for compatibility
-      this.socket.on('newOrder', (data) => {
-        logger.log('📦 New order received:', { orderId: data.orderId || data.id });
-        this.emit('newOrderReceived', data);
-        this.emit('newOrder', data);
-      });
-
+      // Order event listeners - emit only once per event
       this.socket.on('orderCreated', (data) => {
         logger.log('📦 Order created received:', { orderId: data.orderId || data.id });
-        this.emit('newOrderReceived', data);
         this.emit('orderCreated', data);
       });
 

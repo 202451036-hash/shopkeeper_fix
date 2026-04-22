@@ -53,10 +53,10 @@ class FirebaseNotificationService {
       // Set up token refresh listener
       this.setupTokenRefreshListener();
 
-      // Set up foreground message handler - DISPLAY NOTIFICATION
+      // Set up foreground message handler - DO NOT DISPLAY (orders.jsx handles Alert)
       messaging().onMessage(async remoteMessage => {
         logger.log('📬 FCM: Foreground message received:', remoteMessage);
-        await this.displayNotification(remoteMessage);
+        // Don't display notification - orders.jsx will show Alert dialog
       });
 
       // Handle notification opened app (background/quit state)
