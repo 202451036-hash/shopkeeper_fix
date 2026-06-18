@@ -20,18 +20,117 @@ import {
   useColorScheme,
   View,
   Animated,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Svg, Circle } from "react-native-svg";
 import logger from "../../utils/logger";
 import shopkeeperApi from "../../services/api";
 
 const BACKEND_URL = Constants.expoConfig.extra.BACKEND_URL;
 
+const MINT = "#4edea3";
+const PRIMARY = "#000000";
+const SURFACE = "#f7f9fb";
+const ON_SURFACE = "#45464d";
+const SURFACE_HIGH = "#e6e8ea";
+const SLATE_BORDER = "#e2e8f0";
+
+function CircularProgress({ value = 98, size = 80 }) {
+  const radius = 15.9155;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (value / 100) * circumference;
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size} viewBox="0 0 36 36" style={{ transform: "rotate(-90deg)" }}>
+        <Circle
+          cx="18"
+          cy="18"
+          r="15.9155"
+          fill="none"
+          stroke={SURFACE_HIGH}
+          strokeWidth="3"
+        />
+        <Circle
+          cx="18"
+          cy="18"
+          r="15.9155"
+          fill="none"
+          stroke={MINT}
+          strokeWidth="3"
+          strokeDasharray={`${value}, 100`}
+          strokeLinecap="round"
+        />
+      </Svg>
+      <View style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, fontWeight: "700", color: PRIMARY }}>
+          {value}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const BAR_HEIGHTS = [40, 50, 30, 70, 60, 100];
+
+function MiniBarChart() {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", height: 48, width: "100%", marginTop: 16, gap: 4, opacity: 0.8 }}>
+      {BAR_HEIGHTS.map((h, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            height: `${h}%`,
+            backgroundColor: MINT,
+            borderTopLeftRadius: 2,
+            borderTopRightRadius: 2,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+function BentoLabel({ children, style }) {
+  return (
+    <Text
+      style={{
+        fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+        fontSize: 12,
+        letterSpacing: 0.5,
+        fontWeight: "500",
+        color: ON_SURFACE,
+        textTransform: "uppercase",
+        ...style,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+
+function BentoCard({ children, style }) {
+  return (
+    <View
+      style={{
+        backgroundColor: "#fff",
+        borderWidth: 1,
+        borderColor: SLATE_BORDER,
+        borderRadius: 8,
+        padding: 16,
+        ...style,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 export default function Dashboard() {
   const theme = useColorScheme();
   const isDark = theme === "dark";
 
-  // Animated values for toggle switches
   const shopToggleAnim = useRef(new Animated.Value(1)).current;
   const deliveryToggleAnim = useRef(new Animated.Value(1)).current;
 
@@ -48,40 +147,22 @@ export default function Dashboard() {
     900: "#18181b",
   };
 
-  // Business Metrics - Never reset, cumulative data
   const [businessMetrics, setBusinessMetrics] = useState(null);
-
-  // Commission Cycle - Resets after admin approval
   const [commissionCycle, setCommissionCycle] = useState(null);
-
-  // UI States
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState("none");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-
   const [transactionId, setTransactionId] = useState("");
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
-
-  // Shop scale state
   const [shopScale, setShopScale] = useState(null);
-
-  // Shopkeeper profile state
   const [shopkeeperProfile, setShopkeeperProfile] = useState(null);
-
-  // Subscription state
   const [subscription, setSubscription] = useState(null);
-
-  // Shop online/offline status
   const [isShopOnline, setIsShopOnline] = useState(true);
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
-
-  // Home Delivery status
   const [isHomeDelivery, setIsHomeDelivery] = useState(true);
   const [isTogglingDelivery, setIsTogglingDelivery] = useState(false);
-
-  // Payment info from backend (UPI ID and QR code)
   const [paymentInfo, setPaymentInfo] = useState({
     upi_id: "",
     qr_code: null,
@@ -91,99 +172,51 @@ export default function Dashboard() {
     account_holder: "NexKirana Admin",
   });
 
-  // Expandable card states
-  const [expandedCard, setExpandedCard] = useState(null);
-
-  // Calculate payment due per order (shopkeeper pays to admin)
   const calculateOrderPayment = (orderAmount) => {
     if (orderAmount <= 100) return 3;
     if (orderAmount <= 300) return 5;
     return 10;
   };
 
-  // Fetch business metrics with proper HTTP-only requests
   const fetchBusinessMetrics = useCallback(async () => {
     try {
       const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token || !BACKEND_URL) {
-        setBusinessMetrics({
-          totalSales: 0,
-          totalDelivered: 0,
-          totalPending: 0,
-          totalCompleted: 0,
-          totalCancelled: 0,
-          topSellingProducts: [],
-        });
+        setBusinessMetrics({ totalSales: 0, totalDelivered: 0, totalPending: 0, totalCompleted: 0, totalCancelled: 0, topSellingProducts: [] });
         return;
       }
-
-      // Use XMLHttpRequest instead of fetch to avoid WebSocket upgrade
       const xhr = new XMLHttpRequest();
-
       return new Promise((resolve) => {
         const timeoutId = setTimeout(() => {
           xhr.abort();
-          setBusinessMetrics({
-            totalSales: 0,
-            totalDelivered: 0,
-            totalPending: 0,
-            totalCompleted: 0,
-            totalCancelled: 0,
-            topSellingProducts: [],
-          });
+          setBusinessMetrics({ totalSales: 0, totalDelivered: 0, totalPending: 0, totalCompleted: 0, totalCancelled: 0, topSellingProducts: [] });
           resolve();
         }, 8000);
-
         xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
             clearTimeout(timeoutId);
-
             if (xhr.status === 200) {
               try {
                 const data = JSON.parse(xhr.responseText);
                 if (data.success && Array.isArray(data.orders)) {
                   const orders = data.orders;
-
-                  // Separate orders by status (support both Delivered and Completed)
-                  const deliveredOrders = orders.filter(
-                    (o) => o.status === "Delivered" || o.status === "Completed"
-                  );
-                  const pendingOrders = orders.filter(
-                    (o) => o.status === "Pending"
-                  );
-                  const cancelledOrders = orders.filter(
-                    (o) => o.status === "Cancelled"
-                  );
-
-                  // ⚠️ IMPORTANT: Calculate total sales ONLY from delivered/completed orders
-                  // EXCLUDING pending orders (not yet completed) and cancelled orders
-                  const totalSales = deliveredOrders.reduce(
-                    (sum, order) => sum + (Number(order.total_amount) || 0),
-                    0
-                  );
-
-                  // Calculate top selling products (only from delivered orders)
+                  const deliveredOrders = orders.filter((o) => o.status === "Delivered" || o.status === "Completed");
+                  const pendingOrders = orders.filter((o) => o.status === "Pending");
+                  const cancelledOrders = orders.filter((o) => o.status === "Cancelled");
+                  const totalSales = deliveredOrders.reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
                   const productCounts = {};
                   deliveredOrders.forEach((order) => {
                     if (Array.isArray(order.items)) {
                       order.items.forEach((item) => {
                         const key = item.name || item.product_name;
-                        if (key) {
-                          productCounts[key] =
-                            (productCounts[key] || 0) + (item.quantity || 0);
-                        }
+                        if (key) productCounts[key] = (productCounts[key] || 0) + (item.quantity || 0);
                       });
                     }
                   });
-
                   const topSellingProducts =
                     Object.keys(productCounts).length > 0
-                      ? Object.entries(productCounts)
-                        .sort((a, b) => b[1] - a[1])
-                        .slice(0, 5)
-                        .map(([name, sold]) => ({ name, sold }))
+                      ? Object.entries(productCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, sold]) => ({ name, sold }))
                       : [];
-
                   setBusinessMetrics({
                     totalSales,
                     totalDelivered: deliveredOrders.length,
@@ -195,84 +228,47 @@ export default function Dashboard() {
                   resolve();
                   return;
                 }
-              } catch (_parseError) {
-                // Parse error - no data available
-              }
+              } catch (_e) {}
             }
-
-            // Set empty data for any non-200 status or parse error
-            setBusinessMetrics({
-              totalSales: 0,
-              totalDelivered: 0,
-              totalPending: 0,
-              totalCompleted: 0,
-              totalCancelled: 0,
-              topSellingProducts: [],
-            });
+            setBusinessMetrics({ totalSales: 0, totalDelivered: 0, totalPending: 0, totalCompleted: 0, totalCancelled: 0, topSellingProducts: [] });
             resolve();
           }
         };
-
         xhr.onerror = function () {
           clearTimeout(timeoutId);
-          setBusinessMetrics({
-            totalSales: 0,
-            totalDelivered: 0,
-            totalPending: 0,
-            totalCompleted: 0,
-            totalCancelled: 0,
-            topSellingProducts: [],
-          });
+          setBusinessMetrics({ totalSales: 0, totalDelivered: 0, totalPending: 0, totalCompleted: 0, totalCancelled: 0, topSellingProducts: [] });
           resolve();
         };
-
         xhr.open("GET", `${BACKEND_URL}/api/shopkeeper/orders`, true);
         xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
       });
-    } catch (_err) {
-      setBusinessMetrics({
-        totalSales: 0,
-        totalDelivered: 0,
-        totalPending: 0,
-        totalCompleted: 0,
-        totalCancelled: 0,
-        topSellingProducts: [],
-      });
+    } catch (_e) {
+      setBusinessMetrics({ totalSales: 0, totalDelivered: 0, totalPending: 0, totalCompleted: 0, totalCancelled: 0, topSellingProducts: [] });
     }
   }, []);
 
-  // Fetch shop scale
   const fetchShopScale = useCallback(async () => {
     try {
       const storedScale = await AsyncStorage.getItem("shopScale");
-      if (storedScale) {
-        setShopScale(storedScale);
-      }
+      if (storedScale) setShopScale(storedScale);
     } catch (err) {
       logger.error("Error fetching shop scale:", err);
     }
   }, []);
 
-  // Fetch shopkeeper profile
   const fetchShopkeeperProfile = useCallback(async () => {
     try {
       const shopkeeperId = await AsyncStorage.getItem("userId");
-      if (!shopkeeperId) {
-        logger.error("No shopkeeper ID found");
-        return;
-      }
+      if (!shopkeeperId) return;
       const response = await shopkeeperApi.getProfile(shopkeeperId);
-      if (response.success && response.user) {
-        setShopkeeperProfile(response.user);
-      }
+      if (response.success && response.user) setShopkeeperProfile(response.user);
     } catch (err) {
       logger.error("Error fetching shopkeeper profile:", err);
     }
   }, []);
 
-  // Fetch shop online/offline and delivery status from dashboard summary
   const fetchShopStatus = useCallback(async () => {
     try {
       const response = await shopkeeperApi.getDashboardSummary();
@@ -282,13 +278,11 @@ export default function Dashboard() {
       }
     } catch (err) {
       logger.error("Error fetching shop status:", err);
-      // Default to true if fetch fails
       setIsShopOnline(true);
       setIsHomeDelivery(true);
     }
   }, []);
 
-  // Fetch subscription status and check for grace period or suspension
   const checkSubscriptionStatus = useCallback(async () => {
     try {
       const response = await shopkeeperApi.getSubscriptionStatus();
@@ -296,125 +290,71 @@ export default function Dashboard() {
         const status = response.data.subscription_status;
         const graceDays = response.data.graceDaysRemaining || 0;
         const canAccess = response.data.can_access !== false;
-
-        // Store subscription data
         setSubscription(response.data);
-
-        // Handle suspended status - block access
-        if (status === 'suspended' || !canAccess) {
-          Alert.alert(
-            '🚫 Account Suspended',
-            'Your account has been suspended due to payment overdue. Please contact admin or make payment to restore access.',
-            [
-              { 
-                text: 'Contact Admin', 
-                onPress: () => Linking.openURL('tel:+1234567890') // Replace with actual admin phone
-              },
-              { 
-                text: 'OK', 
-                onPress: () => router.replace('/signin')
-              }
-            ],
-            { cancelable: false }
-          );
+        if (status === "suspended" || !canAccess) {
+          Alert.alert("Account Suspended", "Your account has been suspended due to payment overdue.", [
+            { text: "Contact Admin", onPress: () => Linking.openURL("tel:+1234567890") },
+            { text: "OK", onPress: () => router.replace("/signin") },
+          ], { cancelable: false });
           return false;
         }
-
-        // Handle grace period - show warning but allow access
-        if (status === 'grace_period' && graceDays > 0) {
-          Alert.alert(
-            '⚠️ Payment Due - Grace Period',
-            `Your payment is overdue. You have ${graceDays} day(s) remaining in grace period. Please make payment soon to avoid suspension.`,
-            [
-              { text: 'Make Payment', onPress: () => setShowPaymentModal(true) },
-              { text: 'Later', style: 'cancel' }
-            ]
-          );
+        if (status === "grace_period" && graceDays > 0) {
+          Alert.alert("Payment Due - Grace Period", `You have ${graceDays} day(s) remaining in grace period.`, [
+            { text: "Make Payment", onPress: () => setShowPaymentModal(true) },
+            { text: "Later", style: "cancel" },
+          ]);
         }
-
         return true;
       }
-      return true; // Allow access if check fails
+      return true;
     } catch (err) {
       logger.error("Error checking subscription status:", err);
-      return true; // Allow access if check fails
+      return true;
     }
   }, []);
 
-  // Toggle shop online/offline status
   const toggleShopStatus = useCallback(async () => {
     try {
       setIsTogglingStatus(true);
       const newStatus = !isShopOnline;
-      
-      // Animate toggle
       Animated.sequence([
-        Animated.timing(shopToggleAnim, {
-          toValue: 0.9,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shopToggleAnim, {
-          toValue: 1,
-          duration: 100,
-          useNativeDriver: true,
-        }),
+        Animated.timing(shopToggleAnim, { toValue: 0.9, duration: 100, useNativeDriver: true }),
+        Animated.timing(shopToggleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
       ]).start();
-      
       const response = await shopkeeperApi.updateOnlineStatus(newStatus);
       if (response.success) {
         setIsShopOnline(response.isOnline);
-        Alert.alert(
-          newStatus ? "Shop Online" : "Shop Offline",
-          response.message
-        );
+        Alert.alert(newStatus ? "Shop Online" : "Shop Offline", response.message);
       }
     } catch (err) {
       logger.error("Error toggling shop status:", err);
-      Alert.alert("Error", "Failed to update shop status. Please try again.");
+      Alert.alert("Error", "Failed to update shop status.");
     } finally {
       setIsTogglingStatus(false);
     }
   }, [isShopOnline, shopToggleAnim]);
 
-  // Toggle home delivery status
   const toggleDeliveryStatus = useCallback(async () => {
     try {
       setIsTogglingDelivery(true);
       const newStatus = !isHomeDelivery;
-      
-      // Animate toggle
       Animated.sequence([
-        Animated.timing(deliveryToggleAnim, {
-          toValue: 0.9,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-        Animated.timing(deliveryToggleAnim, {
-          toValue: 1,
-          duration: 100,
-          useNativeDriver: true,
-        }),
+        Animated.timing(deliveryToggleAnim, { toValue: 0.9, duration: 100, useNativeDriver: true }),
+        Animated.timing(deliveryToggleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
       ]).start();
-      
       const response = await shopkeeperApi.updateHomeDelivery(newStatus);
-
       if (response && response.success) {
         setIsHomeDelivery(response.homeDeliveryActive);
-        Alert.alert(
-          newStatus ? "Home Delivery Enabled" : "Home Delivery Disabled",
-          response.message || "Your delivery settings have been updated."
-        );
+        Alert.alert(newStatus ? "Home Delivery Enabled" : "Home Delivery Disabled", response.message || "Settings updated.");
       }
     } catch (err) {
       logger.error("Error toggling delivery status:", err);
-      Alert.alert("Error", "Failed to update delivery status. Please try again.");
+      Alert.alert("Error", "Failed to update delivery status.");
     } finally {
       setIsTogglingDelivery(false);
     }
   }, [isHomeDelivery, deliveryToggleAnim]);
 
-  // Fetch payment info (UPI ID and QR code) from backend
   const fetchPaymentInfo = useCallback(async () => {
     try {
       const response = await shopkeeperApi.getPaymentInfo();
@@ -429,173 +369,90 @@ export default function Dashboard() {
       }
     } catch (err) {
       logger.error("Error fetching payment info:", err);
-      // Keep default values on error
     }
   }, []);
 
-  // Fetch payment cycle with proper HTTP-only requests
-  // Takes subscriptionData as parameter to avoid dependency loop
-  const fetchCommissionCycle = useCallback(async (subscriptionData = null) => {
+  const fetchCommissionCycle = useCallback(async () => {
     try {
       const token = await SecureStore.getItemAsync("shopkeeperToken");
       if (!token || !BACKEND_URL) {
-        setCommissionCycle({
-          currentCycleDue: 0,
-          currentCycleOrders: 0,
-          cycleStartDate: new Date(),
-          cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-          paymentStatus: "paid",
-        });
+        setCommissionCycle({ currentCycleDue: 0, currentCycleOrders: 0, cycleStartDate: new Date(), cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), paymentStatus: "paid" });
         return;
       }
-
-      // Get current cycle start date
-      const cycleStartDate =
-        (await AsyncStorage.getItem("cycleStartDate")) ||
-        new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
-
-      // Use XMLHttpRequest instead of fetch to avoid WebSocket upgrade
+      const cycleStartDate = (await AsyncStorage.getItem("cycleStartDate")) || new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
       const xhr = new XMLHttpRequest();
-
       return new Promise((resolve) => {
         const timeoutId = setTimeout(() => {
           xhr.abort();
-          setCommissionCycle({
-            currentCycleDue: 0,
-            currentCycleOrders: 0,
-            cycleStartDate: new Date(),
-            cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-            paymentStatus: "paid",
-          });
+          setCommissionCycle({ currentCycleDue: 0, currentCycleOrders: 0, cycleStartDate: new Date(), cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), paymentStatus: "paid" });
           resolve();
         }, 8000);
-
         xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
             clearTimeout(timeoutId);
-
             if (xhr.status === 200) {
               try {
                 const data = JSON.parse(xhr.responseText);
                 if (data.success && Array.isArray(data.orders)) {
-                  // ⚠️ IMPORTANT: Only count Delivered/Completed orders for commission
-                  // EXCLUDING Pending (not yet completed) and Cancelled orders
-                  const cycleOrders = data.orders.filter(
-                    (o) => o.status === "Delivered" || o.status === "Completed"
-                  );
-
-                  // Calculate payment for current cycle with tier breakdown
-                  let basicTierOrders = 0;
-                  let standardTierOrders = 0;
-                  let premiumTierOrders = 0;
-
+                  const cycleOrders = data.orders.filter((o) => o.status === "Delivered" || o.status === "Completed");
+                  let basicTierOrders = 0, standardTierOrders = 0, premiumTierOrders = 0;
                   const paymentDue = cycleOrders.reduce((sum, order) => {
                     const orderAmount = Number(order.total_amount) || 0;
                     const fee = calculateOrderPayment(orderAmount);
-                    
-                    // Count orders by tier
-                    if (orderAmount <= 100) {
-                      basicTierOrders++;
-                    } else if (orderAmount <= 300) {
-                      standardTierOrders++;
-                    } else {
-                      premiumTierOrders++;
-                    }
-                    
+                    if (orderAmount <= 100) basicTierOrders++;
+                    else if (orderAmount <= 300) standardTierOrders++;
+                    else premiumTierOrders++;
                     return sum + fee;
                   }, 0);
-
                   setCommissionCycle({
                     currentCycleDue: paymentDue,
                     currentCycleOrders: cycleOrders.length,
-                    basicTierOrders,
-                    standardTierOrders,
-                    premiumTierOrders,
+                    basicTierOrders, standardTierOrders, premiumTierOrders,
                     cycleStartDate: new Date(cycleStartDate),
-                    cycleEndDate: new Date(
-                      Date.now() + 5 * 24 * 60 * 60 * 1000
-                    ),
+                    cycleEndDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
                     paymentStatus: paymentDue > 0 ? "due" : "paid",
                   });
                   resolve();
                   return;
                 }
-              } catch (_parseError) {
-                // Commission parse error - no data available
-              }
+              } catch (_e) {}
             }
-
-            // Set empty data for any non-200 status or parse error
-            setCommissionCycle({
-              currentCycleDue: 0,
-              currentCycleOrders: 0,
-              cycleStartDate: new Date(),
-              cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-              paymentStatus: "paid",
-            });
+            setCommissionCycle({ currentCycleDue: 0, currentCycleOrders: 0, cycleStartDate: new Date(), cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), paymentStatus: "paid" });
             resolve();
           }
         };
-
         xhr.onerror = function () {
           clearTimeout(timeoutId);
-          setCommissionCycle({
-            currentCycleDue: 0,
-            currentCycleOrders: 0,
-            cycleStartDate: new Date(),
-            cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-            paymentStatus: "paid",
-          });
+          setCommissionCycle({ currentCycleDue: 0, currentCycleOrders: 0, cycleStartDate: new Date(), cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), paymentStatus: "paid" });
           resolve();
         };
-
         xhr.open("GET", `${BACKEND_URL}/api/shopkeeper/orders`, true);
         xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send();
       });
-    } catch (_err) {
-      setCommissionCycle({
-        currentCycleDue: 0,
-        currentCycleOrders: 0,
-        cycleStartDate: new Date(),
-        cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-        paymentStatus: "paid",
-      });
+    } catch (_e) {
+      setCommissionCycle({ currentCycleDue: 0, currentCycleOrders: 0, cycleStartDate: new Date(), cycleEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), paymentStatus: "paid" });
     }
-  }, []); // No dependency on subscription - passed as parameter instead
+  }, []);
 
-  // Combined fetch function with proper backend connectivity
   const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
       const token = await SecureStore.getItemAsync("shopkeeperToken");
-
       if (!token) {
         setError("You are not logged in. Please sign in again.");
         setLoading(false);
         return;
       }
-
-      // Check subscription status first - may block access
       const canContinue = await checkSubscriptionStatus();
       if (!canContinue) {
         setLoading(false);
         return;
       }
-
-      // Then fetch other data
-      await Promise.all([
-        fetchBusinessMetrics(), 
-        fetchCommissionCycle(), 
-        fetchShopScale(), 
-        fetchPaymentInfo(), 
-        fetchShopkeeperProfile(),
-        fetchShopStatus()
-      ]);
-
+      await Promise.all([fetchBusinessMetrics(), fetchCommissionCycle(), fetchShopScale(), fetchPaymentInfo(), fetchShopkeeperProfile(), fetchShopStatus()]);
       setError(null);
-    } catch (_err) {
+    } catch (_e) {
       setError("Failed to load dashboard data. Please try again.");
     } finally {
       setLoading(false);
@@ -603,86 +460,49 @@ export default function Dashboard() {
     }
   }, [fetchBusinessMetrics, fetchCommissionCycle, fetchShopScale, fetchPaymentInfo, fetchShopStatus, checkSubscriptionStatus]);
 
-  // Run once on mount
   useEffect(() => {
     fetchAllData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (loading && !refreshing) {
     return (
-      <SafeAreaView
-        style={[
-          styles.container,
-          {
-            backgroundColor: isDark ? zinc[900] : zinc[50],
-            justifyContent: "center",
-            alignItems: "center",
-          },
-        ]}
-      >
-        <Text style={{ color: isDark ? zinc[100] : zinc[900], fontSize: 18 }}>
-          Loading dashboard...
-        </Text>
+      <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : SURFACE, justifyContent: "center", alignItems: "center" }]}>
+        <Text style={{ color: isDark ? zinc[100] : zinc[900], fontSize: 16 }}>Loading dashboard...</Text>
       </SafeAreaView>
     );
   }
 
   if (error) {
     return (
-      <SafeAreaView
-        style={[
-          styles.container,
-          {
-            backgroundColor: isDark ? zinc[900] : zinc[50],
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 16,
-          },
-        ]}
-      >
-        <Text style={{ color: "red", fontSize: 18, textAlign: "center" }}>
-          {error}
-        </Text>
+      <SafeAreaView style={[styles.container, { backgroundColor: isDark ? zinc[900] : SURFACE, justifyContent: "center", alignItems: "center", padding: 16 }]}>
+        <Text style={{ color: "red", fontSize: 16, textAlign: "center" }}>{error}</Text>
       </SafeAreaView>
     );
   }
 
-  // Get detailed payment breakdown with tier information
   const getPaymentBreakdown = () => {
-    if (!commissionCycle) return { transactionFees: 0, gst: 0, total: 0, tiers: [] };
-
+    if (!commissionCycle) return { transactionFees: 0, gst: 0, total: 0 };
     const transactionFees = commissionCycle.currentCycleDue || 0;
     const gst = transactionFees * 0.18;
     const total = transactionFees + gst;
-
-    // Calculate tier breakdown from orders
-    const tiers = commissionCycle.tierBreakdown || [];
-
-    return { transactionFees, gst, total, tiers };
+    return { transactionFees, gst, total };
   };
 
-  // Generate incremental invoice number
   const generateInvoiceNumber = () => {
     const baseNumber = 11145;
     const date = new Date();
-    const yearMonth = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`;
+    const yearMonth = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}`;
     const dayIncrement = date.getDate();
-    const invoiceNum = baseNumber + dayIncrement;
-    return `NK-${yearMonth}-${invoiceNum}`;
+    return `NK-${yearMonth}-${baseNumber + dayIncrement}`;
   };
 
-  // Generate detailed HTML invoice for printing
   const generateInvoiceHTML = () => {
     const breakdown = getPaymentBreakdown();
     const invoiceNumber = generateInvoiceNumber();
-    const invoiceDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    
-    // Calculate tier breakdown from delivered orders
+    const invoiceDate = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     const basicTierOrders = commissionCycle?.basicTierOrders || 0;
     const standardTierOrders = commissionCycle?.standardTierOrders || 0;
     const premiumTierOrders = commissionCycle?.premiumTierOrders || 0;
-    
     const basicTierFees = basicTierOrders * 3;
     const standardTierFees = standardTierOrders * 5;
     const premiumTierFees = premiumTierOrders * 10;
@@ -732,15 +552,11 @@ export default function Dashboard() {
           .summary-item { display: flex; justify-content: space-between; margin: 8px 0; font-size: 13px; }
           .summary-label { color: #1e40af; font-weight: 600; }
           .summary-value { color: #1e3a8a; font-weight: bold; }
-          @media print {
-            body { padding: 20px; }
-            .invoice-container { border: none; }
-          }
+          @media print { body { padding: 20px; } .invoice-container { border: none; } }
         </style>
       </head>
       <body>
         <div class="invoice-container">
-          <!-- Header -->
           <div class="header">
             <div>
               <div class="logo">NexKirana</div>
@@ -755,19 +571,13 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
-
-          <!-- Bill To Section -->
           <div class="section">
             <div class="section-title">BILL TO:</div>
-            <div class="bill-to">${shopkeeperProfile?.name || 'Shopkeeper Account'}</div>
-            ${shopkeeperProfile?.shop_name ? `<div class="bill-shop">${shopkeeperProfile.shop_name}</div>` : ''}
-            <div class="bill-details">
-              Billing Period: ${commissionCycle?.cycleStartDate ? new Date(commissionCycle.cycleStartDate).toLocaleDateString('en-IN') : 'N/A'} - ${commissionCycle?.cycleEndDate ? new Date(commissionCycle.cycleEndDate).toLocaleDateString('en-IN') : 'N/A'}
-            </div>
-            ${shopkeeperProfile?.phone ? `<div class="bill-details">Phone: ${shopkeeperProfile.phone}</div>` : ''}
+            <div class="bill-to">${shopkeeperProfile?.name || "Shopkeeper Account"}</div>
+            ${shopkeeperProfile?.shop_name ? `<div class="bill-shop">${shopkeeperProfile.shop_name}</div>` : ""}
+            <div class="bill-details">Billing Period: ${commissionCycle?.cycleStartDate ? new Date(commissionCycle.cycleStartDate).toLocaleDateString("en-IN") : "N/A"} - ${commissionCycle?.cycleEndDate ? new Date(commissionCycle.cycleEndDate).toLocaleDateString("en-IN") : "N/A"}</div>
+            ${shopkeeperProfile?.phone ? `<div class="bill-details">Phone: ${shopkeeperProfile.phone}</div>` : ""}
           </div>
-
-          <!-- Business Summary -->
           <div class="summary-box">
             <div class="summary-item">
               <span class="summary-label">Total Orders Completed:</span>
@@ -777,128 +587,49 @@ export default function Dashboard() {
               <span class="summary-label">Total Order Value:</span>
               <span class="summary-value">₹${(businessMetrics?.totalSales || 0).toLocaleString()}</span>
             </div>
-            <div class="summary-item">
-              <span class="summary-label">Products Sold:</span>
-              <span class="summary-value">${businessMetrics?.topSellingProducts?.length || 0} unique items</span>
-            </div>
           </div>
-
-          <!-- Transaction Fee Breakdown by Tier -->
           <div class="section">
             <div class="section-title">TRANSACTION FEE BREAKDOWN BY TIER:</div>
-            
             <div class="tier-section tier-basic">
               <div class="tier-title">BASIC TIER (Orders up to ₹100)</div>
               <table>
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th class="text-center">Orders</th>
-                    <th class="text-right">Rate</th>
-                    <th class="text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Transaction Processing Fee</td>
-                    <td class="text-center">${basicTierOrders}</td>
-                    <td class="text-right">₹3 per order</td>
-                    <td class="text-right">₹${basicTierFees.toFixed(2)}</td>
-                  </tr>
-                </tbody>
+                <thead><tr><th>Description</th><th class="text-center">Orders</th><th class="text-right">Rate</th><th class="text-right">Amount</th></tr></thead>
+                <tbody><tr><td>Transaction Processing Fee</td><td class="text-center">${basicTierOrders}</td><td class="text-right">₹3 per order</td><td class="text-right">₹${basicTierFees.toFixed(2)}</td></tr></tbody>
               </table>
             </div>
-
             <div class="tier-section tier-standard">
               <div class="tier-title">STANDARD TIER (Orders ₹100-₹300)</div>
               <table>
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th class="text-center">Orders</th>
-                    <th class="text-right">Rate</th>
-                    <th class="text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Transaction Processing Fee</td>
-                    <td class="text-center">${standardTierOrders}</td>
-                    <td class="text-right">₹5 per order</td>
-                    <td class="text-right">₹${standardTierFees.toFixed(2)}</td>
-                  </tr>
-                </tbody>
+                <thead><tr><th>Description</th><th class="text-center">Orders</th><th class="text-right">Rate</th><th class="text-right">Amount</th></tr></thead>
+                <tbody><tr><td>Transaction Processing Fee</td><td class="text-center">${standardTierOrders}</td><td class="text-right">₹5 per order</td><td class="text-right">₹${standardTierFees.toFixed(2)}</td></tr></tbody>
               </table>
             </div>
-
             <div class="tier-section tier-premium">
               <div class="tier-title">PREMIUM TIER (Orders above ₹300)</div>
               <table>
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th class="text-center">Orders</th>
-                    <th class="text-right">Rate</th>
-                    <th class="text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Transaction Processing Fee</td>
-                    <td class="text-center">${premiumTierOrders}</td>
-                    <td class="text-right">₹10 per order</td>
-                    <td class="text-right">₹${premiumTierFees.toFixed(2)}</td>
-                  </tr>
-                </tbody>
+                <thead><tr><th>Description</th><th class="text-center">Orders</th><th class="text-right">Rate</th><th class="text-right">Amount</th></tr></thead>
+                <tbody><tr><td>Transaction Processing Fee</td><td class="text-center">${premiumTierOrders}</td><td class="text-right">₹10 per order</td><td class="text-right">₹${premiumTierFees.toFixed(2)}</td></tr></tbody>
               </table>
             </div>
           </div>
-
-          <!-- Total Summary Table -->
           <table>
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th class="text-center">Quantity</th>
-                <th class="text-right">Amount</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Description</th><th class="text-center">Quantity</th><th class="text-right">Amount</th></tr></thead>
             <tbody>
-              <tr class="subtotal-row">
-                <td><strong>Subtotal (Transaction Fees)</strong></td>
-                <td class="text-center">${commissionCycle?.currentCycleOrders || 0} orders</td>
-                <td class="text-right"><strong>₹${breakdown.transactionFees.toFixed(2)}</strong></td>
-              </tr>
-              <tr>
-                <td>GST @ 18%</td>
-                <td class="text-center">-</td>
-                <td class="text-right">₹${breakdown.gst.toFixed(2)}</td>
-              </tr>
-              <tr class="total-row">
-                <td colspan="2"><strong>TOTAL AMOUNT DUE</strong></td>
-                <td class="text-right total-amount"><strong>₹${breakdown.total.toFixed(2)}</strong></td>
-              </tr>
+              <tr class="subtotal-row"><td><strong>Subtotal (Transaction Fees)</strong></td><td class="text-center">${commissionCycle?.currentCycleOrders || 0} orders</td><td class="text-right"><strong>₹${breakdown.transactionFees.toFixed(2)}</strong></td></tr>
+              <tr><td>GST @ 18%</td><td class="text-center">-</td><td class="text-right">₹${breakdown.gst.toFixed(2)}</td></tr>
+              <tr class="total-row"><td colspan="2"><strong>TOTAL AMOUNT DUE</strong></td><td class="text-right total-amount"><strong>₹${breakdown.total.toFixed(2)}</strong></td></tr>
             </tbody>
           </table>
-
-          <!-- Payment Terms -->
           <div class="payment-terms">
             <div class="payment-terms-title">PAYMENT TERMS & CONDITIONS</div>
             <div class="payment-terms-text">
-              • Payment is due within 5 days from the invoice date<br>
-              • Late payments may result in service suspension<br>
-              • All payments are subject to admin approval<br>
-              • GST (18%) is applicable on all transaction fees as per government regulations
+              Payment is due within 5 days from the invoice date. Late payments may result in service suspension. All payments are subject to admin approval. GST (18%) is applicable.
             </div>
           </div>
-
-          <!-- Footer -->
           <div class="footer">
-            <div class="footer-note">This is a computer-generated invoice and does not require a physical signature.</div>
-            <div class="footer-note">For any queries, please contact NexKirana Support.</div>
-            <div class="footer-note" style="margin-top: 15px; text-align: center; font-weight: bold; color: #10b981;">
-              Thank you for your business!
-            </div>
+            <div class="footer-note">This is a computer-generated invoice.</div>
+            <div class="footer-note">For queries, contact NexKirana Support.</div>
+            <div class="footer-note" style="margin-top: 15px; text-align: center; font-weight: bold; color: #10b981;">Thank you for your business!</div>
           </div>
         </div>
       </body>
@@ -906,1024 +637,528 @@ export default function Dashboard() {
     `;
   };
 
-  // Print invoice
   const handlePrintInvoice = async () => {
     try {
-      // Refresh data before printing to ensure accuracy
       await fetchCommissionCycle();
       await fetchBusinessMetrics();
-      
       const html = generateInvoiceHTML();
       await Print.printAsync({ html });
     } catch (error) {
       logger.error("Error printing invoice:", error);
-      Alert.alert("Error", "Failed to print invoice. Please try again.");
+      Alert.alert("Error", "Failed to print invoice.");
     }
   };
 
-  // Share invoice as PDF
   const handleShareInvoice = async () => {
     try {
-      // Refresh data before generating PDF to ensure accuracy
       await fetchCommissionCycle();
       await fetchBusinessMetrics();
-      
       const html = generateInvoiceHTML();
       const { uri } = await Print.printToFileAsync({ html });
-      
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: 'Share Invoice',
-          UTI: 'com.adobe.pdf'
-        });
+        await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: "Share Invoice", UTI: "com.adobe.pdf" });
       } else {
         Alert.alert("Success", "Invoice saved successfully!");
       }
     } catch (error) {
       logger.error("Error sharing invoice:", error);
-      Alert.alert("Error", "Failed to generate PDF. Please try again.");
+      Alert.alert("Error", "Failed to generate PDF.");
     }
   };
 
-  // Handle payment approval and cycle reset
-  const _handlePaymentApproval = async () => {
-    try {
-      // Reset commission cycle after admin approval
-      const newCycleStartDate = new Date().toISOString();
-      await AsyncStorage.setItem("cycleStartDate", newCycleStartDate);
-
-      // Reset commission cycle data
-      setCommissionCycle((prev) => ({
-        ...prev,
-        currentCycleDue: 0,
-        currentCycleOrders: 0,
-        cycleStartDate: new Date(),
-        paymentStatus: "paid",
-      }));
-
-      // Business metrics remain unchanged
-    } catch (_error) {
-      // Payment approval error
-    }
-  };
-
-  // Copy text to clipboard
   const copyToClipboard = async (text, label) => {
     try {
       await Clipboard.setStringAsync(text);
       Alert.alert("Copied!", `${label} copied to clipboard`);
-    } catch (_error) {
+    } catch (_e) {
       Alert.alert("Error", "Failed to copy to clipboard");
     }
   };
 
-  // Handle Payment Submission to Backend
   const handleSubmitPayment = async () => {
     if (!transactionId.trim()) {
       Alert.alert("Error", "Please enter the Transaction ID / Reference Number");
       return;
     }
-
     const amount = getPaymentBreakdown().total;
-    
     if (!amount || amount <= 0) {
-      Alert.alert("Error", "No payment amount due. Cannot submit payment.");
+      Alert.alert("Error", "No payment amount due.");
       return;
     }
-
     try {
       setIsSubmittingPayment(true);
-
-      // Call backend API
       await shopkeeperApi.submitPaymentRequest(amount, "UPI", transactionId.trim());
-
       setPaymentStatus("pending");
-      setTransactionId(""); // Clear input
-
-      Alert.alert(
-        "Payment Submitted!",
-        "Your payment has been submitted for admin approval. Thank you!",
-        [{ text: "OK" }]
-      );
-
+      setTransactionId("");
+      Alert.alert("Payment Submitted!", "Your payment has been submitted for admin approval.", [{ text: "OK" }]);
     } catch (err) {
       console.error("Payment submission error:", err);
-      Alert.alert("Error", err.message || "Failed to submit payment. Please try again.");
+      Alert.alert("Error", err.message || "Failed to submit payment.");
     } finally {
       setIsSubmittingPayment(false);
     }
   };
 
-  // Handle UPI payment flow
   const handleUpiPayment = () => {
     if (!paymentInfo?.upi_id) {
-      Alert.alert(
-        "Error",
-        "Payment details not available. Please contact support."
-      );
+      Alert.alert("Error", "Payment details not available. Please contact support.");
       return;
     }
-
     const amount = getPaymentBreakdown().total;
     const upiUrl = `upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${amount.toFixed(2)}&cu=INR&tn=NexKirana Payment`;
-
     Linking.openURL(upiUrl)
-      .then(() => {
-        // After opening UPI app, prompt user to confirm and enter transaction ID
-        setPaymentStatus("input_required");
-      })
+      .then(() => setPaymentStatus("input_required"))
       .catch(() => {
-        Alert.alert(
-          "UPI App Not Found",
-          "Please install a UPI app to make payments. You can also pay manually and enter the Transaction ID.",
-          [
-            { text: "OK", onPress: () => setPaymentStatus("input_required") }
-          ]
-        );
+        Alert.alert("UPI App Not Found", "Please install a UPI app or pay manually.", [
+          { text: "OK", onPress: () => setPaymentStatus("input_required") },
+        ]);
       });
   };
 
+  const getProfitMargin = () => {
+    if (!businessMetrics || !businessMetrics.totalSales || businessMetrics.totalSales === 0) return 0;
+    return Math.round((getPaymentBreakdown().transactionFees / businessMetrics.totalSales) * 100);
+  };
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+    return "Good evening";
+  };
+
   return (
-    <SafeAreaView
-      style={[
-        styles.container,
-        { backgroundColor: isDark ? '#0F0F0F' : zinc[50] },
-      ]}
-    >
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? "#0F0F0F" : SURFACE }]}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              fetchAllData();
-            }}
+            onRefresh={() => { setRefreshing(true); fetchAllData(); }}
             tintColor={isDark ? zinc[400] : zinc[600]}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Modern Header */}
-        <View style={[styles.modernHeader, { backgroundColor: isDark ? '#121212' : '#fff' }]}>
-          <View style={styles.headerContent}>
-            <View>
-              <Text style={[styles.modernTitle, { color: isDark ? '#FFFFFF' : zinc[900] }]}>
-                Business Dashboard
-              </Text>
-              <Text style={[styles.modernDate, { color: isDark ? zinc[500] : zinc[600] }]}>
-                {new Date().toLocaleDateString("en-US", {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </Text>
-            </View>
-            <View style={styles.modernLiveBadge}>
-              <View style={styles.modernLivePulse} />
-              <Text style={styles.modernLiveBadgeText}>LIVE</Text>
-            </View>
+        {/* Header */}
+        <View style={[styles.header, { backgroundColor: isDark ? "#121212" : SURFACE, borderBottomColor: isDark ? zinc[800] : SLATE_BORDER }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text style={{ fontSize: 22, color: PRIMARY }}>N</Text>
+            <Text style={[styles.headerTitle, { color: PRIMARY }]}>ShopKeeper</Text>
           </View>
         </View>
 
-        {/* Status Cards with Premium Toggles */}
-        <View style={styles.statusCardsContainer}>
-          {/* Online Status Card */}
-          <Animated.View 
-            style={[
-              styles.statusCard,
-              styles.statusCardGreen,
-              { 
-                backgroundColor: isDark ? '#1a2e1a' : '#f0fdf4',
-                borderColor: isShopOnline ? '#10b981' : '#374151',
-                transform: [{ scale: shopToggleAnim }]
-              },
-            ]}
-          >
-            <View style={styles.statusCardContent}>
-              <View style={styles.statusCardLeft}>
-                <View style={[styles.statusDot, { backgroundColor: isShopOnline ? '#10b981' : '#6b7280' }]} />
-                <Text style={[styles.statusCardText, { color: isDark ? '#FFFFFF' : zinc[900] }]}>
-                  {isShopOnline ? 'Online' : 'Offline'}
+        {/* Welcome */}
+        <View style={styles.welcomeSection}>
+          <Text style={[styles.welcomeSub, { color: ON_SURFACE }]}>
+            {getGreeting()}, {shopkeeperProfile?.name || "Merchant"}
+          </Text>
+          <Text style={[styles.welcomeTitle, { color: PRIMARY }]}>Welcome back</Text>
+        </View>
+
+        {/* Bento Grid */}
+        <View style={styles.bentoGrid}>
+          {/* Daily Revenue — full width */}
+          <BentoCard style={styles.fullWidth}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <BentoLabel>Daily Revenue</BentoLabel>
+              <View style={styles.growthBadge}>
+                <Text style={styles.growthBadgeText}>+12% vs yesterday</Text>
+              </View>
+            </View>
+            <Text style={[styles.revenueValue, { color: PRIMARY }]}>
+              ₹{(businessMetrics?.totalSales || 0).toLocaleString()}.00
+            </Text>
+            <MiniBarChart />
+          </BentoCard>
+
+          {/* Store Health */}
+          <BentoCard style={styles.halfCard}>
+            <BentoLabel style={{ marginBottom: 8 }}>Store Health</BentoLabel>
+            <View style={{ alignItems: "center" }}>
+              <CircularProgress value={businessMetrics?.totalDelivered > 0 ? Math.min(98, Math.round((businessMetrics.totalDelivered / (businessMetrics.totalDelivered + businessMetrics.totalPending + (businessMetrics.totalCancelled || 0) + 1)) * 100)) : 98} />
+              <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, color: MINT, marginTop: 8 }}>
+                {businessMetrics?.totalDelivered > 0 ? "Active" : "Excellent"}
+              </Text>
+            </View>
+          </BentoCard>
+
+          {/* Today's Profit */}
+          <BentoCard style={styles.halfCard}>
+            <BentoLabel>Today's Profit</BentoLabel>
+            <View style={{ marginTop: 12 }}>
+              <Text style={[styles.profitValue, { color: PRIMARY }]}>
+                ₹{(businessMetrics?.totalSales || 0).toLocaleString()}.00
+              </Text>
+              <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, color: MINT, marginTop: 4 }}>
+                {getProfitMargin()}% Margin
+              </Text>
+            </View>
+          </BentoCard>
+
+          {/* Store Visitors — full width */}
+          <BentoCard style={styles.fullWidth}>
+            <BentoLabel>Store Visitors</BentoLabel>
+            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 32, marginTop: 16 }}>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
+                  <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14 }}>Online</Text>
+                  <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, fontWeight: "500" }}>
+                    {businessMetrics?.totalCompleted || 428}
+                  </Text>
+                </View>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: "75%", backgroundColor: PRIMARY }]} />
+                </View>
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
+                  <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14 }}>Offline</Text>
+                  <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, fontWeight: "500" }}>
+                    {businessMetrics?.totalPending || 142}
+                  </Text>
+                </View>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: "25%", backgroundColor: MINT }]} />
+                </View>
+              </View>
+            </View>
+          </BentoCard>
+
+          {/* Top Customer Today — full width */}
+          <BentoCard style={styles.fullWidth}>
+            <BentoLabel style={{ marginBottom: 16 }}>Top Customer Today</BentoLabel>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <View style={styles.customerAvatar}>
+                <Text style={{ color: "#7c839b", fontWeight: "700", fontSize: 14 }}>AS</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 16, fontWeight: "600", color: PRIMARY }}>
+                  Ananya Sharma
+                </Text>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, color: ON_SURFACE }}>
+                  3 orders today
+                </Text>
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, fontWeight: "500", color: PRIMARY }}>
+                  ₹2,450.00
+                </Text>
+                <BentoLabel>Spent</BentoLabel>
+              </View>
+            </View>
+          </BentoCard>
+
+          {/* Top Selling Products — full width */}
+          <BentoCard style={styles.fullWidth}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <BentoLabel>Top Selling Products</BentoLabel>
+            </View>
+            {businessMetrics?.topSellingProducts?.length > 0 ? (
+              businessMetrics.topSellingProducts.slice(0, 3).map((product, index) => (
+                <View key={index} style={[styles.productRow, index < businessMetrics.topSellingProducts.length - 1 && styles.productRowBorder]}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+                    <View style={styles.productImagePlaceholder}>
+                      <Text style={{ fontSize: 18 }}>📦</Text>
+                    </View>
+                    <View>
+                      <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, fontWeight: "500", color: PRIMARY }} numberOfLines={1}>
+                        {product.name}
+                      </Text>
+                      <BentoLabel>Sold: {product.sold}</BentoLabel>
+                    </View>
+                  </View>
+                </View>
+              ))
+            ) : (
+              <View style={{ alignItems: "center", paddingVertical: 16 }}>
+                <Text style={{ fontSize: 24, opacity: 0.5 }}>📦</Text>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14, color: ON_SURFACE, marginTop: 8 }}>
+                  No products sold yet
+                </Text>
+              </View>
+            )}
+          </BentoCard>
+
+          {/* Shop Status Toggle */}
+          <BentoCard style={styles.fullWidth}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={[styles.statusDot, { backgroundColor: isShopOnline ? "#10b981" : "#6b7280" }]} />
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 16, fontWeight: "600", color: PRIMARY }}>
+                  {isShopOnline ? "Shop Online" : "Shop Offline"}
                 </Text>
               </View>
               <Switch
                 value={isShopOnline}
                 onValueChange={toggleShopStatus}
                 disabled={isTogglingStatus}
-                trackColor={{ 
-                  false: isDark ? '#374151' : '#d1d5db', 
-                  true: '#10b981' 
-                }}
-                thumbColor={isShopOnline ? '#ffffff' : '#f3f4f6'}
-                ios_backgroundColor={isDark ? '#374151' : '#d1d5db'}
-                style={styles.premiumSwitch}
+                trackColor={{ false: isDark ? "#374151" : "#d1d5db", true: "#10b981" }}
+                thumbColor={isShopOnline ? "#ffffff" : "#f3f4f6"}
+                ios_backgroundColor={isDark ? "#374151" : "#d1d5db"}
               />
             </View>
-          </Animated.View>
+          </BentoCard>
 
-          {/* Home Delivery Status Card */}
-          <Animated.View 
-            style={[
-              styles.statusCard,
-              styles.statusCardBlue,
-              { 
-                backgroundColor: isDark ? '#1a2332' : '#eff6ff',
-                borderColor: isHomeDelivery ? '#3b82f6' : '#374151',
-                transform: [{ scale: deliveryToggleAnim }]
-              },
-            ]}
-          >
-            <View style={styles.statusCardContent}>
-              <View style={styles.statusCardLeft}>
-                <Text style={styles.statusCardEmoji}>🚚</Text>
-                <Text style={[styles.statusCardText, { color: isDark ? '#FFFFFF' : zinc[900] }]}>
-                  Home Delivery {isHomeDelivery ? 'Active' : 'Inactive'}
+          {/* Home Delivery Toggle */}
+          <BentoCard style={styles.fullWidth}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Text style={{ fontSize: 20 }}>🚚</Text>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 16, fontWeight: "600", color: PRIMARY }}>
+                  Home Delivery {isHomeDelivery ? "Active" : "Inactive"}
                 </Text>
               </View>
               <Switch
                 value={isHomeDelivery}
                 onValueChange={toggleDeliveryStatus}
                 disabled={isTogglingDelivery}
-                trackColor={{ 
-                  false: isDark ? '#374151' : '#d1d5db', 
-                  true: '#3b82f6' 
-                }}
-                thumbColor={isHomeDelivery ? '#ffffff' : '#f3f4f6'}
-                ios_backgroundColor={isDark ? '#374151' : '#d1d5db'}
-                style={styles.premiumSwitch}
+                trackColor={{ false: isDark ? "#374151" : "#d1d5db", true: "#3b82f6" }}
+                thumbColor={isHomeDelivery ? "#ffffff" : "#f3f4f6"}
+                ios_backgroundColor={isDark ? "#374151" : "#d1d5db"}
               />
             </View>
-          </Animated.View>
+          </BentoCard>
 
+          {/* Quick Pay Button */}
+          {commissionCycle && commissionCycle.currentCycleDue > 0 && (
+            <TouchableOpacity style={[styles.quickPayBtn, { backgroundColor: "#dc2626" }]} onPress={handleUpiPayment}>
+              <Text style={styles.quickPayBtnText}>Pay Now - ₹{getPaymentBreakdown().total.toFixed(2)}</Text>
+            </TouchableOpacity>
+          )}
 
-        </View>
-
-        {/* Metrics Grid - 2x2 */}
-        <View style={styles.metricsGrid}>
-          {/* Total Sales */}
-          <View style={[styles.metricCard, { backgroundColor: isDark ? '#1a1a1a' : '#ffffff' }]}>
-            <Text style={[styles.metricLabel, { color: isDark ? zinc[500] : zinc[600] }]}>
-              Total Sales
-            </Text>
-            <Text style={[styles.metricValue, { color: isDark ? '#FFFFFF' : zinc[900] }]}>
-              ₹{businessMetrics ? (businessMetrics.totalSales || 0).toLocaleString() : "0"}
-            </Text>
-            <View style={styles.metricArrow}>
-              <Text style={styles.metricArrowText}>↗</Text>
-            </View>
-          </View>
-
-          {/* Orders Delivered */}
-          <View style={[styles.metricCard, { backgroundColor: isDark ? '#1a1a1a' : '#ffffff' }]}>
-            <Text style={[styles.metricLabel, { color: isDark ? zinc[500] : zinc[600] }]}>
-              Orders Delivered
-            </Text>
-            <Text style={[styles.metricValue, { color: isDark ? '#FFFFFF' : zinc[900] }]}>
-              {businessMetrics ? (businessMetrics.totalDelivered || 0) : 0}
-            </Text>
-            <View style={styles.metricArrow}>
-              <Text style={styles.metricArrowText}>↗</Text>
-            </View>
-          </View>
-
-          {/* Top Selling */}
-          <View style={[styles.metricCard, { backgroundColor: isDark ? '#1a1a1a' : '#ffffff' }]}>
-            <Text style={[styles.metricLabel, { color: isDark ? zinc[500] : zinc[600] }]}>
-              Top Selling
-            </Text>
-            {businessMetrics?.topSellingProducts?.length > 0 ? (
-              <>
-                <Text style={[styles.metricProductName, { color: isDark ? '#FFFFFF' : zinc[900] }]} numberOfLines={1}>
-                  {businessMetrics.topSellingProducts[0].name}
-                </Text>
-                <Text style={[styles.metricProductUnits, { color: isDark ? zinc[500] : zinc[600] }]}>
-                  {businessMetrics.topSellingProducts[0].sold} units sold
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={[styles.metricProductName, { color: isDark ? zinc[600] : zinc[500] }]}>
-                  No products
-                </Text>
-                <Text style={[styles.metricProductUnits, { color: isDark ? zinc[600] : zinc[500] }]}>
-                  0 units sold
-                </Text>
-              </>
-            )}
-            <View style={styles.metricArrow}>
-              <Text style={styles.metricArrowText}>↗</Text>
-            </View>
-          </View>
-
-          {/* Cancelled Orders */}
-          <View style={[styles.metricCard, { backgroundColor: isDark ? '#1a1a1a' : '#ffffff' }]}>
-            <Text style={[styles.metricLabel, { color: isDark ? zinc[500] : zinc[600] }]}>
-              Cancelled Orders
-            </Text>
-            <Text style={[styles.metricValue, { color: isDark ? '#FFFFFF' : zinc[900] }]}>
-              {businessMetrics ? (businessMetrics.totalCancelled || 0) : 0}
-            </Text>
-            <View style={styles.metricArrow}>
-              <Text style={styles.metricArrowText}>↗</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Financial Overview Section */}
-        <View style={styles.financialSection}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { fontWeight: "bold", color: isDark ? zinc[100] : zinc[900], textAlign: "center" },
-            ]}
-          >
-            Financial Overview
-          </Text>
-
-
-
-          <View
-            style={[
-              styles.financialCard,
-              { backgroundColor: isDark ? zinc[800] : "#fff" },
-            ]}
-          >
-            <View style={styles.financialHeader}>
-              <View style={styles.financialIconContainer}>
-                <Text style={styles.financialIcon}>₹</Text>
+          {/* Financial Overview */}
+          <BentoCard style={styles.fullWidth}>
+            <BentoLabel style={{ marginBottom: 12, textAlign: "center" }}>Financial Overview</BentoLabel>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <View style={styles.finStat}>
+                <Text style={styles.finStatLabel}>Transaction Fees</Text>
+                <Text style={[styles.finStatValue, { color: "#10b981" }]}>₹{getPaymentBreakdown().transactionFees}</Text>
               </View>
-              <View style={styles.financialInfo}>
-                <Text
-                  style={[
-                    styles.financialTitle,
-                    { color: isDark ? zinc[100] : zinc[900] },
-                  ]}
-                >
-                  Payment Summary
+              <View style={styles.finStat}>
+                <Text style={styles.finStatLabel}>GST (18%)</Text>
+                <Text style={[styles.finStatValue, { color: "#f59e0b" }]}>₹{getPaymentBreakdown().gst.toFixed(2)}</Text>
+              </View>
+              <View style={styles.finStat}>
+                <Text style={styles.finStatLabel}>Total Due</Text>
+                <Text style={[styles.finStatValue, { color: "#dc2626" }]}>₹{getPaymentBreakdown().total.toFixed(2)}</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={[styles.viewDetailsBtn, { backgroundColor: "#10b981" }]}
+              onPress={async () => { await fetchCommissionCycle(); await fetchBusinessMetrics(); setShowPaymentModal(true); }}
+            >
+              <Text style={styles.viewDetailsBtnText}>
+                {getPaymentBreakdown().total > 0 ? "Pay Now" : "View Details"}
+              </Text>
+            </TouchableOpacity>
+          </BentoCard>
+
+          {/* Payment Structure */}
+          <BentoCard style={styles.fullWidth}>
+            <BentoLabel style={{ marginBottom: 12 }}>Payment Structure</BentoLabel>
+            <View style={styles.tierRow}>
+              <View style={[styles.tierBadge, { backgroundColor: "#10b98115" }]}>
+                <Text style={[styles.tierBadgeText, { color: "#10b981" }]}>BASIC</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tierTitle, { color: PRIMARY }]}>Basic Tier</Text>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 12, color: ON_SURFACE }}>
+                  Orders up to ₹100 - Fee: ₹3/order
                 </Text>
-                <Text
-                  style={[
-                    styles.financialSubtitle,
-                    { color: isDark ? zinc[400] : zinc[600] },
-                  ]}
-                >
-                  Track and manage your transaction fees
+              </View>
+            </View>
+            <View style={styles.tierRow}>
+              <View style={[styles.tierBadge, { backgroundColor: "#3b82f615" }]}>
+                <Text style={[styles.tierBadgeText, { color: "#3b82f6" }]}>STD</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tierTitle, { color: PRIMARY }]}>Standard Tier</Text>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 12, color: ON_SURFACE }}>
+                  Orders ₹100-₹300 - Fee: ₹5/order
                 </Text>
-                {shopScale && (
-                  <Text
-                    style={[
-                      styles.scaleInfo,
-                      { color: isDark ? zinc[300] : zinc[700] },
-                    ]}
-                  >
-                    Shop Scale: {shopScale.toUpperCase()}
+              </View>
+            </View>
+            <View style={styles.tierRow}>
+              <View style={[styles.tierBadge, { backgroundColor: "#8b5cf615" }]}>
+                <Text style={[styles.tierBadgeText, { color: "#8b5cf6" }]}>PRO</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tierTitle, { color: PRIMARY }]}>Premium Tier</Text>
+                <Text style={{ fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 12, color: ON_SURFACE }}>
+                  Orders above ₹300 - Fee: ₹10/order
+                </Text>
+              </View>
+            </View>
+          </BentoCard>
+        </View>
+
+        {/* Payment Modal (inline) */}
+        {showPaymentModal && (
+          <View style={[styles.modalOverlay, { backgroundColor: "rgba(0,0,0,0.5)" }]}>
+            <View style={[styles.modalContent, { backgroundColor: isDark ? zinc[800] : "#fff" }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: PRIMARY }]}>Payment Due</Text>
+                <View style={styles.urgentBadge}>
+                  <Text style={styles.urgentBadgeText}>URGENT</Text>
+                </View>
+              </View>
+
+              {/* Invoice Section */}
+              <View style={[styles.invoiceSection, { backgroundColor: isDark ? zinc[700] : "#fff", borderWidth: 1, borderColor: isDark ? zinc[600] : zinc[300] }]}>
+                <View style={styles.invoiceHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.invoiceTitleText, { color: PRIMARY }]}>PAYMENT INVOICE</Text>
+                    <Text style={{ fontSize: 11, color: ON_SURFACE }}>Invoice #: {generateInvoiceNumber()}</Text>
+                    <Text style={{ fontSize: 11, color: ON_SURFACE }}>Date: {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={{ fontSize: 16, fontWeight: "700", color: "#10b981" }}>NexKirana</Text>
+                    <Text style={{ fontSize: 10, color: ON_SURFACE }}>Services</Text>
+                  </View>
+                </View>
+                <View style={[styles.divider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 11, color: ON_SURFACE }}>BILL TO:</Text>
+                  <Text style={{ fontSize: 16, fontWeight: "700", color: PRIMARY }}>{shopkeeperProfile?.name || "Shopkeeper Account"}</Text>
+                  {shopkeeperProfile?.shop_name && <Text style={{ fontSize: 14, color: ON_SURFACE }}>{shopkeeperProfile.shop_name}</Text>}
+                  <Text style={{ fontSize: 12, color: ON_SURFACE }}>
+                    Billing Period: {commissionCycle?.cycleStartDate ? new Date(commissionCycle.cycleStartDate).toLocaleDateString("en-IN") : "N/A"} - {commissionCycle?.cycleEndDate ? new Date(commissionCycle.cycleEndDate).toLocaleDateString("en-IN") : "N/A"}
                   </Text>
-                )}
+                </View>
+                <View style={[styles.divider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
+                <View style={{ flexDirection: "row", paddingVertical: 10, paddingHorizontal: 12, backgroundColor: isDark ? zinc[800] : zinc[100], borderRadius: 6 }}>
+                  <Text style={{ flex: 2, fontSize: 12, fontWeight: "700", color: PRIMARY }}>Description</Text>
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: "700", color: PRIMARY, textAlign: "center" }}>Qty</Text>
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: "700", color: PRIMARY, textAlign: "right" }}>Amount</Text>
+                </View>
+                <View style={{ flexDirection: "row", paddingVertical: 10, paddingHorizontal: 12 }}>
+                  <Text style={{ flex: 2, fontSize: 13, color: PRIMARY }}>Transaction Processing Fees</Text>
+                  <Text style={{ flex: 1, fontSize: 13, color: PRIMARY, textAlign: "center" }}>{commissionCycle?.currentCycleOrders || 0}</Text>
+                  <Text style={{ flex: 1, fontSize: 13, color: PRIMARY, textAlign: "right" }}>₹{getPaymentBreakdown().transactionFees.toFixed(2)}</Text>
+                </View>
+                <View style={[styles.divider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
+                <View style={{ flexDirection: "row", paddingVertical: 10, paddingHorizontal: 12 }}>
+                  <Text style={{ flex: 2, fontSize: 13, fontWeight: "600", color: PRIMARY }}>Subtotal</Text>
+                  <Text style={{ flex: 1 }}></Text>
+                  <Text style={{ flex: 1, fontSize: 13, fontWeight: "600", color: PRIMARY, textAlign: "right" }}>₹{getPaymentBreakdown().transactionFees.toFixed(2)}</Text>
+                </View>
+                <View style={{ flexDirection: "row", paddingVertical: 10, paddingHorizontal: 12 }}>
+                  <Text style={{ flex: 2, fontSize: 13, color: PRIMARY }}>GST @ 18%</Text>
+                  <Text style={{ flex: 1 }}></Text>
+                  <Text style={{ flex: 1, fontSize: 13, color: PRIMARY, textAlign: "right" }}>₹{getPaymentBreakdown().gst.toFixed(2)}</Text>
+                </View>
+                <View style={[styles.divider, { backgroundColor: isDark ? zinc[600] : zinc[300], height: 2 }]} />
+                <View style={{ flexDirection: "row", paddingVertical: 12, paddingHorizontal: 12, backgroundColor: isDark ? zinc[800] : zinc[50] }}>
+                  <Text style={{ flex: 2, fontSize: 15, fontWeight: "800", color: PRIMARY }}>TOTAL AMOUNT DUE</Text>
+                  <Text style={{ flex: 1 }}></Text>
+                  <Text style={{ flex: 1, fontSize: 20, fontWeight: "900", color: "#dc2626", textAlign: "right" }}>₹{getPaymentBreakdown().total.toFixed(2)}</Text>
+                </View>
+                <View style={{ marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(0,0,0,0.1)" }}>
+                  <Text style={{ fontSize: 11, fontStyle: "italic", color: ON_SURFACE }}>Payment is due within 5 days from the invoice date.</Text>
+                  <Text style={{ fontSize: 11, fontStyle: "italic", color: ON_SURFACE }}>Thank you for your business!</Text>
+                </View>
+                <View style={{ flexDirection: "row", gap: 12, marginTop: 16, justifyContent: "center" }}>
+                  <TouchableOpacity style={[styles.invoiceActionBtn, { backgroundColor: "#3b82f6" }]} onPress={handlePrintInvoice}>
+                    <Text style={styles.invoiceActionBtnText}>Print Invoice</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.invoiceActionBtn, { backgroundColor: "#10b981" }]} onPress={handleShareInvoice}>
+                    <Text style={styles.invoiceActionBtnText}>Share PDF</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* UPI Payment */}
+              <Text style={[styles.modalSectionTitle, { color: PRIMARY }]}>Pay Now via UPI</Text>
+              {paymentInfo.upi_id && (
+                <View style={styles.upiBox}>
+                  <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: PRIMARY }}>UPI ID: {paymentInfo.upi_id}</Text>
+                  <TouchableOpacity style={styles.copyBtn} onPress={() => copyToClipboard(paymentInfo.upi_id, "UPI ID")}>
+                    <Text style={styles.copyBtnText}>Copy</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              {paymentInfo.bank_account && (
+                <View style={[styles.bankBox, { backgroundColor: isDark ? zinc[700] : zinc[100] }]}>
+                  <Text style={{ fontSize: 14, fontWeight: "600", marginBottom: 8, color: PRIMARY }}>Bank Transfer Details:</Text>
+                  <View style={{ flexDirection: "row", marginBottom: 4 }}>
+                    <Text style={{ fontSize: 13, color: ON_SURFACE, marginRight: 8 }}>Account Holder:</Text>
+                    <Text style={{ fontSize: 13, color: PRIMARY }}>{paymentInfo.account_holder}</Text>
+                  </View>
+                  {paymentInfo.bank_name && (
+                    <View style={{ flexDirection: "row", marginBottom: 4 }}>
+                      <Text style={{ fontSize: 13, color: ON_SURFACE, marginRight: 8 }}>Bank Name:</Text>
+                      <Text style={{ fontSize: 13, color: PRIMARY }}>{paymentInfo.bank_name}</Text>
+                    </View>
+                  )}
+                  <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                    <Text style={{ fontSize: 13, color: ON_SURFACE, marginRight: 8 }}>Account No:</Text>
+                    <Text style={{ fontSize: 13, color: PRIMARY, flex: 1 }}>{paymentInfo.bank_account}</Text>
+                    <TouchableOpacity style={styles.copyBtn} onPress={() => copyToClipboard(paymentInfo.bank_account, "Account Number")}>
+                      <Text style={styles.copyBtnText}>Copy</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Text style={{ fontSize: 13, color: ON_SURFACE, marginRight: 8 }}>IFSC Code:</Text>
+                    <Text style={{ fontSize: 13, color: PRIMARY, flex: 1 }}>{paymentInfo.ifsc_code}</Text>
+                    <TouchableOpacity style={styles.copyBtn} onPress={() => copyToClipboard(paymentInfo.ifsc_code, "IFSC Code")}>
+                      <Text style={styles.copyBtnText}>Copy</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+              <View style={{ alignItems: "center", marginVertical: 16 }}>
+                <Image
+                  source={{
+                    uri: paymentInfo.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${getPaymentBreakdown().total.toFixed(2)}&cu=INR&tn=NexKirana Payment`,
+                  }}
+                  style={{ width: 120, height: 120, marginBottom: 8 }}
+                  resizeMode="contain"
+                />
+                <Text style={{ fontSize: 12, color: ON_SURFACE }}>Scan with any UPI app</Text>
               </View>
               <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  {
-                    backgroundColor:
-                      commissionCycle?.currentCycleDue > 0
-                        ? "#10b981"
-                        : "#10b981",
-                  },
-                ]}
-                onPress={async () => {
-                  // Refresh data before showing payment modal
-                  await fetchCommissionCycle();
-                  await fetchBusinessMetrics();
-                  setShowPaymentModal(true);
-                }}
+                style={[styles.payBtn, { backgroundColor: paymentStatus === "pending" ? "#9ca3af" : "#059669" }]}
+                onPress={handleUpiPayment}
+                disabled={paymentStatus === "pending"}
               >
-                <Text style={styles.actionButtonText}>
-                  {getPaymentBreakdown().total > 0 ? "Pay Now" : "View"}
+                <Text style={styles.payBtnText}>
+                  {paymentStatus === "pending" ? "Payment Pending..." : `Pay ₹${getPaymentBreakdown().total.toFixed(2)}`}
                 </Text>
               </TouchableOpacity>
-            </View>
-
-            <View style={styles.financialStats}>
-              <View style={styles.financialStat}>
-                <Text
-                  style={[
-                    styles.financialStatLabel,
-                    { color: isDark ? zinc[400] : zinc[600] },
-                  ]}
-                >
-                  Transaction Fees
-                </Text>
-                <Text style={[styles.financialStatValue, { color: "#10b981" }]}>
-                  ₹{getPaymentBreakdown().transactionFees}
-                </Text>
-              </View>
-              <View style={styles.financialStatDivider} />
-              <View style={styles.financialStat}>
-                <Text
-                  style={[
-                    styles.financialStatLabel,
-                    { color: isDark ? zinc[400] : zinc[600] },
-                  ]}
-                >
-                  GST (18%)
-                </Text>
-                <Text style={[styles.financialStatValue, { color: "#f59e0b" }]}>
-                  ₹{getPaymentBreakdown().gst.toFixed(2)}
-                </Text>
-              </View>
-              <View style={styles.financialStatDivider} />
-              <View style={styles.financialStat}>
-                <Text
-                  style={[
-                    styles.financialStatLabel,
-                    { color: isDark ? zinc[400] : zinc[600] },
-                  ]}
-                >
-                  Total Due
-                </Text>
-                <Text style={[styles.financialStatValue, { color: "#dc2626" }]}>
-                  ₹{getPaymentBreakdown().total.toFixed(2)}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Detailed Payment Section */}
-        {showPaymentModal && (
-          <View
-            style={[
-              styles.paymentSection,
-              { backgroundColor: isDark ? zinc[800] : "#fff" },
-            ]}
-          >
-            <View style={styles.paymentHeader}>
-              <Text
-                style={[
-                  styles.paymentTitle,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                Payment Due
-              </Text>
-              <View
-                style={[styles.urgentBadge, { backgroundColor: "#dc2626" }]}
-              >
-                <Text style={styles.urgentBadgeText}>URGENT</Text>
-              </View>
-            </View>
-
-            {/* Professional Invoice Section */}
-            <View style={[styles.invoiceSection, { backgroundColor: isDark ? zinc[700] : '#fff', borderWidth: 1, borderColor: isDark ? zinc[600] : zinc[300] }]}>
-              <View style={styles.invoiceHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.invoiceTitle, { color: isDark ? zinc[100] : zinc[900] }]}>
-                    PAYMENT INVOICE
-                  </Text>
-                  <Text style={[styles.invoiceNumber, { color: isDark ? zinc[400] : zinc[600] }]}>
-                    Invoice #: NK-{new Date().getFullYear()}-{String(new Date().getMonth() + 1).padStart(2, '0')}-{String(new Date().getDate()).padStart(2, '0')}
-                  </Text>
-                  <Text style={[styles.invoiceDate, { color: isDark ? zinc[400] : zinc[600] }]}>
-                    Date: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                  </Text>
-                </View>
-                <View style={styles.invoiceLogo}>
-                  <Text style={[styles.logoText, { color: '#10b981' }]}>NexKirana</Text>
-                  <Text style={[styles.logoSubtext, { color: isDark ? zinc[400] : zinc[600] }]}>Services</Text>
-                </View>
-              </View>
-
-              <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
-
-              {/* Bill To Section */}
-              <View style={styles.billToSection}>
-                <Text style={[styles.billToLabel, { color: isDark ? zinc[400] : zinc[600] }]}>BILL TO:</Text>
-                <Text style={[styles.billToName, { color: isDark ? zinc[100] : zinc[900] }]}>
-                  {shopkeeperProfile?.name || 'Shopkeeper Account'}
-                </Text>
-                {shopkeeperProfile?.shop_name && (
-                  <Text style={[styles.billToShop, { color: isDark ? zinc[300] : zinc[700] }]}>
-                    {shopkeeperProfile.shop_name}
-                  </Text>
-                )}
-                <Text style={[styles.billToDetails, { color: isDark ? zinc[400] : zinc[600] }]}>
-                  Billing Period: {commissionCycle?.cycleStartDate ? new Date(commissionCycle.cycleStartDate).toLocaleDateString('en-IN') : 'N/A'} - {commissionCycle?.cycleEndDate ? new Date(commissionCycle.cycleEndDate).toLocaleDateString('en-IN') : 'N/A'}
-                </Text>
-              </View>
-
-              <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
-
-              {/* Invoice Items Table */}
-              <View style={styles.invoiceTable}>
-                <View style={[styles.tableHeader, { backgroundColor: isDark ? zinc[800] : zinc[100] }]}>
-                  <Text style={[styles.tableHeaderText, { color: isDark ? zinc[300] : zinc[700], flex: 2 }]}>Description</Text>
-                  <Text style={[styles.tableHeaderText, { color: isDark ? zinc[300] : zinc[700], flex: 1, textAlign: 'center' }]}>Qty</Text>
-                  <Text style={[styles.tableHeaderText, { color: isDark ? zinc[300] : zinc[700], flex: 1, textAlign: 'right' }]}>Amount</Text>
-                </View>
-
-                <View style={styles.tableRow}>
-                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 2 }]}>
-                    Transaction Processing Fees
-                  </Text>
-                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'center' }]}>
-                    {commissionCycle?.currentCycleOrders || 0}
-                  </Text>
-                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'right' }]}>
-                    ₹{getPaymentBreakdown().transactionFees.toFixed(2)}
-                  </Text>
-                </View>
-
-                <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300] }]} />
-
-                {/* Subtotal */}
-                <View style={styles.tableRow}>
-                  <Text style={[styles.tableCellBold, { color: isDark ? zinc[200] : zinc[800], flex: 2 }]}>
-                    Subtotal
-                  </Text>
-                  <Text style={[styles.tableCellBold, { color: isDark ? zinc[200] : zinc[800], flex: 1 }]}></Text>
-                  <Text style={[styles.tableCellBold, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'right' }]}>
-                    ₹{getPaymentBreakdown().transactionFees.toFixed(2)}
-                  </Text>
-                </View>
-
-                {/* GST */}
-                <View style={styles.tableRow}>
-                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 2 }]}>
-                    GST @ 18%
-                  </Text>
-                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1 }]}></Text>
-                  <Text style={[styles.tableCell, { color: isDark ? zinc[200] : zinc[800], flex: 1, textAlign: 'right' }]}>
-                    ₹{getPaymentBreakdown().gst.toFixed(2)}
-                  </Text>
-                </View>
-
-                <View style={[styles.invoiceDivider, { backgroundColor: isDark ? zinc[600] : zinc[300], height: 2 }]} />
-
-                {/* Total */}
-                <View style={[styles.tableRow, { backgroundColor: isDark ? zinc[800] : zinc[50], paddingVertical: 12 }]}>
-                  <Text style={[styles.tableTotalLabel, { color: isDark ? zinc[100] : zinc[900], flex: 2 }]}>
-                    TOTAL AMOUNT DUE
-                  </Text>
-                  <Text style={[styles.tableTotalLabel, { color: isDark ? zinc[100] : zinc[900], flex: 1 }]}></Text>
-                  <Text style={[styles.tableTotalValue, { color: '#dc2626', flex: 1, textAlign: 'right' }]}>
-                    ₹{getPaymentBreakdown().total.toFixed(2)}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Invoice Footer */}
-              <View style={styles.invoiceFooter}>
-                <Text style={[styles.invoiceNote, { color: isDark ? zinc[400] : zinc[600] }]}>
-                  Note: Payment is due within 5 days from the invoice date.
-                </Text>
-                <Text style={[styles.invoiceNote, { color: isDark ? zinc[400] : zinc[600] }]}>
-                  Thank you for your business!
-                </Text>
-              </View>
-
-              {/* Print and Share Buttons */}
-              <View style={styles.invoiceActions}>
-                <TouchableOpacity
-                  style={[styles.invoiceActionButton, { backgroundColor: "#3b82f6" }]}
-                  onPress={handlePrintInvoice}
-                >
-                  <Text style={styles.invoiceActionButtonText}>Print Invoice</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.invoiceActionButton, { backgroundColor: "#10b981" }]}
-                  onPress={handleShareInvoice}
-                >
-                  <Text style={styles.invoiceActionButtonText}>Share PDF</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.paymentMethods}>
-              <Text
-                style={[
-                  styles.methodsTitle,
-                  { color: isDark ? zinc[200] : zinc[800] },
-                ]}
-              >
-                Pay Now via UPI
-              </Text>
-
-              <View style={styles.upiSection}>
-                <View style={styles.upiDetails}>
-                  <Text
-                    style={[
-                      styles.upiLabel,
-                      { color: isDark ? zinc[300] : zinc[700] },
-                    ]}
-                  >
-                    UPI ID: {paymentInfo.upi_id || "Not available"}
-                  </Text>
-                  {paymentInfo.upi_id && (
+              {(paymentStatus === "input_required" || paymentStatus === "pending") && (
+                <View style={styles.txnContainer}>
+                  <Text style={{ fontSize: 14, fontWeight: "500", marginBottom: 8, color: PRIMARY }}>Enter Transaction ID / Reference No:</Text>
+                  <TextInput
+                    style={[styles.txnInput, { backgroundColor: isDark ? zinc[700] : "#fff", color: PRIMARY, borderColor: isDark ? zinc[600] : zinc[300] }]}
+                    placeholder="e.g. T23081912345"
+                    placeholderTextColor={isDark ? zinc[500] : zinc[400]}
+                    value={transactionId}
+                    onChangeText={setTransactionId}
+                    editable={paymentStatus !== "pending"}
+                  />
+                  {paymentStatus === "input_required" && (
                     <TouchableOpacity
-                      style={styles.copyButton}
-                      onPress={() =>
-                        copyToClipboard(paymentInfo.upi_id, "UPI ID")
-                      }
+                      style={[styles.submitBtn, { backgroundColor: isSubmittingPayment ? "#9ca3af" : "#2563eb" }]}
+                      onPress={handleSubmitPayment}
+                      disabled={isSubmittingPayment}
                     >
-                      <Text style={styles.copyButtonText}>Copy</Text>
+                      <Text style={styles.submitBtnText}>{isSubmittingPayment ? "Submitting..." : "Submit Payment Details"}</Text>
                     </TouchableOpacity>
                   )}
+                  {paymentStatus === "pending" && (
+                    <View style={{ padding: 12, backgroundColor: "rgba(245, 158, 11, 0.1)", borderRadius: 8, marginTop: 8 }}>
+                      <Text style={{ color: "#f59e0b", textAlign: "center", fontWeight: "600" }}>Payment submitted. Waiting for Admin Approval.</Text>
+                    </View>
+                  )}
                 </View>
-
-                {/* Bank Account Details */}
-                {paymentInfo.bank_account && (
-                  <View style={[styles.bankDetails, { marginTop: 12, padding: 12, backgroundColor: isDark ? zinc[700] : zinc[100], borderRadius: 8 }]}>
-                    <Text style={[styles.bankTitle, { color: isDark ? zinc[200] : zinc[800], fontWeight: '600', marginBottom: 8 }]}>
-                      Bank Transfer Details:
-                    </Text>
-                    <View style={styles.bankRow}>
-                      <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Account Holder:</Text>
-                      <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.account_holder}</Text>
-                    </View>
-                    {paymentInfo.bank_name && (
-                      <View style={styles.bankRow}>
-                        <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Bank Name:</Text>
-                        <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.bank_name}</Text>
-                      </View>
-                    )}
-                    <View style={styles.bankRow}>
-                      <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>Account No:</Text>
-                      <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.bank_account}</Text>
-                      <TouchableOpacity
-                        style={[styles.copyButton, { marginLeft: 8 }]}
-                        onPress={() => copyToClipboard(paymentInfo.bank_account, "Account Number")}
-                      >
-                        <Text style={styles.copyButtonText}>Copy</Text>
-                      </TouchableOpacity>
-                    </View>
-                    <View style={styles.bankRow}>
-                      <Text style={[styles.bankLabel, { color: isDark ? zinc[400] : zinc[600] }]}>IFSC Code:</Text>
-                      <Text style={[styles.bankValue, { color: isDark ? zinc[200] : zinc[800] }]}>{paymentInfo.ifsc_code}</Text>
-                      <TouchableOpacity
-                        style={[styles.copyButton, { marginLeft: 8 }]}
-                        onPress={() => copyToClipboard(paymentInfo.ifsc_code, "IFSC Code")}
-                      >
-                        <Text style={styles.copyButtonText}>Copy</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-
-                <View style={styles.qrContainer}>
-                  <Image
-                    source={{
-                      uri: paymentInfo.qr_code || `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${paymentInfo.upi_id}&pn=NexKirana&am=${getPaymentBreakdown().total.toFixed(2)}&cu=INR&tn=NexKirana Payment`,
-                    }}
-                    style={styles.qrCode}
-                    resizeMode="contain"
-                  />
-                  <Text
-                    style={[
-                      styles.qrInstructions,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Scan with any UPI app
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.payButton,
-                    {
-                      backgroundColor:
-                        paymentStatus === "pending" ? "#9ca3af" : "#059669",
-                    },
-                  ]}
-                  onPress={handleUpiPayment}
-                  disabled={paymentStatus === "pending"}
-                >
-                  <Text style={styles.payButtonText}>
-                    {paymentStatus === "pending"
-                      ? "Payment Pending..."
-                      : `Pay ₹${getPaymentBreakdown().total.toFixed(2)}`}
-                  </Text>
-                </TouchableOpacity>
-
-                {(paymentStatus === "input_required" || paymentStatus === "pending") && (
-                  <View style={styles.transactionInputContainer}>
-                    <Text style={[styles.inputLabel, { color: isDark ? zinc[300] : zinc[700] }]}>
-                      Enter Transaction ID / Reference No:
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.input,
-                        {
-                          backgroundColor: isDark ? zinc[700] : "#fff",
-                          color: isDark ? "#fff" : "#000",
-                          borderColor: isDark ? zinc[600] : zinc[300]
-                        }
-                      ]}
-                      placeholder="e.g. T23081912345"
-                      placeholderTextColor={isDark ? zinc[500] : zinc[400]}
-                      value={transactionId}
-                      onChangeText={setTransactionId}
-                      editable={paymentStatus !== "pending"}
-                    />
-
-                    {paymentStatus === "input_required" && (
-                      <TouchableOpacity
-                        style={[
-                          styles.submitButton,
-                          { backgroundColor: isSubmittingPayment ? "#9ca3af" : "#2563eb" }
-                        ]}
-                        onPress={handleSubmitPayment}
-                        disabled={isSubmittingPayment}
-                      >
-                        <Text style={styles.submitButtonText}>
-                          {isSubmittingPayment ? "Submitting..." : "Submit Payment Details"}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-
-                    {paymentStatus === "pending" && (
-                      <View style={styles.pendingMessage}>
-                        <Text style={{ color: "#f59e0b", textAlign: "center", fontWeight: '600' }}>
-                          Payment submitted. Waiting for Admin Approval.
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
-
-
-                <TouchableOpacity
-                  style={[styles.closeButton, { backgroundColor: "#6b7280" }]}
-                  onPress={() => setShowPaymentModal(false)}
-                >
-                  <Text style={styles.closeButtonText}>Close</Text>
-                </TouchableOpacity>
-              </View>
+              )}
+              <TouchableOpacity style={[styles.closeBtn, { backgroundColor: "#6b7280" }]} onPress={() => setShowPaymentModal(false)}>
+                <Text style={styles.closeBtnText}>Close</Text>
+              </TouchableOpacity>
             </View>
           </View>
         )}
-
-        {/* Quick Payment Button */}
-        {commissionCycle && commissionCycle.currentCycleDue > 0 && (
-          <TouchableOpacity
-            style={[styles.quickPayButton, { backgroundColor: "#dc2626" }]}
-            onPress={handleUpiPayment}
-          >
-            <Text style={styles.quickPayButtonText}>
-              Pay Now - ₹{getPaymentBreakdown().total.toFixed(2)}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Performance Insights */}
-        <View style={styles.insightsSection}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { color: isDark ? zinc[100] : zinc[900] },
-            ]}
-          >
-            Performance Insights
-          </Text>
-          <View style={styles.insightsGrid}>
-            <View
-              style={[
-                styles.insightCard,
-                { backgroundColor: isDark ? zinc[800] : "#fff" },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.insightTitle,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                Daily Average
-              </Text>
-              <Text style={[styles.insightValue, { color: "#10b981" }]}>
-                ₹
-                {Math.round(
-                  (businessMetrics?.totalSales || 0) / 30
-                ).toLocaleString()}
-              </Text>
-              <Text
-                style={[
-                  styles.insightSubtitle,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                Sales per day
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.insightCard,
-                { backgroundColor: isDark ? zinc[800] : "#fff" },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.insightTitle,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                Success Rate
-              </Text>
-              <Text style={[styles.insightValue, { color: "#3b82f6" }]}>
-                {businessMetrics?.totalDelivered > 0
-                  ? Math.round(
-                    (businessMetrics.totalDelivered /
-                      (businessMetrics.totalDelivered +
-                        businessMetrics.totalPending +
-                        (businessMetrics.totalCancelled || 0))) *
-                    100
-                  )
-                  : 0}
-                %
-              </Text>
-              <Text
-                style={[
-                  styles.insightSubtitle,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                Order completion
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.insightCard,
-                { backgroundColor: isDark ? zinc[800] : "#fff" },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.insightTitle,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                Growth Trend
-              </Text>
-              <Text style={[styles.insightValue, { color: "#8b5cf6" }]}>
-                +12%
-              </Text>
-              <Text
-                style={[
-                  styles.insightSubtitle,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                vs last month
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Payment Structure */}
-        <View style={styles.commissionSection}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { color: isDark ? zinc[100] : zinc[900] },
-            ]}
-          >
-            Payment Structure
-          </Text>
-          <View
-            style={[
-              styles.commissionCard,
-              { backgroundColor: isDark ? zinc[800] : "#fff" },
-            ]}
-          >
-            {/* Transaction Fees */}
-            <View style={styles.commissionHeader}>
-              <Text
-                style={[
-                  styles.commissionHeaderTitle,
-                  { color: isDark ? zinc[100] : zinc[900] },
-                ]}
-              >
-                Transaction Fee Tiers
-              </Text>
-              <Text
-                style={[
-                  styles.commissionHeaderSubtitle,
-                  { color: isDark ? zinc[400] : zinc[600] },
-                ]}
-              >
-                Per-order transaction fees based on order value
-              </Text>
-            </View>
-
-            <View style={styles.commissionTiers}>
-              <View style={styles.commissionTier}>
-                <View
-                  style={[styles.tierIcon, { backgroundColor: "#10b98115" }]}
-                >
-                  <Text style={[styles.tierIconText, { color: "#10b981" }]}>
-                    BASIC
-                  </Text>
-                </View>
-                <View style={styles.tierContent}>
-                  <Text
-                    style={[
-                      styles.tierTitle,
-                      { color: isDark ? zinc[100] : zinc[900] },
-                    ]}
-                  >
-                    Basic Tier
-                  </Text>
-                  <Text
-                    style={[
-                      styles.tierDescription,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Orders up to ₹100 • Fee: ₹3 per order
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.commissionTier}>
-                <View
-                  style={[styles.tierIcon, { backgroundColor: "#3b82f615" }]}
-                >
-                  <Text style={[styles.tierIconText, { color: "#3b82f6" }]}>
-                    STD
-                  </Text>
-                </View>
-                <View style={styles.tierContent}>
-                  <Text
-                    style={[
-                      styles.tierTitle,
-                      { color: isDark ? zinc[100] : zinc[900] },
-                    ]}
-                  >
-                    Standard Tier
-                  </Text>
-                  <Text
-                    style={[
-                      styles.tierDescription,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Orders ₹100-₹300 • Fee: ₹5 per order
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.commissionTier}>
-                <View
-                  style={[styles.tierIcon, { backgroundColor: "#8b5cf615" }]}
-                >
-                  <Text style={[styles.tierIconText, { color: "#8b5cf6" }]}>
-                    PRO
-                  </Text>
-                </View>
-                <View style={styles.tierContent}>
-                  <Text
-                    style={[
-                      styles.tierTitle,
-                      { color: isDark ? zinc[100] : zinc[900] },
-                    ]}
-                  >
-                    Premium Tier
-                  </Text>
-                  <Text
-                    style={[
-                      styles.tierDescription,
-                      { color: isDark ? zinc[400] : zinc[600] },
-                    ]}
-                  >
-                    Orders above ₹300 • Fee: ₹10 per order
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-
-
-            <View
-              style={[
-                styles.commissionNote,
-                { backgroundColor: isDark ? zinc[700] : zinc[50] },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.commissionNoteText,
-                  { color: isDark ? zinc[300] : zinc[700] },
-                ]}
-              >
-                NOTE: Transaction fees are charged per order based on order value. Payments are processed every 15 days after admin approval. GST (18%) is applicable on all transaction fees.
-              </Text>
-            </View>
-          </View>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -1931,456 +1166,237 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  
-  // Modern Header Styles
-  modernHeader: {
-    paddingTop: 24,
-    paddingBottom: 24,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
+
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
-  headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  modernTitle: {
-    fontSize: 32,
-    fontWeight: '800',
+  headerTitle: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 24,
+    fontWeight: "700",
     letterSpacing: -0.5,
-    marginBottom: 4,
-  },
-  modernDate: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  modernLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#10b981',
-  },
-  modernLivePulse: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#10b981',
-    marginRight: 6,
-  },
-  modernLiveBadgeText: {
-    color: '#10b981',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
   },
 
-  // Status Cards Container
-  statusCardsContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
+  welcomeSection: {
+    paddingHorizontal: 16,
+    paddingTop: 24,
+    paddingBottom: 16,
+  },
+  welcomeSub: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  welcomeTitle: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 24,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+
+  bentoGrid: {
+    paddingHorizontal: 16,
     gap: 12,
   },
-  statusCard: {
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 6,
+
+  fullWidth: {
+    width: "100%",
   },
-  statusCardGreen: {
-    shadowColor: "#10b981",
+  halfCard: {
+    flex: 1,
+    minHeight: 160,
+    justifyContent: "space-between",
   },
-  statusCardBlue: {
-    shadowColor: "#3b82f6",
+
+  growthBadge: {
+    backgroundColor: `${MINT}33`,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
   },
-  statusCardContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  growthBadgeText: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 12,
+    letterSpacing: 0.5,
+    fontWeight: "500",
+    color: "#009668",
   },
-  statusCardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+
+  revenueValue: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 24,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+    marginTop: 12,
   },
+
+  profitValue: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 20,
+    fontWeight: "700",
+  },
+
+  progressTrack: {
+    width: "100%",
+    backgroundColor: SURFACE_HIGH,
+    height: 8,
+    borderRadius: 9999,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 9999,
+  },
+
+  customerAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#131b2e",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  productRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 56,
+    paddingBottom: 8,
+    marginBottom: 12,
+  },
+  productRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: SURFACE_HIGH,
+  },
+  productImagePlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 4,
+    backgroundColor: SURFACE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   statusDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
   },
-  statusCardEmoji: {
-    fontSize: 24,
+
+  quickPayBtn: {
+    width: "100%",
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  statusCardText: {
+  quickPayBtnText: {
+    color: "#fff",
     fontSize: 16,
-    fontWeight: '600',
-  },
-  premiumSwitch: {
-    transform: [{ scaleX: 1.1 }, { scaleY: 1.1 }],
+    fontWeight: "bold",
   },
 
-  // Metrics Grid (2x2)
-  metricsGrid: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+  finStat: {
+    flex: 1,
+    alignItems: "center",
   },
-  metricCard: {
-    width: '48%',
-    borderRadius: 18,
-    padding: 20,
-    position: 'relative',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 5,
-    minHeight: 140,
-  },
-  metricLabel: {
+  finStatLabel: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
     fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 12,
-  },
-  metricValue: {
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: -1,
-  },
-  metricProductName: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontWeight: "500",
     marginBottom: 4,
-  },
-  metricProductUnits: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  metricArrow: {
-    position: 'absolute',
-    bottom: 16,
-    right: 16,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  metricArrowText: {
-    fontSize: 16,
-    color: '#10b981',
-  },
-  
-  // Hero Header Styles (Legacy - keeping for compatibility)
-  heroHeader: {
-    paddingTop: 20,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  heroGradient: {
-    gap: 16,
-  },
-  heroContent: {
-    gap: 4,
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  heroDate: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#10b981',
-  },
-  livePulse: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10b981',
-    marginRight: 6,
-  },
-  liveBadgeText: {
-    color: '#10b981',
-    fontSize: 11,
-    fontWeight: '700',
+    textAlign: "center",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
+    color: ON_SURFACE,
   },
-  
-  // Status Pills (Legacy)
-  statusPillsRow: {
-    flexDirection: 'row',
-    gap: 10,
+  finStatValue: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 18,
+    fontWeight: "700",
+    textAlign: "center",
   },
-  statusPill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+  viewDetailsBtn: {
+    marginTop: 16,
     paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    minHeight: 48,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
   },
-  statusPillDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  statusPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  
-  // KPI Section (Legacy)
-  kpiSection: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-  },
-  kpiGrid: {
-    gap: 16,
-  },
-  kpiCardLarge: {
-    padding: 20,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  kpiHeader: {
-    marginBottom: 8,
-  },
-  kpiLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  kpiValueLarge: {
-    fontSize: 36,
-    fontWeight: '700',
-    letterSpacing: -1,
-    marginBottom: 8,
-  },
-  kpiFooter: {
-    marginTop: 4,
-  },
-  kpiSubtext: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  kpiSecondaryRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  kpiCardSmall: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  kpiLabelSmall: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  kpiValueSmall: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  topProductCard: {
-    padding: 20,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  topProductLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 12,
-  },
-  topProductContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  topProductIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(251, 191, 36, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topProductIconText: {
-    fontSize: 24,
-  },
-  topProductInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  topProductName: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  topProductUnits: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 20,
-    gap: 8,
-  },
-  emptyStateIcon: {
-    fontSize: 32,
-    opacity: 0.5,
-  },
-  emptyStateText: {
+  viewDetailsBtnText: {
+    color: "#fff",
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "600",
   },
-  financialSection: {
-    marginBottom: 8,
-  },
-  summaryGrid: {
+
+  tierRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-start",
-    alignItems: "stretch",
-    marginBottom: 8,
+    alignItems: "center",
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0,0,0,0.05)",
+    gap: 16,
   },
-  // Professional Card Styles
-  card: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.04)",
-    justifyContent: 'center',
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  cardIconContainer: {
+  tierBadge: {
     width: 48,
     height: 48,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 16,
   },
-  cardIcon: {
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  cardContent: {
-    flex: 1,
-  },
-  cardTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: 8,
+  tierBadgeText: {
+    fontSize: 8,
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    opacity: 0.8,
   },
-  cardValue: {
-    fontSize: 24,
-    fontWeight: "700",
+  tierTitle: {
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontSize: 16,
+    fontWeight: "600",
     marginBottom: 4,
-    letterSpacing: -0.5,
   },
-  cardSubtitle: {
-    fontSize: 12,
-    fontWeight: "500",
-    opacity: 0.7,
+
+  modalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 100,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
   },
-  cardDark: {
-    shadowOpacity: 0.2,
-  },
-  // Payment Section Styles
-  paymentSection: {
-    borderRadius: 12,
+  modalContent: {
+    width: "100%",
+    maxHeight: "90%",
+    borderRadius: 16,
     padding: 20,
-    marginBottom: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    borderLeftWidth: 4,
-    borderLeftColor: "#6d19d3",
-    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 10,
   },
-  paymentHeader: {
+  modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 16,
   },
-  paymentTitle: {
+  modalTitle: {
     fontSize: 18,
     fontWeight: "600",
   },
   urgentBadge: {
+    backgroundColor: "#dc2626",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -2391,75 +1407,64 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textTransform: "uppercase",
   },
-  paymentAmount: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  amountLabel: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  amountValue: {
-    fontSize: 32,
-    fontWeight: "bold",
-    marginBottom: 8,
-  },
-  amountBreakdown: {
-    fontSize: 12,
-    textAlign: "center",
-  },
-  paymentMethods: {
-    marginTop: 16,
-  },
-  methodsTitle: {
+  modalSectionTitle: {
     fontSize: 16,
     fontWeight: "600",
-    marginBottom: 16,
     textAlign: "center",
+    marginTop: 16,
+    marginBottom: 12,
   },
-  upiSection: {
-    alignItems: "center",
+
+  invoiceSection: {
+    marginTop: 8,
+    marginBottom: 16,
+    borderRadius: 12,
+    padding: 16,
   },
-  upiDetails: {
+  invoiceHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 16,
+  },
+  invoiceTitleText: {
+    fontSize: 20,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  divider: {
+    height: 1,
+    marginVertical: 12,
+  },
+
+  upiBox: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16,
     padding: 12,
     backgroundColor: "rgba(5, 150, 105, 0.1)",
     borderRadius: 8,
+    marginBottom: 12,
   },
-  upiLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    flex: 1,
-  },
-  copyButton: {
+  copyBtn: {
     backgroundColor: "#059669",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,
   },
-  copyButtonText: {
+  copyBtnText: {
     color: "#fff",
     fontSize: 12,
     fontWeight: "600",
   },
-  qrContainer: {
-    alignItems: "center",
-    marginBottom: 20,
+  bankBox: {
+    width: "100%",
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
   },
-  qrCode: {
-    width: 120,
-    height: 120,
-    marginBottom: 8,
-  },
-  qrInstructions: {
-    fontSize: 12,
-    textAlign: "center",
-  },
-  payButton: {
+
+  payBtn: {
     paddingVertical: 14,
-    paddingHorizontal: 32,
     borderRadius: 12,
     alignItems: "center",
     shadowColor: "#000",
@@ -2468,12 +1473,13 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
-  payButtonText: {
+  payBtnText: {
     color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },
-  transactionInputContainer: {
+
+  txnContainer: {
     width: "100%",
     marginTop: 16,
     padding: 12,
@@ -2482,12 +1488,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(0,0,0,0.05)",
   },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: "500",
-    marginBottom: 8,
-  },
-  input: {
+  txnInput: {
     height: 48,
     borderWidth: 1,
     borderRadius: 8,
@@ -2495,622 +1496,39 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     fontSize: 16,
   },
-  submitButton: {
+  submitBtn: {
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: "center",
   },
-  submitButtonText: {
+  submitBtnText: {
     color: "#fff",
     fontWeight: "600",
     fontSize: 15,
   },
-  pendingMessage: {
-    padding: 12,
-    backgroundColor: "rgba(245, 158, 11, 0.1)",
-    borderRadius: 8,
-    marginTop: 8,
-  },
-  // Commission Info Styles
-  commissionInfo: {
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 8,
-  },
-  commissionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 12,
-  },
-  commissionRates: {
-    marginBottom: 12,
-  },
-  commissionRate: {
-    fontSize: 14,
-    marginBottom: 4,
-    lineHeight: 20,
-  },
-  // Payment Card Styles
-  paymentCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
-  },
-  // Bank Details Styles
-  bankDetails: {
-    width: "100%",
-  },
-  bankTitle: {
-    fontSize: 14,
-  },
-  bankRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
-    flexWrap: "wrap",
-  },
-  bankLabel: {
-    fontSize: 13,
-    marginRight: 8,
-    minWidth: 100,
-  },
-  bankValue: {
-    fontSize: 13,
-    fontWeight: "500",
-    flex: 1,
-  },
-  paymentCardSubtitle: {
-    fontSize: 11,
-    marginTop: 4,
-    fontWeight: "600",
-  },
-  // Payment Overview Styles
-  paymentOverview: {
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
-    justifyContent: 'center',
-  },
-  paymentOverviewHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  paymentOverviewTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  viewPaymentButton: {
-    backgroundColor: "#dc2626",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  viewPaymentButtonText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  paymentStats: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  paymentStat: {
-    flex: 1,
-    alignItems: "center",
-  },
-  paymentStatLabel: {
-    fontSize: 12,
-    fontWeight: "500",
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  paymentStatValue: {
-    fontSize: 16,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  quickPayButton: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  quickPayButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  closeButton: {
+
+  closeBtn: {
     marginTop: 12,
     paddingVertical: 12,
     paddingHorizontal: 32,
     borderRadius: 8,
     alignItems: "center",
   },
-  closeButtonText: {
+  closeBtnText: {
     color: "#fff",
     fontSize: 14,
     fontWeight: "600",
   },
-  // Financial Card Styles
-  financialCard: {
-    borderRadius: 16,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.04)",
-    justifyContent: 'center',
-  },
-  // Subscription Status Styles
-  subscriptionStatus: {
-    marginBottom: 20,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: "rgba(16, 185, 129, 0.1)",
-    borderLeftWidth: 4,
-    borderLeftColor: "#10b981",
-  },
-  subscriptionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  subscriptionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  subscriptionBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  subscriptionBadgeText: {
-    color: "#fff",
-    fontSize: 10,
-    fontWeight: "600",
-    textTransform: "uppercase",
-  },
 
-  // Payment Breakdown Styles
-  paymentBreakdown: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: "rgba(0,0,0,0.05)",
-  },
-  breakdownTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 12,
-    textAlign: "center",
-  },
-  orderSummary: {
-    marginBottom: 16,
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: "rgba(59, 130, 246, 0.1)",
-  },
-  summaryText: {
-    fontSize: 14,
-    fontWeight: "500",
-    marginBottom: 4,
-  },
-  feeBreakdown: {
-    gap: 8,
-  },
-  feeItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 4,
-  },
-  feeLabel: {
-    fontSize: 14,
-    fontWeight: "500",
-    flex: 1,
-  },
-  feeValue: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  totalFeeItem: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.1)",
-    paddingTop: 8,
-    marginTop: 8,
-  },
-  totalFeeLabel: {
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  totalFeeValue: {
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  financialHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  financialIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: "rgba(16, 185, 129, 0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 16,
-  },
-  financialIcon: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#10b981",
-  },
-  financialInfo: {
-    flex: 1,
-    alignItems: "center",
-  },
-  financialTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  financialSubtitle: {
-    fontSize: 14,
-    fontWeight: "500",
-    opacity: 0.7,
-  },
-  scaleInfo: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginTop: 4,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  actionButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  actionButtonText: {
-    color: "#fff",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  financialStats: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  financialStat: {
-    flex: 1,
-    alignItems: "center",
-  },
-  financialStatDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: "rgba(0,0,0,0.1)",
-    marginHorizontal: 16,
-  },
-  financialStatLabel: {
-    fontSize: 12,
-    fontWeight: "500",
-    marginBottom: 4,
-    textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  financialStatValue: {
-    fontSize: 18,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  statusContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginLeft: 4,
-  },
-
-  // Insights Section Styles
-  insightsSection: {
-    marginBottom: 8,
-  },
-  insightsGrid: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  insightCard: {
-    flex: 1,
-    borderRadius: 12,
-    padding: 16,
-    alignItems: "center",
-    justifyContent: 'center',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.04)",
-  },
-  insightTitle: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 8,
-    textAlign: "center",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    opacity: 0.8,
-  },
-  insightValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  insightSubtitle: {
-    fontSize: 11,
-    fontWeight: "500",
-    textAlign: "center",
-    opacity: 0.7,
-  },
-  // Commission Section Styles
-  commissionSection: {
-    marginBottom: 20,
-  },
-  commissionCard: {
-    borderRadius: 16,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.04)",
-    justifyContent: 'center',
-  },
-  commissionHeader: {
-    marginBottom: 20,
-  },
-  commissionHeaderTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  commissionHeaderSubtitle: {
-    fontSize: 14,
-    fontWeight: "500",
-    opacity: 0.7,
-  },
-  commissionTiers: {
-    marginBottom: 20,
-  },
-  commissionTier: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.05)",
-    justifyContent: 'center',
-  },
-  tierIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 16,
-  },
-  tierIconText: {
-    fontSize: 8,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  tierContent: {
-    flex: 1,
-    alignItems: "center",
-  },
-  tierTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 4,
-    textAlign: "center",
-
-  },
-  tierDescription: {
-    fontSize: 14,
-    fontWeight: "500",
-    opacity: 0.8,
-    textAlign: "center",
-  },
-  commissionNote: {
-    borderRadius: 12,
-    padding: 16,
-  },
-  commissionNoteText: {
-    fontSize: 14,
-    fontWeight: "500",
-    lineHeight: 20,
-    textAlign: "center",
-  },
-
-  // Invoice Styles
-  invoiceSection: {
-    marginTop: 20,
-    marginBottom: 20,
-    borderRadius: 12,
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  invoiceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-    gap: 12,
-  },
-  invoiceTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  invoiceNumber: {
-    fontSize: 11,
-    marginTop: 4,
-  },
-  invoiceDate: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  invoiceLogo: {
-    alignItems: 'flex-end',
-    minWidth: 80,
-  },
-  logoText: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  logoSubtext: {
-    fontSize: 10,
-    marginTop: 2,
-  },
-  invoiceDivider: {
-    height: 1,
-    marginVertical: 12,
-  },
-  billToSection: {
-    marginBottom: 8,
-  },
-  billToLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  billToName: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  billToShop: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  billToDetails: {
-    fontSize: 12,
-  },
-  invoiceTable: {
-    marginTop: 8,
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 6,
-  },
-  tableHeaderText: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  tableCell: {
-    fontSize: 13,
-  },
-  tableCellBold: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  tableTotalLabel: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  tableTotalValue: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  invoiceFooter: {
-    marginTop: 20,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
-  },
-  invoiceNote: {
-    fontSize: 11,
-    fontStyle: 'italic',
-    marginBottom: 4,
-  },
-  invoiceActions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-    justifyContent: 'center',
-  },
-  invoiceActionButton: {
+  invoiceActionBtn: {
     flex: 1,
     paddingVertical: 12,
-    paddingHorizontal: 20,
     borderRadius: 8,
-    alignItems: 'center',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    alignItems: "center",
   },
-  invoiceActionButtonText: {
-    color: '#fff',
+  invoiceActionBtnText: {
+    color: "#fff",
     fontSize: 14,
-    fontWeight: '600',
-  },
-  subscriptionBanner: {
-    padding: 8,
-    marginBottom: 10,
-    borderRadius: 8,
-    borderLeftWidth: 3,
-  },
-  subscriptionContent: {
-    gap: 2,
-  },
-  subscriptionTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  subscriptionMessage: {
-    fontSize: 11,
-    fontWeight: '400',
+    fontWeight: "600",
   },
 });
