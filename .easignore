@@ -1,0 +1,50 @@
+# EAS Build Ignore
+node_modules/
+.expo/
+.git/
+*.log
+.env.local
+.env.*.local
+
+# Android build artifacts
+android/app/build/
+android/build/
+android/.gradle/
+android/.kotlin/
+android/app/.cxx/
+*.apk
+*.aab
+
+# iOS build artifacts (if applicable)
+ios/build/
+ios/Pods/
+*.xcworkspace
+*.xcodeproj/xcuserdata/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.iml
+
+# Large asset files (if not needed for build)
+assets/videos/
+
+# Test files
+__tests__/
+*.test.js
+*.spec.js
+coverage/
+
+# Development and documentation files
+docs/
+*.md
+!README.md
+CONSOLE_REMOVAL_GUIDE.md
+DEPENDENCY_AUDIT.md
+DEPENDENCY_REMOVAL_PLAN.md
+verify-hermes.js
+size-budget.json
+
+# ESLint configuration
+.eslintrc.js
+eslint.config.js

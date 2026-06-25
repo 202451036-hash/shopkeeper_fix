@@ -1,0 +1,69 @@
+{
+  "cli": {
+    "version": ">= 16.18.1",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleDebug"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://nexbackend.onrender.com",
+        "EXPO_PUBLIC_DEV_BACKEND_URL": "https://nexbackend.onrender.com",
+        "NODE_ENV": "development"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://nexbackend.onrender.com",
+        "NODE_ENV": "production"
+      },
+      "cache": {
+        "key": "preview-cache",
+        "cacheDefaultPaths": true,
+        "customPaths": [
+          "node_modules",
+          ".expo"
+        ]
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle",
+        "gradleCommand": ":app:bundleRelease"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://nexbackend.onrender.com",
+        "NODE_ENV": "production"
+      },
+      "cache": {
+        "key": "production-cache",
+        "cacheDefaultPaths": true,
+        "customPaths": [
+          "node_modules",
+          ".expo",
+          "android/.gradle"
+        ]
+      }
+    },
+    "production-apk": {
+      "extends": "production",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
